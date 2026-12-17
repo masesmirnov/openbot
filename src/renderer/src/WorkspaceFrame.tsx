@@ -120,6 +120,7 @@ export function WorkspaceFrame(props: WorkspaceFrameProps) {
           "app-frame-with-server-rail": layout.serverRailVisible(),
           "app-frame-page-open": pageOpen(),
           "app-frame-platform-darwin": platform.appInfo()?.platform === "darwin",
+          "app-frame-caption-overlay": platform.appInfo()?.platform === "win32" && !platform.secondaryWindow,
         },
       ]}
       aria-hidden={props.hidden ? "true" : undefined}

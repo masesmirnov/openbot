@@ -643,6 +643,26 @@
   background: transparent;
 }
 
+.app-frame.app-frame-caption-overlay {
+  --top-row-caption-inset: calc(138px * var(--window-buttons-scale, 1));
+}
+
+.app-frame.app-frame-caption-overlay
+  :is(
+    .conversation-header,
+    .direct-conversation-header,
+    .first-agent-setup-header,
+    .page-header,
+    .settings-page-path-row,
+    .side-panel-header
+  ) {
+  margin-inline-end: var(--top-row-caption-inset);
+}
+
+.app-frame.app-frame-caption-overlay .side-panel-toggle-slot {
+  inset-inline-end: var(--top-row-caption-inset);
+}
+
 .app-window > .app-frame-edge-layout .page-header {
   box-sizing: border-box;
   flex: none;
