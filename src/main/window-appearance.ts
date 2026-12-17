@@ -76,6 +76,24 @@ export function followWindowGlass(window: BrowserWindow, darkColor: string): voi
   follow(window, update);
 }
 
+const CAPTION_OVERLAY_HEIGHT = 38;
+
+const CAPTION_OVERLAY_DARK = { color: "#0d0d0d", symbolColor: "#f5f5f6" };
+
+const CAPTION_OVERLAY_LIGHT = { color: "#e8e8eb", symbolColor: "#1a1a1a" };
+
+export function captionOverlayOptions(): { color: string; symbolColor: string; height: number } {
+  const colors = nativeTheme.shouldUseDarkColors ? CAPTION_OVERLAY_DARK : CAPTION_OVERLAY_LIGHT;
+  return { ...colors, height: CAPTION_OVERLAY_HEIGHT };
+}
+
+export function followWindowCaptionOverlay(window: BrowserWindow): void {
+  if (process.platform !== "win32") return;
+  follow(window, () => {
+    if (!window.isDestroyed()) window.setTitleBarOverlay(captionOverlayOptions());
+  });
+}
+
 function follow(window: BrowserWindow, update: () => void): void {
   nativeTheme.on("updated", update);
   listeners.add(update);

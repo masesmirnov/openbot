@@ -80,7 +80,12 @@ import type { RemoteWorkflowError } from "./remote-service-effects";
 import { sendToRenderer } from "./renderer-ipc";
 import { isTrustedRendererUrl } from "./trusted-renderer";
 import type { UpdateService } from "./update-service";
-import { followWindowGlass, glassWindowOptions } from "./window-appearance";
+import {
+  captionOverlayOptions,
+  followWindowCaptionOverlay,
+  followWindowGlass,
+  glassWindowOptions,
+} from "./window-appearance";
 import { followWindowButtonSide, WINDOW_BUTTON_INSET } from "./window-buttons";
 
 const MAIN_WINDOW_DARK_BACKGROUND = "#0b0d0e";
@@ -357,6 +362,9 @@ export function createMainWindowController({
       ...(process.platform === "darwin"
         ? { titleBarStyle: "hidden" as const, trafficLightPosition: WINDOW_BUTTON_INSET }
         : {}),
+      ...(process.platform === "win32"
+        ? { titleBarStyle: "hidden" as const, titleBarOverlay: captionOverlayOptions() }
+        : {}),
       webPreferences: {
         preload: join(__dirname, "../preload/index.cjs"),
         contextIsolation: true,
@@ -369,6 +377,7 @@ export function createMainWindowController({
     });
     hideMenuBar(window);
     followWindowGlass(window, MAIN_WINDOW_DARK_BACKGROUND);
+    followWindowCaptionOverlay(window);
 
     window.once("ready-to-show", () => {
       performance.mark("openbot:window-ready");
