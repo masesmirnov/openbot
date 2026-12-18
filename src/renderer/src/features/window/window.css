@@ -632,24 +632,46 @@
   background: transparent;
 }
 
-.app-frame.app-frame-caption-overlay {
-  --top-row-caption-inset: calc(138px * var(--window-buttons-scale, 1));
+/* Windows caption buttons (titleBarOverlay) cover the top-right corner of the window.
+   Portalled views (full browser, image lightbox) sit outside .app-frame, so the inset lives on :root. */
+:root:has(.app-frame-caption-overlay) {
+  --window-caption-inset: calc(138px * var(--window-buttons-scale, 1));
 }
 
 .app-frame.app-frame-caption-overlay
-  :is(
-    .conversation-header,
-    .direct-conversation-header,
-    .first-agent-setup-header,
-    .page-header,
-    .settings-page-path-row,
-    .side-panel-header
-  ) {
-  margin-inline-end: var(--top-row-caption-inset);
+  :is(.direct-conversation-header, .first-agent-setup-header, .page-header, .settings-page-path-row),
+.app-frame.app-frame-caption-overlay .conversation-panel:not(.browser-panel-active) > .conversation-header {
+  margin-inline-end: var(--window-caption-inset);
+}
+
+.app-frame.app-frame-caption-overlay[data-narrow-pane="conversation"]
+  .side-panel-docked:not(.side-panel-maximized)
+  > .conversation-header {
+  width: auto;
+  margin-inline-end: var(--window-caption-inset);
+}
+
+.app-frame.app-frame-caption-overlay .conversation-panel > .side-panel-header {
+  padding-inline-end: calc(var(--side-panel-toggle-space, var(--openbot-space-2)) + var(--window-caption-inset));
+}
+
+.app-frame.app-frame-caption-overlay .conversation-panel.browser-panel-active > .side-panel-header:dir(ltr) {
+  clip-path: inset(
+    -100vh calc(var(--side-panel-slide) + var(--side-panel-toggle-space, 0px) + var(--window-caption-inset)) -100vh
+      -100vw
+  );
 }
 
 .app-frame.app-frame-caption-overlay .side-panel-toggle-slot {
-  inset-inline-end: var(--top-row-caption-inset);
+  inset-inline-end: var(--window-caption-inset);
+}
+
+:root:has(.app-frame-caption-overlay) .browser-full-top {
+  margin-inline-end: calc(var(--browser-full-edge) + var(--window-caption-inset));
+}
+
+:root:has(.app-frame-caption-overlay) .image-lightbox-toolbar {
+  padding-inline-end: calc(var(--openbot-space-4) + var(--window-caption-inset));
 }
 
 .app-window > .app-frame-edge-layout .page-header {
