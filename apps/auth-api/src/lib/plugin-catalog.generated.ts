@@ -17,7 +17,7 @@ export interface PluginCatalogIndex {
 export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
   schemaVersion: 1,
   catalogVersion: "v1",
-  catalogSha256: "723cfb8f3f05014b612a2f4f2f132277c17c9b4043a115a06ebadc9daf93e95a",
+  catalogSha256: "aefd132bb5d77f8716501402e8085389cc72131ca2593a1bfb07d453c1f55bf5",
   updatedAt: "2026-11-10T00:00:00.000Z",
   plugins: [
     {
@@ -127,6 +127,12 @@ export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
       version: "1.0.0",
       featured: false,
       detailSha256: "8ecc544dca109f960949c8ae554a61fc49246c4fa61d419b139ecbdae1f95b37",
+    },
+    {
+      slug: "hindsight-local",
+      version: "1.0.0",
+      featured: false,
+      detailSha256: "963e91edd1773c975a612cf953ce31caaa7aa12259f2e4a7c7f2f27182e801ce",
     },
     {
       slug: "mem0",
@@ -2334,6 +2340,55 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
               ],
               docsUrl: "https://ui.hindsight.vectorize.io/connect",
               docsLabel: "Get a key",
+            },
+          ],
+        },
+      },
+    ],
+    websiteUrl: "https://hindsight.vectorize.io",
+    privacyPolicyUrl: "https://vectorize.io/privacy",
+    termsUrl: "https://vectorize.io/terms",
+    skills: [],
+  },
+  "hindsight-local": {
+    slug: "hindsight-local",
+    name: "Hindsight на этом ПК",
+    tagline: "Общая память агентов, без облака",
+    description:
+      "Общая долгая память для всех агентов на локальном сервере Hindsight. Агенты сохраняют факты, решения и предпочтения и находят их по смыслу, времени и людям. Всё хранится на этом компьютере, сервер слушает только 127.0.0.1, облако Hindsight не нужно. Свою память OpenBot у агентов остаётся, а Hindsight держит то, что пригодится всем.",
+    category: "productivity",
+    creatorName: "Vectorize",
+    iconUrl: "https://ui.hindsight.vectorize.io/apple-touch-icon.png",
+    version: "1.0.0",
+    prompts: [
+      { id: "prompt-recall", text: "Вспомни из общей памяти, что мы знаем по этой теме, прежде чем начать." },
+      { id: "prompt-retain", text: "Сохрани в общую память решения из этого разговора." },
+      { id: "prompt-list", text: "Покажи, что сейчас лежит в общей памяти." },
+    ],
+    apps: [
+      {
+        id: "app-hindsight-local-mcp",
+        name: "Hindsight на этом ПК",
+        description: "Сохранение, поиск и правка общей памяти в банке shared локального сервера Hindsight.",
+        iconUrl: "https://ui.hindsight.vectorize.io/apple-touch-icon.png",
+        server: {
+          name: "hindsight-local",
+          transport: "http",
+          url: "http://127.0.0.1:8888/mcp/shared/",
+          auth: [
+            {
+              id: "hindsight-local",
+              label: "Сервер Hindsight на этом ПК",
+              kind: "local",
+              steps: [
+                "Запусти локальный сервер Hindsight (пакет hindsight-api) на 127.0.0.1:8888. Он сам создаёт банк shared при первом сохранении.",
+                "Нажми «Подключить»: агенты получат инструменты памяти, а правила, что сохранять, сервер отдаёт им сам.",
+                "Чтобы посмотреть, что запомнили агенты, открой панель Hindsight Control Plane: http://localhost:9999.",
+                "Держи сервер запущенным, пока агенты им пользуются.",
+              ],
+              note: "Память хранится только на этом компьютере. Факты разбирает модель, которую ты указал серверу Hindsight.",
+              docsUrl: "https://hindsight.vectorize.io",
+              docsLabel: "Документация",
             },
           ],
         },
