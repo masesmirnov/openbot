@@ -317,13 +317,15 @@ export const messages = {
   "marketplace.plugin.hindsight.description":
     "Hindsight от Vectorize даёт агентам долговременную память в Hindsight Cloud. Агенты запоминают факты и события, находят их по смыслу, времени и сущности и размышляют над ними, чтобы строить ментальные модели. Воспоминания хранятся в банках, и агенты могут создать банк для каждого проекта или человека. У агентов OpenBot есть и своя память; Hindsight — это память, которую могут разделять другие подключённые ИИ-инструменты. То, что запоминают агенты, попадает в ваш аккаунт Hindsight Cloud.",
   "marketplace.plugin.hindsight.app":
-    "Запоминание, поиск и осмысление воспоминаний в ваших банках Hindsight Cloud через один MCP-сервер.",
+    "Запоминание, поиск и осмысление воспоминаний в ваших банках Hindsight Cloud или на своём сервере Hindsight через один MCP-сервер.",
   "marketplace.plugin.hindsight.prompt.recall":
     "Прежде чем начать, вспомни из Hindsight, что мы знаем об этом проекте.",
   "marketplace.plugin.hindsight.prompt.retain": "Запомни в Hindsight решения и открытые вопросы из этой ветки.",
   "marketplace.plugin.hindsight.prompt.reflect":
     "Поразмышляй над моими воспоминаниями в Hindsight: какие закономерности ты видишь в моей работе за последний месяц?",
   "marketplace.plugin.hindsight.hint.apiKey": "Создайте ключ на странице Connect в Hindsight Cloud.",
+  "marketplace.plugin.hindsight.hint.serverUrl":
+    "Адрес на /mcp/ даёт каждому агенту свой банк, адрес на /mcp/<банк>/ — один общий банк.",
   "marketplace.plugin.figma.tagline": "Макеты и прототипы",
   "marketplace.plugin.figma.description":
     "Figma позволяет агентам читать файлы дизайна, изучать компоненты, стили и переменные и передавать инженерам производственные спецификации. Она подключается к серверу MCP в приложении Figma для компьютера на этом компьютере. Сервер может только читать дизайны; поддержка записи в разработке.",
@@ -699,6 +701,7 @@ export const messages = {
   "marketplace.auth.apiKey": "API-ключ",
   "marketplace.auth.personalApiKey": "Личный API-ключ",
   "marketplace.auth.createKey": "Создать ключ",
+  "marketplace.auth.serverKeyHint": "Только если ваш сервер его просит.",
   "marketplace.skill.doc": "SKILL.md",
   "marketplace.try.in": "Опробовать в {name}",
   "marketplace.skills.yours": "Ваши навыки",

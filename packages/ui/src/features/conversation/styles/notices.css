@@ -69,6 +69,24 @@
   gap: 0;
 }
 
+/* Several actions move under the text when the chat is narrow, instead of squeezing it. */
+.composer-notice:has(> .composer-notice-actions) {
+  flex-wrap: wrap;
+  row-gap: var(--openbot-space-1-5);
+}
+
+.composer-notice:has(> .composer-notice-actions) > .composer-notice-copy {
+  flex-basis: 14rem;
+}
+
+.composer-notice-actions {
+  display: flex;
+  margin-inline-start: auto;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--openbot-space-1-5);
+}
+
 .composer-notice-copy strong {
   color: var(--notice-accent);
   font-size: var(--openbot-text-sm);

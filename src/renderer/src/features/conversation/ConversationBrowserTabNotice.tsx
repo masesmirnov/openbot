@@ -37,7 +37,7 @@ export function ConversationBrowserTabNotice() {
               : t("composer.browserTab.opened", { name: agentName(), title: tabTitle(notice().tab) })
           }
           action={
-            <>
+            <div class="composer-notice-actions">
               <Button variant="outline" size="sm" type="button" onClick={() => openPage(notice().tab)}>
                 {t("composer.browserTab.open")}
               </Button>
@@ -47,7 +47,7 @@ export function ConversationBrowserTabNotice() {
               <Button variant="ghost" size="sm" type="button" onClick={hideAlways}>
                 {t("composer.browserTab.hideAlways")}
               </Button>
-            </>
+            </div>
           }
         />
       )}

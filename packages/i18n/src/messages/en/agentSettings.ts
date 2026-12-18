@@ -279,7 +279,7 @@ export const messages = defineMessages("agentSettings", {
   "agentSettings.memorySource.server": "Server",
   "agentSettings.memorySource.serverCloud": "{name} Cloud (sign in)",
   "agentSettings.memorySource.serverHint":
-    "To use your own {name} server, add it in Settings, MCP servers. It shows up in this list.",
+    "To use your own {name} server, connect it on the {name} page in Marketplace and choose Your own server. It shows up in this list.",
   "agentSettings.memorySource.serverUnavailable": "Not connected",
   "agentSettings.memorySource.bank": "Memory bank",
   "agentSettings.memorySource.bankHint":

@@ -146,7 +146,17 @@ export function agentMemoryServerOptions(configs: readonly McpServerConfig[]): A
   const named = (config: McpServerConfig) => /hindsight/i.test(`${config.name} ${config.url}`);
   return [...candidates.filter(named), ...candidates.filter((config) => !named(config))]
     .slice(0, SERVER_OPTION_LIMIT)
-    .map((config) => ({ mcpServerId: config.id, name: config.name.slice(0, ACCOUNT_NAME_LIMIT) }));
+    .map((config) => ({ mcpServerId: config.id, name: serverOptionName(config).slice(0, ACCOUNT_NAME_LIMIT) }));
+}
+
+/** The server name with its host, so two servers with one name stay apart. */
+function serverOptionName(config: McpServerConfig): string {
+  try {
+    const host = config.url ? new URL(config.url).host : "";
+    return host ? `${config.name} · ${host}` : config.name;
+  } catch {
+    return config.name;
+  }
 }
 
 export function agentMemoryChoice(agent: {

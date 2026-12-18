@@ -639,6 +639,9 @@ const AUTH_TEXT: Readonly<Record<string, AppTextKey>> = {
   "In Obsidian, open Settings > Local REST API and copy the API key.": "marketplace.plugin.obsidian.hint.apiKey",
   "Create a key at app.honcho.dev.": "marketplace.plugin.honcho.hint.apiKey",
   "Create a key on the Connect page of Hindsight Cloud.": "marketplace.plugin.hindsight.hint.apiKey",
+  "Ends in /mcp/ so each agent can use its own bank, or in /mcp/<bank>/ for one bank.":
+    "marketplace.plugin.hindsight.hint.serverUrl",
+  "Only if your server asks for one.": "marketplace.auth.serverKeyHint",
   "In Omnisend, open Store settings > API keys and create a key.": "marketplace.plugin.omnisend.hint.apiKey",
 };
 

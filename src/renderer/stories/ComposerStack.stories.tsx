@@ -78,6 +78,7 @@ const CASES = [
   "Provider offline",
   "Provider silent",
   "Queue edit",
+  "Browser page",
   "Voice limit",
   "Update required",
   "Sign in",
@@ -136,6 +137,25 @@ function CaseCard(props: { name: Case; onClose: () => void }): JSX.Element {
             <Button variant="ghost" size="sm" type="button" onClick={props.onClose}>
               {t("composer.queueEdit.cancel")}
             </Button>
+          }
+        />
+      );
+    case "Browser page":
+      return (
+        <ComposerNotice
+          body={t("composer.browserTab.opened", { name: "Chief", title: "Example Domain" })}
+          action={
+            <div class="composer-notice-actions">
+              <Button variant="outline" size="sm" type="button">
+                {t("composer.browserTab.open")}
+              </Button>
+              <Button variant="ghost" size="sm" type="button" onClick={props.onClose}>
+                {t("composer.browserTab.hide")}
+              </Button>
+              <Button variant="ghost" size="sm" type="button" onClick={props.onClose}>
+                {t("composer.browserTab.hideAlways")}
+              </Button>
+            </div>
           }
         />
       );

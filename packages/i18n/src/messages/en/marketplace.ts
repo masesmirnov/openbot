@@ -304,7 +304,7 @@ export const messages = defineMessages("marketplace", {
   "marketplace.plugin.hindsight.description":
     "Hindsight by Vectorize gives agents a long-term memory in Hindsight Cloud. Agents retain facts and events, recall them by meaning, time and entity, and reflect on them to form mental models. Memories are kept in banks, and agents can make a bank for each project or person. OpenBot agents keep their own memory too; Hindsight is the memory that other AI tools you connect can share. What agents retain goes to your Hindsight Cloud account.",
   "marketplace.plugin.hindsight.app":
-    "Retain, recall and reflect on memories in your Hindsight Cloud banks over one MCP server.",
+    "Retain, recall and reflect on memories in your Hindsight Cloud banks, or on your own Hindsight server, over one MCP server.",
   "marketplace.plugin.hindsight.prompt.recall":
     "Recall from Hindsight what we know about this project before we start.",
   "marketplace.plugin.hindsight.prompt.retain":
@@ -312,6 +312,8 @@ export const messages = defineMessages("marketplace", {
   "marketplace.plugin.hindsight.prompt.reflect":
     "Reflect on my Hindsight memories: what patterns do you see in my last month of work?",
   "marketplace.plugin.hindsight.hint.apiKey": "Create a key on the Connect page of Hindsight Cloud.",
+  "marketplace.plugin.hindsight.hint.serverUrl":
+    "Ends in /mcp/ so each agent can use its own bank, or in /mcp/<bank>/ for one bank.",
   "marketplace.plugin.figma.tagline": "Designs and prototypes",
   "marketplace.plugin.figma.description":
     "Figma lets agents read design files, inspect components, styles and variables, and hand production specs to engineers. It connects to the MCP server in the Figma desktop app, on this computer. The server can read designs only; write support is in progress.",
@@ -681,6 +683,7 @@ export const messages = defineMessages("marketplace", {
   "marketplace.auth.apiKey": "API key",
   "marketplace.auth.personalApiKey": "Personal API key",
   "marketplace.auth.createKey": "Create a key",
+  "marketplace.auth.serverKeyHint": "Only if your server asks for one.",
 
   "marketplace.skill.doc": "SKILL.md",
   "marketplace.try.in": "Try in {name}",

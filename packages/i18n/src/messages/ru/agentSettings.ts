@@ -326,7 +326,7 @@ export const messages = {
   "agentSettings.memorySource.server": "Сервер",
   "agentSettings.memorySource.serverCloud": "{name} Cloud (вход в аккаунт)",
   "agentSettings.memorySource.serverHint":
-    "Свой сервер {name} добавьте в Настройках, раздел MCP-серверы. Он появится в этом списке.",
+    "Свой сервер {name} подключите в Маркетплейсе на странице {name}, способ «Свой сервер». Он появится в этом списке.",
   "agentSettings.memorySource.serverUnavailable": "Не подключён",
   "agentSettings.memorySource.bank": "Банк памяти",
   "agentSettings.memorySource.bankHint": "Если пусто, у агента свой банк. Агенты с одним банком делят общую память.",
