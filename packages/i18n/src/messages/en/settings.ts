@@ -163,6 +163,9 @@ export const messages = defineMessages("settings", {
   "settings.showAgentSteps.title": "Show agent steps",
   "settings.showAgentSteps.description":
     "Open the thinking, tool steps and memory changes of each turn by default on this device and browser.",
+  "settings.showBrowserTabNotices.title": "Show open page notices",
+  "settings.showBrowserTabNotices.description":
+    "Show a notice above the message box when an agent opens a page in the browser. Prompts that need your input still show.",
   "settings.compactMessageActions.title": "Compact message actions",
   "settings.compactMessageActions.description":
     "Show React, Reply and More beside a message, and the time between messages. When this is off, every action and the time show under each message.",

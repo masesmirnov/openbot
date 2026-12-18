@@ -166,6 +166,9 @@ export const messages = {
   "settings.showAgentSteps.title": "Показывать шаги агента",
   "settings.showAgentSteps.description":
     "По умолчанию раскрывать размышления, шаги инструментов и изменения памяти в каждом ходе на этом устройстве и в этом браузере.",
+  "settings.showBrowserTabNotices.title": "Сообщать об открытых страницах",
+  "settings.showBrowserTabNotices.description":
+    "Показывать плашку над полем сообщения, когда агент открывает страницу в браузере. Просьбы агента о помощи в браузере показываются всегда.",
   "settings.compactMessageActions.title": "Компактные действия с сообщениями",
   "settings.compactMessageActions.description":
     "Показывает «Реакция», «Ответить» и «Ещё» рядом с сообщением, а время — между сообщениями. Если выключено, все действия и время показываются под каждым сообщением.",

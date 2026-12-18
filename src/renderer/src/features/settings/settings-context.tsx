@@ -19,6 +19,11 @@ import { actionToast } from "../../action-toast";
 import { readShowAgentSteps, setShowAgentSteps, useShowAgentSteps } from "../../agent-steps-preference";
 import { desktopAnalytics } from "../../analytics";
 import {
+  readShowBrowserTabNotices,
+  setShowBrowserTabNotices,
+  useShowBrowserTabNotices,
+} from "../../browser-tab-notice-preference";
+import {
   readCompactMessageActions,
   setCompactMessageActions,
   useCompactMessageActions,
@@ -143,6 +148,7 @@ const Settings = createSimpleContext({
         sendShortcut: readSendShortcutMode(),
         restoreLastWorkspace: readRestoreLastWorkspace(),
         showAgentSteps: readShowAgentSteps(),
+        showBrowserTabNotices: readShowBrowserTabNotices(),
         compactMessageActions: readCompactMessageActions(),
         soundFeedback: isActionSoundEnabled(),
         soundTheme: readActionSoundTheme(),
@@ -162,6 +168,15 @@ const Settings = createSimpleContext({
       (show) => {
         setGeneralSettings((current) =>
           current.showAgentSteps === show ? current : { ...current, showAgentSteps: show },
+        );
+      },
+    );
+    const showBrowserTabNotices = useShowBrowserTabNotices();
+    createEffect(
+      () => showBrowserTabNotices(),
+      (show) => {
+        setGeneralSettings((current) =>
+          current.showBrowserTabNotices === show ? current : { ...current, showBrowserTabNotices: show },
         );
       },
     );
@@ -259,6 +274,9 @@ const Settings = createSimpleContext({
       }
       if (previous.showAgentSteps !== value.showAgentSteps) {
         setShowAgentSteps(value.showAgentSteps);
+      }
+      if (previous.showBrowserTabNotices !== value.showBrowserTabNotices) {
+        setShowBrowserTabNotices(value.showBrowserTabNotices);
       }
       if (previous.restoreLastWorkspace !== value.restoreLastWorkspace) {
         writeRestoreLastWorkspace(value.restoreLastWorkspace);

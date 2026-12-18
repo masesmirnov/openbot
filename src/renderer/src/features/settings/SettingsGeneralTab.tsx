@@ -130,6 +130,13 @@ export function SettingsGeneralTab(props: SettingsGeneralTabProps) {
               description={i18n.t("settings.showAgentSteps.description")}
             />
             <SwitchField
+              data-settings-row="settings.showBrowserTabNotices.title"
+              checked={props.value.showBrowserTabNotices}
+              onChange={(checked) => props.onUpdateSetting("showBrowserTabNotices", checked)}
+              label={i18n.t("settings.showBrowserTabNotices.title")}
+              description={i18n.t("settings.showBrowserTabNotices.description")}
+            />
+            <SwitchField
               data-settings-row="settings.compactMessageActions.title"
               checked={props.value.compactMessageActions}
               onChange={(checked) => props.onUpdateSetting("compactMessageActions", checked)}

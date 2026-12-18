@@ -44,6 +44,7 @@ export interface GeneralSettingsValue {
   taskSound: TaskSoundChoice;
   sendShortcut: SendShortcutMode;
   showAgentSteps: boolean;
+  showBrowserTabNotices: boolean;
   compactMessageActions: boolean;
   busyMessageMode: BusyMessageMode;
   agentDefaults: AgentDefaults;
@@ -82,6 +83,7 @@ export const DEFAULT_GENERAL_SETTINGS: GeneralSettingsValue = {
   taskSound: "classic",
   sendShortcut: "enter",
   showAgentSteps: false,
+  showBrowserTabNotices: true,
   compactMessageActions: true,
   busyMessageMode: DEFAULT_BUSY_MESSAGE_MODE,
   agentDefaults: DEFAULT_AGENT_DEFAULTS,

@@ -12,6 +12,7 @@ export const messages = defineMessages("composer", {
   },
   "composer.browserTab.open": "Open page",
   "composer.browserTab.hide": "Hide",
+  "composer.browserTab.hideAlways": "Don't show again",
   "composer.providerWait.offlineTitle": "No internet connection",
   "composer.providerWait.offline": "{provider} cannot reply until this computer is online again.",
   "composer.providerWait.silent": "{provider} has sent no update for {duration}.",

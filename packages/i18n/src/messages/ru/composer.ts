@@ -17,6 +17,7 @@ export const messages = {
   },
   "composer.browserTab.open": "Открыть страницу",
   "composer.browserTab.hide": "Скрыть",
+  "composer.browserTab.hideAlways": "Больше не показывать",
   "composer.providerWait.offlineTitle": "Нет подключения к интернету",
   "composer.providerWait.offline": "{provider} не сможет ответить, пока этот компьютер не подключится к сети.",
   "composer.providerWait.silent": "Время без обновлений от {provider}: {duration}.",
