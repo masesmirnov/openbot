@@ -812,61 +812,6 @@ const HINDSIGHT: MarketplacePluginDetail = {
   shareUrl: "https://openbot.run/plugins/hindsight",
 };
 
-const HINDSIGHT_LOCAL: MarketplacePluginDetail = {
-  id: "plugin-hindsight-local",
-  slug: "hindsight-local",
-  name: "Hindsight на этом ПК",
-  tagline: "Общая память агентов, без облака",
-  description:
-    "Общая долгая память для всех агентов на локальном сервере Hindsight. Агенты сохраняют факты, решения и предпочтения и находят их по смыслу, времени и людям. Всё хранится на этом компьютере, сервер слушает только 127.0.0.1, облако Hindsight не нужно. Свою память OpenBot у агентов остаётся, а Hindsight держит то, что пригодится всем.",
-  category: "productivity",
-  creatorName: "Vectorize",
-  iconUrl: "https://ui.hindsight.vectorize.io/apple-touch-icon.png",
-  version: "1.0.0",
-  prompts: [
-    { id: "prompt-recall", text: "Вспомни из общей памяти, что мы знаем по этой теме, прежде чем начать." },
-    { id: "prompt-retain", text: "Сохрани в общую память решения из этого разговора." },
-    { id: "prompt-list", text: "Покажи, что сейчас лежит в общей памяти." },
-  ],
-  apps: [
-    {
-      id: "app-hindsight-local-mcp",
-      name: "Hindsight на этом ПК",
-      description: "Сохранение, поиск и правка общей памяти в банке shared локального сервера Hindsight.",
-      iconUrl: "https://ui.hindsight.vectorize.io/apple-touch-icon.png",
-      server: {
-        name: "hindsight-local",
-        transport: "http",
-        url: "http://127.0.0.1:8888/mcp/shared/",
-        auth: [
-          {
-            id: "hindsight-local",
-            label: "Сервер Hindsight на этом ПК",
-            kind: "local",
-            steps: [
-              "Запусти локальный сервер Hindsight (пакет hindsight-api) на 127.0.0.1:8888. Он сам создаёт банк shared при первом сохранении.",
-              "Нажми «Подключить»: агенты получат инструменты памяти, а правила, что сохранять, сервер отдаёт им сам.",
-              "Чтобы посмотреть, что запомнили агенты, открой панель Hindsight Control Plane: http://localhost:9999.",
-              "Держи сервер запущенным, пока агенты им пользуются.",
-            ],
-            note: "Память хранится только на этом компьютере. Факты разбирает модель, которую ты указал серверу Hindsight.",
-            docsUrl: "https://hindsight.vectorize.io",
-            docsLabel: "Документация",
-          },
-        ],
-      },
-    },
-  ],
-  websiteUrl: "https://hindsight.vectorize.io",
-  privacyPolicyUrl: "https://vectorize.io/privacy",
-  termsUrl: "https://vectorize.io/terms",
-  skills: [],
-  installs: 0,
-  featured: false,
-  updatedAt: "2026-11-10T00:00:00.000Z",
-  shareUrl: "https://openbot.run/plugins/hindsight-local",
-};
-
 const MEM0: MarketplacePluginDetail = {
   id: "plugin-mem0",
   slug: "mem0",
@@ -11303,7 +11248,6 @@ export const MARKETPLACE_PLUGINS: MarketplacePluginDetail[] = [
   COBRAIN,
   HONCHO,
   HINDSIGHT,
-  HINDSIGHT_LOCAL,
   MEM0,
   FIGMA,
   PAPER,

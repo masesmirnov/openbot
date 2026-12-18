@@ -111,12 +111,6 @@
       "detailSha256": "8ecc544dca109f960949c8ae554a61fc49246c4fa61d419b139ecbdae1f95b37"
     },
     {
-      "slug": "hindsight-local",
-      "version": "1.0.0",
-      "featured": false,
-      "detailSha256": "963e91edd1773c975a612cf953ce31caaa7aa12259f2e4a7c7f2f27182e801ce"
-    },
-    {
       "slug": "mem0",
       "version": "1.0.0",
       "featured": false,
