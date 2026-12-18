@@ -1429,6 +1429,11 @@
   display: none;
 }
 
+.agent-memory-source-form {
+  display: grid;
+  gap: var(--openbot-space-3);
+}
+
 .agent-settings-runtime-rows .provider-model-trigger-field,
 .agent-settings-runtime-rows .agent-settings-runtime-row {
   width: 100%;

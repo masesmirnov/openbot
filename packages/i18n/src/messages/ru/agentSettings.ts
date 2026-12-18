@@ -320,6 +320,25 @@ export const messages = {
   "agentSettings.memorySource.signInDescription":
     "{agent} сохраняет и находит свою память в вашем аккаунте {name}. Каждый агент входит отдельно. Память, которую сохранил OpenBot, остаётся.",
   "agentSettings.memorySource.readFailed": "Не удалось прочитать настройку памяти.",
+  "agentSettings.memorySource.setupTitle": "{name} для {agent}",
+  "agentSettings.memorySource.selfHostedDescription":
+    "{agent} сохраняет и находит свою память на вашем сервере {name}. Память, которую сохранил OpenBot, остаётся.",
+  "agentSettings.memorySource.server": "Сервер",
+  "agentSettings.memorySource.serverCloud": "{name} Cloud (вход в аккаунт)",
+  "agentSettings.memorySource.serverHint":
+    "Свой сервер {name} добавьте в Настройках, раздел MCP-серверы. Он появится в этом списке.",
+  "agentSettings.memorySource.serverUnavailable": "Не подключён",
+  "agentSettings.memorySource.bank": "Банк памяти",
+  "agentSettings.memorySource.bankHint": "Если пусто, у агента свой банк. Агенты с одним банком делят общую память.",
+  "agentSettings.memorySource.bankSelfHostedHint":
+    "Если пусто, берётся банк из адреса сервера. Агенты с одним банком делят общую память.",
+  "agentSettings.memorySource.recallBanks": "Ещё искать в банках",
+  "agentSettings.memorySource.recallBanksHint":
+    "Через запятую, до {limit}. Нужен адрес сервера без банка, например …/mcp/.",
+  "agentSettings.memorySource.bankInvalid": "В имени банка только буквы, цифры и . _ : -, до 128 символов.",
+  "agentSettings.memorySource.recallBanksTooMany": "Не больше {limit} банков.",
+  "agentSettings.memorySource.bankPlaceholder": "shared",
+  "agentSettings.memorySource.recallBanksPlaceholder": "team, docs",
   "agentSettings.browserProfile.label": "Профиль браузера",
   "agentSettings.browserProfile.shared": "Общий",
   "agentSettings.browserProfile.agent": "Только этот агент",

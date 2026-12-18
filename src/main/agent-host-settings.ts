@@ -20,12 +20,17 @@ import {
   agentFastModeSettings,
   agentMemoryAppOwnsUrl,
   agentMemoryAppServerId,
+  agentMemoryBanks,
   agentMemoryChoice,
+  agentMemoryServerOptions,
+  agentMemoryServerReady,
+  agentMemorySourceSelfHosted,
   agentNewChatAllowed,
   agentOpenBotMemoryActive,
   agentQuickAcknowledgementEnabled,
   agentSpeed,
   isAgentMemoryApp,
+  isAgentMemoryServerCandidate,
   type UpdateAgentBackupModelsInput,
   type UpdateAgentBuiltinMemoryInput,
   type UpdateAgentEmailSendInput,
@@ -223,31 +228,47 @@ export function createAgentHostSettings({
   const memorySource = (agent: AgentSummary): AgentMemorySourceSettings => {
     const memory = agentMemoryChoice(agent);
     const source = agent.memorySource;
-    if (!source || !isAgentMemoryApp(memory)) return { memory, account: null };
-    const config = agents.listMcpServers().find((candidate) => candidate.id === source.mcpServerId);
-    const signedIn = agents
-      .listMcpSignIns()
-      .some((state) => state.mcpServerId === source.mcpServerId && state.signedIn);
+    const configs = agents.listMcpServers();
+    const servers = agentMemoryServerOptions(configs);
+    if (!source || !isAgentMemoryApp(memory)) return { memory, account: null, servers };
+    const config = configs.find((candidate) => candidate.id === source.mcpServerId);
+    const selfHosted = agentMemorySourceSelfHosted(source, agent.id);
     return {
       memory,
       account: {
         mcpServerId: source.mcpServerId,
         name: (config?.name ?? AGENT_MEMORY_APP_NAMES[source.app]).slice(0, 200),
-        signedIn: config?.enabled === true && signedIn,
+        signedIn: agentMemoryServerReady(source, agent.id, config, agents.listMcpSignIns()),
+        ...(selfHosted ? { selfHosted } : {}),
+        ...agentMemoryBanks(source),
       },
+      servers,
     };
   };
-  function requireMemoryApp(agentId: string, app: AgentMemoryApp, mcpServerId: string | undefined): string {
-    const config = agents.listMcpServers().find((candidate) => candidate.id === mcpServerId);
-    const signedIn = agents.listMcpSignIns().some((state) => state.mcpServerId === mcpServerId && state.signedIn);
+  /** Returns the server to save and whether it is a self-hosted one the user added. */
+  function requireMemoryApp(
+    agentId: string,
+    app: AgentMemoryApp,
+    mcpServerId: string | undefined,
+  ): { id: string; selfHosted: boolean } {
+    const configs = agents.listMcpServers();
+    const config = configs.find((candidate) => candidate.id === mcpServerId);
+    const signIns = agents.listMcpSignIns();
     if (
-      config?.transport !== "http" ||
-      config.id !== agentMemoryAppServerId(app, agentId) ||
-      !agentMemoryAppOwnsUrl(app, config.url) ||
-      !signedIn
+      config?.transport === "http" &&
+      config.id === agentMemoryAppServerId(app, agentId) &&
+      agentMemoryAppOwnsUrl(app, config.url) &&
+      signIns.some((state) => state.mcpServerId === config.id && state.signedIn)
     )
-      throw new MemorySourceAccountError(sourceText("error.agent.memorySourceAccount"));
-    return config.id;
+      return { id: config.id, selfHosted: false };
+    if (
+      app === "hindsight" &&
+      config &&
+      isAgentMemoryServerCandidate(config) &&
+      agentMemoryServerReady({ app, mcpServerId: config.id }, agentId, config, signIns)
+    )
+      return { id: config.id, selfHosted: true };
+    throw new MemorySourceAccountError(sourceText("error.agent.memorySourceAccount"));
   }
   const removeOldMemoryApp = Effect.fn("AgentHostSettings.removeOldMemoryApp")(function* (
     agentId: string,
@@ -270,6 +291,7 @@ export function createAgentHostSettings({
     agentId,
     memory,
     mcpServerId,
+    ...banks
   }: UpdateAgentMemorySourceInput) {
     yield* Effect.try({
       try: () => requireAgent(agentId),
@@ -283,13 +305,18 @@ export function createAgentHostSettings({
       yield* removeOldMemoryApp(agentId, before, null);
       return memorySource(agent);
     }
-    const id = yield* Effect.try({
+    const { id, selfHosted } = yield* Effect.try({
       try: () => requireMemoryApp(agentId, memory, mcpServerId),
       catch: (cause) => new AgentHostSettingsFailure({ cause }),
     });
-    yield* keepAppFromAgents(id);
+    // The app's own per-agent server stays hidden from agents; a self-hosted server keeps the user's access.
+    if (!selfHosted) yield* keepAppFromAgents(id);
     const agent = yield* agents
-      .updateAgent({ agentId, memory: true, memorySource: { app: memory, mcpServerId: id } })
+      .updateAgent({
+        agentId,
+        memory: true,
+        memorySource: { app: memory, mcpServerId: id, ...(memory === "hindsight" ? agentMemoryBanks(banks) : {}) },
+      })
       .pipe(toAgentHostSettingsFailure);
     yield* removeOldMemoryApp(agentId, before, id);
     return memorySource(agent);

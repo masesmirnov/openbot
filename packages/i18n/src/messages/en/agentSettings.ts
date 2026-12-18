@@ -273,6 +273,26 @@ export const messages = defineMessages("agentSettings", {
   "agentSettings.memorySource.signInDescription":
     "{agent} saves and finds its memories in your {name} account. Each agent uses its own sign-in. Memories that OpenBot saved stay.",
   "agentSettings.memorySource.readFailed": "Could not read the memory setting.",
+  "agentSettings.memorySource.setupTitle": "{name} for {agent}",
+  "agentSettings.memorySource.selfHostedDescription":
+    "{agent} saves and finds its memories on your {name} server. Memories that OpenBot saved stay.",
+  "agentSettings.memorySource.server": "Server",
+  "agentSettings.memorySource.serverCloud": "{name} Cloud (sign in)",
+  "agentSettings.memorySource.serverHint":
+    "To use your own {name} server, add it in Settings, MCP servers. It shows up in this list.",
+  "agentSettings.memorySource.serverUnavailable": "Not connected",
+  "agentSettings.memorySource.bank": "Memory bank",
+  "agentSettings.memorySource.bankHint":
+    "Leave empty to give this agent its own bank. Agents with the same bank share memories.",
+  "agentSettings.memorySource.bankSelfHostedHint":
+    "Leave empty to use the bank in the server address. Agents with the same bank share memories.",
+  "agentSettings.memorySource.recallBanks": "Also search banks",
+  "agentSettings.memorySource.recallBanksHint":
+    "Separate with commas, up to {limit}. Needs a server address without a bank, such as …/mcp/.",
+  "agentSettings.memorySource.bankInvalid": "Bank names use letters, digits, and . _ : -, up to 128 characters.",
+  "agentSettings.memorySource.recallBanksTooMany": "Add up to {limit} banks.",
+  "agentSettings.memorySource.bankPlaceholder": "shared",
+  "agentSettings.memorySource.recallBanksPlaceholder": "team, docs",
   "agentSettings.browserProfile.label": "Browser profile",
   "agentSettings.browserProfile.shared": "Shared",
   "agentSettings.browserProfile.agent": "Only this agent",

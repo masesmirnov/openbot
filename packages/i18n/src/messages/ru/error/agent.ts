@@ -238,5 +238,6 @@ export const messages = {
   "error.agent.terminalFailed": "Не удалось запустить терминал.",
   "error.agent.retryUnavailable": "Этот ход сейчас нельзя повторить.",
   "error.agent.retryModelUnavailable": "Эта модель сейчас недоступна для этого агента.",
-  "error.agent.memorySourceAccount": "Сначала войдите в приложение памяти для этого агента.",
+  "error.agent.memorySourceAccount":
+    "Сначала войдите в приложение памяти для этого агента или выберите включённый сервер памяти, где выполнен вход.",
 } as const satisfies PartialTranslation<typeof source>;
