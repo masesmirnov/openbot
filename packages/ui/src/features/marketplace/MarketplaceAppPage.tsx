@@ -303,7 +303,11 @@ function AccountRow(props: {
           />
         </Show>
         <Show when={!signInNeeded()}>
-          <ItemDescription>{t("mcp.status.signedIn")}</ItemDescription>
+          <ItemDescription>
+            {props.account.server
+              ? t("marketplace.app.ownServer", { address: props.account.server })
+              : t("mcp.status.signedIn")}
+          </ItemDescription>
         </Show>
       </ItemContent>
       <ItemActions>
@@ -394,6 +398,8 @@ function ConnectionRow(props: { scope: MarketplaceScope; app: PluginApp; entry: 
   const description = () => {
     const name = props.entry.name;
     const held = connection().held;
+    const own = held ? connection().accounts[0]?.server : undefined;
+    if (own) return t("marketplace.app.ownServer", { address: own });
     switch (setup()) {
       case "account":
         return held && !connection().signInNeeded
@@ -413,6 +419,7 @@ function ConnectionRow(props: { scope: MarketplaceScope; app: PluginApp; entry: 
   };
   const action = (): AppTextKey | null => {
     if (!connection().held || !model().canConnectApps()) return null;
+    if (connection().accounts[0]?.server) return "marketplace.app.connectAgain";
     switch (setup()) {
       case "account":
         return "provider.account.signInAgain";

@@ -61,6 +61,8 @@ export interface MarketplaceAppAccount {
   signInNeeded: boolean;
   signedIn: boolean;
   renamable: boolean;
+  /** The host of the user's own server, when the account is one. It needs no sign-in. */
+  server?: string;
 }
 
 export interface MarketplaceAppConnection {

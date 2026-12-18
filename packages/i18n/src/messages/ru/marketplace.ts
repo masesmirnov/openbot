@@ -205,6 +205,7 @@ export const messages = {
     "Подключать приложения на {host} может только владелец или администратор. Попросите одного из них подключить {name} или обновить OpenBot на {host}, чтобы участники могли подключать приложения.",
   "marketplace.app.blocked.mac": "{name} работает только на Mac, где запущен OpenBot.",
   "marketplace.app.connectAgain": "Подключить снова",
+  "marketplace.app.ownServer": "Свой сервер · {address}",
   "marketplace.app.automation.askOnInstall": "Запросить доступ у macOS при установке",
   "marketplace.app.automation.title": "Доступ к приложениям Apple",
   "marketplace.app.automation.description":

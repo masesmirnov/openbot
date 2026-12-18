@@ -3643,6 +3643,7 @@
   "marketplace.agentUpdate.others": ["ar", "de", "es", "fr", "it", "ja", "ko", "nl", "pl", "pt", "ru", "tr", "zh"],
   "marketplace.agentUpdate.replace": ["ar", "de", "es", "fr", "it", "ja", "ko", "nl", "pl", "pt", "ru", "tr", "zh"],
   "marketplace.agentUpdate.title": ["ar", "de", "es", "fr", "it", "ja", "ko", "nl", "pl", "pt", "ru", "tr", "zh"],
+  "marketplace.app.ownServer": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "th", "tr", "zh"],
   "mcp.connect.chooseDescription": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "th", "tr", "zh"],
   "mcp.connect.chooseKey": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "th", "tr", "zh"],
   "mcp.connect.chooseKeyText": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "th", "tr", "zh"],

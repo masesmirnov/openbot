@@ -54,6 +54,16 @@ export function isPluginAppConfig(config: McpServerConfig, app: MarketplacePlugi
   );
 }
 
+/** The host of the user's own server that this app row connects to, or null for the listed service. */
+export function pluginAppOwnServer(config: McpServerConfig, app: MarketplacePluginApp): string | null {
+  const server = app.server;
+  if (server.transport !== "http" || config.transport !== "http") return null;
+  if (!(server.auth ?? []).some(mcpFlowSelfHosted)) return null;
+  const url = withoutMcpAccountFragment(config.url);
+  if (url === server.url || isListingUrl(url, server.url) || !isSelfHostedServerUrl(url)) return null;
+  return new URL(url).host;
+}
+
 export function currentPluginAppConfig(config: McpServerConfig, app: MarketplacePluginApp): McpServerConfig {
   const server = app.server;
   if (server.transport === "stdio" && config.transport === "stdio") {

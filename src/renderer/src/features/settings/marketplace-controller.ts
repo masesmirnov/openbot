@@ -74,6 +74,7 @@ import {
   type MarketplacePluginApp,
   type MarketplacePluginDetail,
   type MarketplacePluginPrompt,
+  pluginAppOwnServer,
 } from "@openbot/ui/features/settings/marketplace-plugins";
 import type { PluginUninstallPlan } from "@openbot/ui/features/settings/PluginUninstallDialog";
 import { currentText, useText } from "@openbot/ui/text";
@@ -900,13 +901,18 @@ export function createMarketplaceController(
     row.name === app.server.name ? app.name : row.name;
   function appConnection(app: MarketplacePluginApp): MarketplaceAppConnection {
     const rows = heldApps(app);
-    const accounts = rows.map((row) => ({
-      id: row.id,
-      name: accountName(app, row),
-      signInNeeded: signIns()[row.id]?.needsSignIn === true,
-      signedIn: signIns()[row.id]?.signedIn ?? true,
-      renamable: mcpAccountFragment(row.url) !== null,
-    }));
+    const accounts = rows.map((row) => {
+      const server = pluginAppOwnServer(row, app);
+      return {
+        id: row.id,
+        name: accountName(app, row),
+        signInNeeded: signIns()[row.id]?.needsSignIn === true,
+        // The user's own server has no account to sign in to.
+        signedIn: server !== null || (signIns()[row.id]?.signedIn ?? true),
+        renamable: mcpAccountFragment(row.url) !== null,
+        ...(server === null ? {} : { server }),
+      };
+    });
     return {
       held: accounts.length > 0,
       signInNeeded: accounts.some((account) => account.signInNeeded),
