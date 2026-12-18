@@ -58,6 +58,7 @@ export interface PluginAuthField {
   id: string;
   label: string;
   url?: boolean;
+  selfHosted?: boolean;
   header?: string;
   env?: string;
   prefix?: string;
@@ -453,6 +454,12 @@ function parseField(slug: string, value: unknown, transport: unknown): PluginAut
   if (value.url === true) {
     if (transport !== "http") throw new Error(`Plugin ${slug} link field needs an http server.`);
     field.url = true;
+    if (value.selfHosted !== undefined) {
+      if (value.selfHosted !== true) throw new Error(`Plugin ${slug} has an invalid auth field.`);
+      field.selfHosted = true;
+    }
+  } else if (value.selfHosted !== undefined) {
+    throw new Error(`Plugin ${slug} selfHosted needs a link field.`);
   } else if (transport === "stdio") {
     if (!isString(value.env) || !value.env) throw new Error(`Plugin ${slug} stdio field needs an env name.`);
     field.env = value.env;
@@ -692,6 +699,8 @@ export interface MobilePluginAuthField {
   label: string;
   /** The value replaces the listing's address. It must stay on the listing's host or a subdomain. */
   url?: boolean;
+  /** The url is the user's own server instead: any https address, or http on this computer or local network. */
+  selfHosted?: boolean;
   header?: string;
   env?: string;
   /** Written in front of the typed value, such as \`"Bearer "\`. */

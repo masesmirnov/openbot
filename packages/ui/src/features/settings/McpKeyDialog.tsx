@@ -3,6 +3,7 @@ import {
   type McpAuthValues,
   type McpKeyFlow,
   mcpFlowComplete,
+  mcpFlowSelfHosted,
 } from "@openbot/contracts/mcp-connect-flows";
 import { Button, ExternalLink, Field, Input, ShieldCheck, Text } from "@openbot/ui";
 import { createMemo, createStore, For, Show } from "solid-js";
@@ -19,7 +20,18 @@ export interface McpKeyDialogProps extends McpConnectBaseProps {
 export function McpKeyDialog(props: McpKeyDialogProps) {
   const { t } = useText();
   const { state, busy, forget, attempt } = createConnectRun(props);
-  const [form, setForm] = createStore<{ values: McpAuthValues; touched: boolean }>({ values: {}, touched: false });
+  const selfHosted = () => mcpFlowSelfHosted(props.flow);
+  // The address of the user's own server starts at the usual one, so a default setup connects in one click.
+  const startValues = (): McpAuthValues =>
+    Object.fromEntries(
+      props.flow.fields
+        .filter((field) => field.url && field.selfHosted && field.placeholder)
+        .map((field) => [field.id, field.placeholder ?? ""]),
+    );
+  const [form, setForm] = createStore<{ values: McpAuthValues; touched: boolean }>({
+    values: startValues(),
+    touched: false,
+  });
   const complete = createMemo(() => mcpFlowComplete(props.flow, form.values));
   const docs = createMemo(() => {
     const url = props.flow.docsUrl;
@@ -51,12 +63,14 @@ export function McpKeyDialog(props: McpKeyDialogProps) {
       state={state}
       busy={busy}
       description={
-        props.flow.fields.length > 0
-          ? t("mcp.connect.keyDescription", {
-              name: props.subject.name,
-              host: props.hostName ?? t("mcp.connect.thisComputer"),
-            })
-          : t("mcp.connect.noCredentialDescription", { name: props.subject.name })
+        selfHosted()
+          ? t("mcp.connect.serverDescription", { name: props.subject.name })
+          : props.flow.fields.length > 0
+            ? t("mcp.connect.keyDescription", {
+                name: props.subject.name,
+                host: props.hostName ?? t("mcp.connect.thisComputer"),
+              })
+            : t("mcp.connect.noCredentialDescription", { name: props.subject.name })
       }
       onSubmit={submit}
       action={
@@ -77,7 +91,7 @@ export function McpKeyDialog(props: McpKeyDialogProps) {
             {(field, index) => (
               <div class="mcp-connect-row">
                 <Field
-                  label={field.label}
+                  label={field.url && field.selfHosted ? t("mcp.connect.serverAddress") : field.label}
                   description={field.hint}
                   required={!field.optional}
                   error={

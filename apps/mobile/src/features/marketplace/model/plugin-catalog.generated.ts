@@ -14,6 +14,8 @@ export interface MobilePluginAuthField {
   label: string;
   /** The value replaces the listing's address. It must stay on the listing's host or a subdomain. */
   url?: boolean;
+  /** The url is the user's own server instead: any https address, or http on this computer or local network. */
+  selfHosted?: boolean;
   header?: string;
   env?: string;
   /** Written in front of the typed value, such as `"Bearer "`. */
@@ -691,7 +693,8 @@ export const MOBILE_PLUGINS: readonly MobilePlugin[] = [
       {
         id: "app-hindsight-mcp",
         name: "Hindsight",
-        description: "Retain, recall and reflect on memories in your Hindsight Cloud banks over one MCP server.",
+        description:
+          "Retain, recall and reflect on memories in your Hindsight Cloud banks, or on your own Hindsight server, over one MCP server.",
         server: {
           name: "hindsight",
           transport: "http",
@@ -714,6 +717,29 @@ export const MOBILE_PLUGINS: readonly MobilePlugin[] = [
               ],
               docsUrl: "https://ui.hindsight.vectorize.io/connect",
               docsLabel: "Get a key",
+            },
+            {
+              id: "hindsight-self-hosted",
+              kind: "key",
+              label: "Own server",
+              fields: [
+                {
+                  id: "server-url",
+                  label: "Server address",
+                  url: true,
+                  selfHosted: true,
+                  placeholder: "http://127.0.0.1:8888/mcp/",
+                  hint: "Ends in /mcp/ so each agent can use its own bank, or in /mcp/<bank>/ for one bank.",
+                },
+                {
+                  id: "api-key",
+                  label: "API key",
+                  header: "Authorization",
+                  prefix: "Bearer ",
+                  hint: "Only if your server asks for one.",
+                  optional: true,
+                },
+              ],
             },
           ],
         },

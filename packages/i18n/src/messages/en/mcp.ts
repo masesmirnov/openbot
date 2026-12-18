@@ -17,6 +17,19 @@ export const messages = defineMessages("mcp", {
   "mcp.connect.required": "Required.",
   "mcp.connect.keptOn": "Kept on {host}.",
   "mcp.connect.httpsLinkRequired": "Enter an https link from {hostname}.",
+  "mcp.connect.chooseDescription": "How do you want to connect {name}?",
+  "mcp.connect.chooseSignIn": "Sign in to your account",
+  "mcp.connect.chooseSignInText": "The {name} cloud service. You sign in in the browser.",
+  "mcp.connect.chooseKey": "API key",
+  "mcp.connect.chooseKeyText": "The {name} cloud service, with a key from your account.",
+  "mcp.connect.chooseServer": "Your own server",
+  "mcp.connect.chooseServerText": "{name} that runs on this computer or in your network.",
+  "mcp.connect.otherWay": "Choose another way",
+  "mcp.connect.serverDescription":
+    "Enter the MCP address of your {name} server. OpenBot connects to it directly, and nothing goes to the cloud.",
+  "mcp.connect.serverAddress": "Server address",
+  "mcp.connect.serverUrlRequired":
+    "Enter an https address, or an http address on this computer or in your local network.",
   "mcp.local.description":
     "{name} runs this server in its desktop app, on this computer. Turn it on there, then connect.",
   "mcp.local.stepsTitle": "Turn on the server in {name}",

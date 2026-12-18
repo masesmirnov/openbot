@@ -17,7 +17,7 @@ export interface PluginCatalogIndex {
 export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
   schemaVersion: 1,
   catalogVersion: "v1",
-  catalogSha256: "723cfb8f3f05014b612a2f4f2f132277c17c9b4043a115a06ebadc9daf93e95a",
+  catalogSha256: "039400a6d49dc4955dbb1d5ded2bc4053df6361c9036c9ca512d6e2f51ce7812",
   updatedAt: "2026-11-10T00:00:00.000Z",
   plugins: [
     {
@@ -126,7 +126,7 @@ export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
       slug: "hindsight",
       version: "1.0.0",
       featured: false,
-      detailSha256: "8ecc544dca109f960949c8ae554a61fc49246c4fa61d419b139ecbdae1f95b37",
+      detailSha256: "aa59349a97c87133181101954f766296033a110e8576093f660285a3817b8aa2",
     },
     {
       slug: "mem0",
@@ -2310,7 +2310,8 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
       {
         id: "app-hindsight-mcp",
         name: "Hindsight",
-        description: "Retain, recall and reflect on memories in your Hindsight Cloud banks over one MCP server.",
+        description:
+          "Retain, recall and reflect on memories in your Hindsight Cloud banks, or on your own Hindsight server, over one MCP server.",
         iconUrl: "https://ui.hindsight.vectorize.io/apple-touch-icon.png",
         server: {
           name: "hindsight",
@@ -2334,6 +2335,29 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
               ],
               docsUrl: "https://ui.hindsight.vectorize.io/connect",
               docsLabel: "Get a key",
+            },
+            {
+              id: "hindsight-self-hosted",
+              kind: "key",
+              label: "Own server",
+              fields: [
+                {
+                  id: "server-url",
+                  label: "Server address",
+                  url: true,
+                  selfHosted: true,
+                  placeholder: "http://127.0.0.1:8888/mcp/",
+                  hint: "Ends in /mcp/ so each agent can use its own bank, or in /mcp/<bank>/ for one bank.",
+                },
+                {
+                  id: "api-key",
+                  label: "API key",
+                  header: "Authorization",
+                  prefix: "Bearer ",
+                  hint: "Only if your server asks for one.",
+                  optional: true,
+                },
+              ],
             },
           ],
         },

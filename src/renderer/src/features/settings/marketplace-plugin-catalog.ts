@@ -773,7 +773,8 @@ const HINDSIGHT: MarketplacePluginDetail = {
     {
       id: "app-hindsight-mcp",
       name: "Hindsight",
-      description: "Retain, recall and reflect on memories in your Hindsight Cloud banks over one MCP server.",
+      description:
+        "Retain, recall and reflect on memories in your Hindsight Cloud banks, or on your own Hindsight server, over one MCP server.",
       iconUrl: "https://ui.hindsight.vectorize.io/apple-touch-icon.png",
       server: {
         name: "hindsight",
@@ -797,6 +798,29 @@ const HINDSIGHT: MarketplacePluginDetail = {
             ],
             docsUrl: "https://ui.hindsight.vectorize.io/connect",
             docsLabel: "Get a key",
+          },
+          {
+            id: "hindsight-self-hosted",
+            kind: "key",
+            label: "Own server",
+            fields: [
+              {
+                id: "server-url",
+                label: "Server address",
+                url: true,
+                selfHosted: true,
+                placeholder: "http://127.0.0.1:8888/mcp/",
+                hint: "Ends in /mcp/ so each agent can use its own bank, or in /mcp/<bank>/ for one bank.",
+              },
+              {
+                id: "api-key",
+                label: "API key",
+                header: "Authorization",
+                prefix: "Bearer ",
+                hint: "Only if your server asks for one.",
+                optional: true,
+              },
+            ],
           },
         ],
       },

@@ -278,7 +278,7 @@ function decodeField(value: unknown): McpAuthField | null {
     if (!isString(text)) return null;
     field[key] = text;
   }
-  for (const key of ["url", "optional"] as const) {
+  for (const key of ["url", "selfHosted", "optional"] as const) {
     const flag = value[key];
     if (flag === undefined) continue;
     if (!isBoolean(flag)) return null;

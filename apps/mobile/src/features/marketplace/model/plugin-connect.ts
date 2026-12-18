@@ -1,5 +1,11 @@
 import type { McpServerConfig } from "@openbot/contracts/ipc";
-import { isListingUrl, type McpAuthValues, mcpFlowFields } from "@openbot/contracts/mcp-connect-flows";
+import {
+  isListingUrl,
+  isSelfHostedServerUrl,
+  type McpAuthValues,
+  mcpFlowFields,
+  mcpFlowSelfHosted,
+} from "@openbot/contracts/mcp-connect-flows";
 import type {
   MobilePlugin,
   MobilePluginApp,
@@ -53,6 +59,10 @@ export function pluginKeyLinkError(
 ): MobilePluginAuthField | null {
   for (const field of mcpFlowFields(flow)) {
     const value = (values[field.id] ?? "").trim();
+    if (field.url && field.selfHosted && value) {
+      if (!isSelfHostedServerUrl(value)) return field;
+      continue;
+    }
     if (field.url && value && !isListingUrl(value, config.url)) return field;
   }
   return null;
@@ -63,6 +73,7 @@ function isPluginAppConfig(config: McpServerConfig, app: MobilePluginApp): boole
   if (config.name !== server.name || config.transport !== server.transport) return false;
   if (server.transport === "http") {
     if (config.url === server.url) return true;
+    if ((server.auth ?? []).some(mcpFlowSelfHosted) && isSelfHostedServerUrl(config.url)) return true;
     const userLink = (server.auth ?? []).some((flow) => flow.kind === "key" && flow.fields.some((field) => field.url));
     if (userLink && isListingUrl(config.url, server.url)) return true;
     return (server.earlierUrls ?? []).some((earlier) => isListingUrl(config.url, earlier));

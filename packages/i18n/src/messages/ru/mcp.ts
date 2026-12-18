@@ -18,6 +18,18 @@ export const messages = {
   "mcp.connect.required": "Обязательно.",
   "mcp.connect.keptOn": "Остаётся на {host}.",
   "mcp.connect.httpsLinkRequired": "Введите https-ссылку с {hostname}.",
+  "mcp.connect.chooseDescription": "Как подключить {name}?",
+  "mcp.connect.chooseSignIn": "Войти в аккаунт",
+  "mcp.connect.chooseSignInText": "Облачный сервис {name}. Вход через браузер.",
+  "mcp.connect.chooseKey": "Ключ API",
+  "mcp.connect.chooseKeyText": "Облачный сервис {name}, по ключу из вашего аккаунта.",
+  "mcp.connect.chooseServer": "Свой сервер",
+  "mcp.connect.chooseServerText": "{name}, который работает на этом компьютере или в вашей сети.",
+  "mcp.connect.otherWay": "Выбрать другой способ",
+  "mcp.connect.serverDescription":
+    "Укажите MCP-адрес вашего сервера {name}. OpenBot подключится к нему напрямую, в облако ничего не уходит.",
+  "mcp.connect.serverAddress": "Адрес сервера",
+  "mcp.connect.serverUrlRequired": "Введите https-адрес или http-адрес на этом компьютере или в вашей локальной сети.",
   "mcp.local.description":
     "{name} запускает этот сервер в своём приложении для компьютера, на этом компьютере. Включите его там, затем подключитесь.",
   "mcp.local.stepsTitle": "Включите сервер в приложении {name}",

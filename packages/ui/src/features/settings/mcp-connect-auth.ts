@@ -1,6 +1,7 @@
 import type { McpServerConfig } from "@openbot/contracts/ipc";
 import {
   isListingUrl,
+  isSelfHostedServerUrl,
   type McpAuthValues,
   type McpConnectFlow,
   mcpFlowFields,
@@ -15,6 +16,10 @@ export function mcpFlowError(
 ): string | null {
   for (const field of mcpFlowFields(flow)) {
     const value = (values[field.id] ?? "").trim();
+    if (field.url && field.selfHosted && value) {
+      if (!isSelfHostedServerUrl(value)) return t("mcp.connect.serverUrlRequired");
+      continue;
+    }
     if (field.url && value && !isListingUrl(value, config.url)) {
       return t("mcp.connect.httpsLinkRequired", { hostname: new URL(config.url).hostname });
     }

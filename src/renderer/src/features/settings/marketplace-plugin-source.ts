@@ -1,4 +1,5 @@
 import type { ServerSummary } from "@openbot/contracts/ipc";
+import { mcpFlowSelfHosted } from "@openbot/contracts/mcp-connect-flows";
 import {
   type CatalogPlugin,
   type PluginCatalog,
@@ -40,7 +41,9 @@ export function loadMarketplacePlugins(read: () => Promise<PluginCatalog | null>
   pending = read()
     .then((catalog) => {
       if (!catalog || catalog.plugins.length === 0) return;
-      const remote = catalog.plugins.map((plugin) => withAccountServiceIcons(marketplacePluginDetail(plugin)));
+      const remote = catalog.plugins.map((plugin) =>
+        withBundledServerFlows(withAccountServiceIcons(marketplacePluginDetail(plugin))),
+      );
       setLoadedPlugins(withBundledPlugins(remote, BUNDLED_PLUGINS));
       loadedAt = Date.now();
     })
@@ -49,6 +52,24 @@ export function loadMarketplacePlugins(read: () => Promise<PluginCatalog | null>
       pending = null;
     });
   return pending;
+}
+
+/** Keeps the own-server flows of the bundled catalog when the loaded catalog does not list them yet. */
+function withBundledServerFlows(plugin: MarketplacePluginDetail): MarketplacePluginDetail {
+  const bundled = BUNDLED_PLUGINS.find((entry) => entry.slug === plugin.slug);
+  if (!bundled) return plugin;
+  return {
+    ...plugin,
+    apps: plugin.apps.map((app) => {
+      const auth = app.server.auth ?? [];
+      const local = bundled.apps.find((entry) => entry.id === app.id);
+      const missing = (local?.server.auth ?? []).filter(
+        (flow) => mcpFlowSelfHosted(flow) && !auth.some((held) => held.id === flow.id),
+      );
+      if (missing.length === 0 || app.server.transport !== "http") return app;
+      return { ...app, server: { ...app.server, auth: [...auth, ...missing] } };
+    }),
+  };
 }
 
 function marketplacePluginDetail(plugin: CatalogPlugin): MarketplacePluginDetail {
