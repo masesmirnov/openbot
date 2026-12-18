@@ -91,6 +91,7 @@ import {
   followWindowCaptionOverlay,
   followWindowGlass,
   glassWindowOptions,
+  setWindowCaptionOverlayZoom,
 } from "./window-appearance";
 import { followWindowButtonSide, WINDOW_BUTTON_INSET } from "./window-buttons";
 
@@ -362,6 +363,7 @@ export function createMainWindowController({
     if (!interfaceSize || window.isDestroyed()) return;
     const zoom = desktopLayoutZoomFactor(window.getContentBounds().width, interfaceSize.zoomFactor);
     if (window.webContents.getZoomFactor() !== zoom) window.webContents.setZoomFactor(zoom);
+    setWindowCaptionOverlayZoom(window, zoom);
   }
 
   function createWindow(): BrowserWindow {
