@@ -60,6 +60,7 @@ import {
   type AppLogoColorPreference,
   type ApprovalAutomationPreference,
   type AppSetupState,
+  type ArchivedAgentMemory,
   type ArchivedAgentTasksPage,
   type AttachmentImportEvent,
   type AvatarHue,
@@ -72,6 +73,8 @@ import {
   agentExclusionCoverage,
   agentExternalMemory,
   agentFolderCoverage,
+  agentMemoryAppHasAuthHeader,
+  agentMemoryAppUsesSelfHosted,
   agentMemoryChoice,
   agentMemoryEnabled,
   agentNewChatAllowed,
@@ -238,12 +241,17 @@ import {
   type WorkspaceDirectory,
   withAgentVoiceChange,
 } from "@openbot/contracts/ipc";
+import { withoutMcpAccountFragment } from "@openbot/contracts/mcp-accounts";
 import { ACTIVE_QUEUE_STATUSES } from "@openbot/contracts/team-protocol/agent-active-queues-v1";
 import {
   defaultFollowUpSettings,
   type FollowUpItem,
   type FollowUpSnapshot,
 } from "@openbot/contracts/team-protocol/follow-ups-v1";
+import {
+  type AssistanceSnapshot,
+  defaultAssistanceSettings,
+} from "@openbot/contracts/team-protocol/proactive-assistance-v1";
 import { sourceText } from "@openbot/i18n/source";
 import {
   AGENT_IMPORT_PREVIEW,
@@ -352,6 +360,7 @@ export interface MockOpenBotOptions
   taskUnread?: Record<string, number>;
   updateStatus?: UpdateStatus;
   memories?: Record<string, AgentMemory[]>;
+  assistance?: Record<string, AssistanceSnapshot>;
   followUps?: Record<string, { snapshot: FollowUpSnapshot; previous?: FollowUpItem[] }>;
   tables?: SharedTable[];
   routines?: Record<string, Routine[]>;
@@ -678,6 +687,42 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
   const followUps = new Map<string, FollowUpSnapshot>(
     Object.entries(options.followUps ?? {}).map(([serverId, seed]) => [serverId, clone(seed.snapshot)]),
   );
+  const assistance = new Map(Object.entries(options.assistance ?? {}));
+  function mockAssistance(serverId: string): AssistanceSnapshot {
+    const current = assistance.get(serverId);
+    if (current) return clone(current);
+    return {
+      settings: defaultAssistanceSettings(),
+      revision: 0,
+      choices: agents.map((agent) => ({
+        agentId: agent.id,
+        provider: agent.provider,
+        model: agent.model,
+        selection: agent.id,
+        priced: true,
+        remainingPercent: null,
+      })),
+      routines: [],
+      offers: [],
+      quiet: [],
+      stopped: [],
+      ratings: [],
+      account: null,
+      pending: 0,
+      lastCheckedAt: null,
+      nextCheckAt: null,
+      issue: null,
+      usage: {
+        reviews: 0,
+        investigations: 0,
+        tokens: 0,
+        costMicros: 0,
+        reservedMicros: 0,
+        unknown: 0,
+        resetAt: new Date(Date.now() + 86400000).toISOString(),
+      },
+    };
+  }
   function mockFollowUps(serverId: string): FollowUpSnapshot {
     return (
       followUps.get(serverId) ?? {
@@ -938,6 +983,7 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
     agents.map((agent) => [agent.id, { agentId: agent.id, deliveries: queueSeeds[agent.id] ?? [] }]),
   );
   const memories = new Map<string, AgentMemory[]>(Object.entries(clone(options.memories ?? {})));
+  const archivedMemories = new Map<string, ArchivedAgentMemory[]>();
   const memorySelections = new Map<string, AgentMemorySelection>();
   for (const entries of memories.values()) {
     const selected: AgentMemory[] = [];
@@ -2541,6 +2587,41 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
         }
         return { revision: state.revision, included: state.included, preferences: state.preferences };
       },
+      proactiveAssistance: async (serverId) => mockAssistance(serverId),
+      changeProactiveAssistance: async (change, serverId) => {
+        const value = mockAssistance(serverId);
+        if (value.revision !== change.revision) throw new Error(sourceText("error.agent.followUpsStale"));
+        if (change.kind === "settings") {
+          if (value.settings.selection !== change.settings.selection) value.offers = [];
+          value.settings = change.settings;
+        } else if (change.kind === "account" && value.account) {
+          value.account = {
+            ...value.account,
+            revision: value.account.revision + 1,
+            dailyLimitCents: change.dailyLimitCents,
+          };
+        } else if (change.kind === "offer") {
+          const offer = value.offers.find((entry) => entry.id === change.id);
+          if (!offer || offer.version !== change.version) throw new Error(sourceText("error.agent.followUpsStale"));
+          if (change.action === "later" || change.action === "resume") {
+            offer.laterUntil = change.action === "later" ? new Date(Date.now() + 7200000).toISOString() : null;
+            offer.version++;
+          } else {
+            value.ratings = value.ratings.filter((entry) => entry.kind !== offer.kind);
+            if (change.action === "stop") value.stopped.push(offer.kind);
+            else value.ratings.push({ kind: offer.kind, accepted: change.action === "accept" });
+            value.offers = value.offers.filter((entry) => entry.id !== offer.id && !value.stopped.includes(entry.kind));
+          }
+        } else if (change.kind === "reset") {
+          value.stopped = [];
+          value.ratings = [];
+          value.quiet = [];
+        }
+        value.revision++;
+        assistance.set(serverId, value);
+        emitAgentEvent({ type: "follow-ups-changed", ready: false, alert: false });
+        return clone(value);
+      },
       followUps: async (serverId) => visibleFollowUps(serverId),
       changeFollowUps: async (change, serverId) => {
         const state = mockFollowUps(serverId);
@@ -2551,6 +2632,7 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
           throw new Error(sourceText("error.agent.followUpsStale"));
         if (change.kind === "forget") {
           followUps.delete(serverId);
+          assistance.delete(serverId);
           const cleared = mockFollowUps(serverId);
           cleared.settings.enabled = false;
           cleared.included = false;
@@ -2808,10 +2890,24 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
         const agent = agents.find((candidate) => candidate.id === agentId);
         if (!agent) throw new Error("Agent not found");
         const source = agentExternalMemory(agent);
+        const config = source ? mcpServers.find((candidate) => candidate.id === source.mcpServerId) : undefined;
+        const selfHosted = source !== null && config !== undefined && agentMemoryAppUsesSelfHosted(source.app, config);
         return {
           memory: agentMemoryChoice(agent),
           account: source
-            ? { mcpServerId: source.mcpServerId, name: AGENT_MEMORY_APP_NAMES[source.app], signedIn: true }
+            ? {
+                mcpServerId: source.mcpServerId,
+                name: (config?.name ?? AGENT_MEMORY_APP_NAMES[source.app]).slice(0, 200),
+                signedIn: config ? config.enabled : true,
+                ...(selfHosted
+                  ? {
+                      selfHosted: true,
+                      url: withoutMcpAccountFragment(config.url),
+                      ...(agentMemoryAppHasAuthHeader(config) ? { hasApiKey: true } : {}),
+                    }
+                  : {}),
+                ...(source.bankId ? { bankId: source.bankId } : {}),
+              }
             : null,
         };
       },
@@ -2821,7 +2917,11 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
           memory: input.memory !== "off",
           memorySource:
             isAgentMemoryApp(input.memory) && input.mcpServerId
-              ? { app: input.memory, mcpServerId: input.mcpServerId }
+              ? {
+                  app: input.memory,
+                  mcpServerId: input.mcpServerId,
+                  ...(input.memory === "hindsight" && input.bankId ? { bankId: input.bankId } : {}),
+                }
               : null,
         });
         return api.agent.getAgentMemorySource(input.agentId);
@@ -3354,11 +3454,41 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
           input.agentId,
           (memories.get(input.agentId) ?? []).filter((memory) => memory.id !== input.memoryId),
         );
+        archivedMemories.set(
+          input.agentId,
+          (archivedMemories.get(input.agentId) ?? []).filter((memory) => memory.id !== input.memoryId),
+        );
         emitAgentEvent({ type: "memories-changed", agentId: input.agentId });
       },
       clearMemories: async (agentId) => {
         for (const entry of memories.get(agentId) ?? []) memorySelections.delete(entry.id);
         memories.delete(agentId);
+        archivedMemories.delete(agentId);
+        emitAgentEvent({ type: "memories-changed", agentId });
+      },
+      listArchivedMemories: async (agentId) => clone(archivedMemories.get(agentId) ?? []),
+      archiveMemory: async ({ agentId, memoryId }) => {
+        const current = memories.get(agentId)?.find((memory) => memory.id === memoryId);
+        if (!current) throw new Error(sourceText("error.backend.memoryGone"));
+        memories.set(
+          agentId,
+          (memories.get(agentId) ?? []).filter((memory) => memory.id !== memoryId),
+        );
+        archivedMemories.set(agentId, [
+          { ...current, archivedAt: new Date().toISOString() },
+          ...(archivedMemories.get(agentId) ?? []),
+        ]);
+        emitAgentEvent({ type: "memories-changed", agentId });
+      },
+      restoreMemory: async ({ agentId, memoryId }) => {
+        const current = archivedMemories.get(agentId)?.find((memory) => memory.id === memoryId);
+        if (!current) throw new Error(sourceText("error.backend.memoryGone"));
+        const { archivedAt: _archivedAt, ...memory } = current;
+        archivedMemories.set(
+          agentId,
+          (archivedMemories.get(agentId) ?? []).filter((entry) => entry.id !== memoryId),
+        );
+        memories.set(agentId, [...(memories.get(agentId) ?? []), memory]);
         emitAgentEvent({ type: "memories-changed", agentId });
       },
       listTables: async () => clone(tables),
@@ -3652,6 +3782,21 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
         return mockFilePreview(input.path, "workspace-file");
       },
       listWorkspaceDirectory: async (input: OpenWorkspaceFileInput) => mockWorkspaceDirectory(input.path),
+      readSpreadsheetCell: async () => {
+        throw new Error("Spreadsheet editing is available in the desktop app.");
+      },
+      editSpreadsheetCell: async () => {
+        throw new Error("Spreadsheet editing is available in the desktop app.");
+      },
+      openSpreadsheetPreview: async () => {
+        throw new Error("Spreadsheet canvas preview is unavailable in mock mode.");
+      },
+      renderSpreadsheetViewport: async () => {
+        throw new Error("Spreadsheet canvas preview is unavailable in mock mode.");
+      },
+      readSpreadsheetMedia: async () => null,
+      readSpreadsheetPreviewCell: async () => null,
+      closeSpreadsheetPreview: async () => undefined,
       sendMessage: async (input: SendMessageInput) => {
         if (input.taskId)
           return runTaskTurn(findTask(input.agentId, input.taskId), input.text, input.replyToMessageId ?? null);
@@ -4204,6 +4349,13 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
       openSettings: async () => undefined,
       onOpened: () => () => undefined,
       onFollowUpsOpened: () => () => undefined,
+      onFollowUpsNotice: (listener) => {
+        const notify = (event: AgentEvent) => {
+          if (event.type === "follow-ups-changed" && event.alert) listener({ serverId: mockTeam.activeServerId() });
+        };
+        agentListeners.add(notify);
+        return () => agentListeners.delete(notify);
+      },
       onWorkflowOpened: () => () => undefined,
     },
     maintenance: {

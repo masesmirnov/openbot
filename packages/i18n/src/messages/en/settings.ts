@@ -163,6 +163,9 @@ export const messages = defineMessages("settings", {
   "settings.showAgentSteps.title": "Show agent steps",
   "settings.showAgentSteps.description":
     "Open the thinking, tool steps and memory changes of each turn by default on this device and browser.",
+  "settings.showAcpNotes.title": "Show notes from ACP agents",
+  "settings.showAcpNotes.description":
+    "Show the notes that Gemini, Grok and other ACP agents write between steps as chat messages on this device and browser. Some notes contain the agent's reasoning.",
   "settings.showBrowserTabNotices.title": "Show open page notices",
   "settings.showBrowserTabNotices.description":
     "Show a notice above the message box when an agent opens a page in the browser. Prompts that need your input still show.",
@@ -951,10 +954,13 @@ export const messages = defineMessages("settings", {
   "settings.shortcuts.command.newThread": "New thread",
   "settings.shortcuts.command.previousThread": "Previous thread",
   "settings.shortcuts.command.nextThread": "Next thread",
+  "settings.shortcuts.command.previousAgent": "Previous agent",
+  "settings.shortcuts.command.nextAgent": "Next agent",
   "settings.shortcuts.command.newAgent": "New agent",
   "settings.shortcuts.command.globalSearch": "Search everything",
   "settings.shortcuts.command.searchChat": "Search in chat",
   "settings.shortcuts.command.focusComposer": "Focus the message box",
+  "settings.shortcuts.command.toggleDictation": "Start or stop dictation",
   "settings.shortcuts.command.back": "Go back",
   "settings.shortcuts.command.forward": "Go forward",
   "settings.shortcuts.command.toggleSidebar": "Show or hide the sidebar",

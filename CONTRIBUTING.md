@@ -111,44 +111,50 @@ guide.
 
 ### Answering the NorbiAI review
 
-Every push to a branch in this repository runs the automated reviewer, and it blocks the merge on
-an unresolved P0 or P1 finding. A pull request from a fork is the exception: GitHub gives a fork's
-push run a read-only token, so it could not publish a review even if it produced one. Ask a
-maintainer to comment `/norbiai review`. The comment runs this repository's own copy of the
-workflow, where the token can publish, and it can be repeated after a push. A draft gets no review
-on push either; the same comment asks for one. Two ways past a finding:
+Every push to a branch in this repository runs the automated reviewer and publishes a structured
+JSON comment (`<!-- norbiai-review -->`). The `NorbiAI review` commit status blocks merge when any
+unresolved `blocker` finding remains (`advisory` findings do not block merge). A pull request from
+a fork gets no push review because GitHub gives fork runs a read-only token; ask a maintainer to
+comment `/norbiai review`. A draft gets no review on push either; the same comment asks for one.
 
-1. Fix it and push. The next review classifies the finding `[RESOLVED]`.
-2. Show it is wrong. Comment the concrete reason — the guard it misses, the line that already
-   handles it — and include `/norbiai review` anywhere in the same comment. The reviewer rechecks
-   that finding against your argument and marks it `[WITHDRAWN]`, which stops blocking and stays
-   recorded under `## Withdrawn Findings` so a later push does not raise it again.
+Two ways past a finding:
 
-A rebuttal needs something checkable in it. "Intended", "out of scope", or a promise to fix it
-later leaves the finding `[REMAINS]`, and the reviewer says which part it could not verify. Only
-comments from someone who can merge the pull request are read — organization membership on its own
-is not enough, and on a fork that means the recheck has to be asked for by a maintainer rather than
-by you — and only those written after the review being answered, plus the comment that asked for
-the recheck whatever its timestamp says. That one is passed to the reviewer whole; the older
-responses share a size budget and are dropped from the oldest end.
+1. Fix it and push. The next review drops the resolved finding from `findings`.
+2. Show it is wrong. Comment the finding `id` and the concrete code reason (the guard or contract
+   with `file:line`), and include `/norbiai review` in the same comment when no push follows. The
+   reviewer verifies the reason against the code and moves the finding to `withdrawn` so later
+   pushes do not raise it again.
+
+A rebuttal needs checkable evidence. "Intended", "out of scope", or a promise to fix it later
+leaves the finding active. Only comments from someone with `write` or `admin` access are read, and
+only those written after the last review plus the triggering comment.
 
 ### The reviewer
 
-Every review runs on `claude-opus-5-5` at `high` reasoning effort, on Claude Code with the Claude
-login on the runner mac. This is set in
-[`.github/workflows/norbiai-review.yml`](.github/workflows/norbiai-review.yml). A pull request, a
-review request or the changed files cannot choose another model or effort. A slow review on a very
-large diff can reach the job's time limit: split the pull request.
+NorbiAI uses `gemini-4-neon` through Antigravity CLI (`agy`) on the runner Mac. Routine reviews use
+`medium` effort. Sensitive paths, partial diffs, open blockers and `/norbiai full review` use `high`.
+The [runner](scripts/norbiai-review.ts) lists the sensitive paths in `HIGH_EFFORT_PATHS`.
 
-A review after a push reads only the commits since the last successful review, and rechecks the
-earlier findings against the full current code. A rebuttal on an unchanged commit reads no new code.
-The first review, a review after a rebase or a merge of the base branch, and a review asked for with
-a `/norbiai full review` comment read the whole pull request. Use that comment when a change since
-the last review needs the whole pull request read again.
+The [workflow](.github/workflows/norbiai-review.yml) loads the runner,
+[`.github/norbiai-review-prompt.md`](.github/norbiai-review-prompt.md), and touched nested
+`AGENTS.md` files from the base commit, and runs Bun with an empty config, `--no-env-file`, and
+`--no-install`.
 
-Claude Code can only read: it gets the Read, Grep and Glob tools and the `git diff`, `git show`,
-`git log` and `git ls-files` commands. It does not load the pull request's own settings, hooks,
-`CLAUDE.md` or MCP servers.
+A review after a push inspects only the changes since the last completed review and rechecks
+previous active findings against the full current code. A rebuttal on an unchanged commit inspects
+no new diff. The first review, a rebase or base-branch merge, and `/norbiai full review` inspect
+the full pull request diff. A cancelled review or a review for an old head stops before publication.
+
+The runner skips release notes, lockfiles, generated files, binary assets and changes to text alone
+in existing non-English catalogs. It reviews English text and code changes in all catalogs.
+A changed file with an open finding stays in the review.
+If there are no files to review and no open findings, it posts a pass without starting `agy`.
+The JSON `meta` object records the effort, seconds, tokens and successful tool calls (`toolCalls`).
+
+Antigravity CLI runs in a separate workspace without GitHub credentials. The terminal sandbox
+has read-only access to the checkout. The runner denies file writes, URL access and MCP tools.
+Its own workspace hook blocks web searches, browser tools, subagents and workflows. It does
+not load the pull request's rules, skills, hooks, plugins or MCP servers.
 
 ## Security-sensitive changes
 

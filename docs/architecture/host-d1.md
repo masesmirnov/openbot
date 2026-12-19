@@ -50,8 +50,20 @@ Their shape is the shape on the main D1 after migration `0106`, with every `ALTE
 - The 3 cascade triggers of the next section. They are in `0002` because they read
   `host_d1_state`.
 
-The write fences (`BEFORE INSERT`, `UPDATE` and `DELETE` triggers that `apps_d1_*` has) are not in
-this step. The dual write step adds them.
+`apps/auth-api/migrations/0115_host_d1_fence.sql` and
+`apps/auth-api/migrations-hosts/0007_host_d1_fence.sql` add the write fences (`BEFORE INSERT`,
+`UPDATE` and `DELETE`, aborting with `host_d1_moved` when `closed = 1 AND bypass = 0`) on all 23
+host tables in both databases, plus the `AFTER INSERT`, `UPDATE` and `DELETE` reverse-change
+triggers (`host_d1_reverse_changes` when `reverse = 1 AND bypass = 0`) on `openbot-hosts`.
+`0115_host_d1_fence.sql` also guards `auth_session_revokes_remote_sessions` with
+`(SELECT closed = 0 FROM host_d1_capture WHERE id = 1)` so revoking an `auth_sessions` row after
+cutover does not hit the `remote_sessions` fence, and guards
+`host_d1_mobile_connect_links_fence_delete` with
+`enabled = 1 OR EXISTS (SELECT 1 FROM auth_sessions WHERE id = OLD.desktop_session_id)` so
+cascaded deletes stay fenced during cutover (`enabled = 1`), while post-cutover `ON DELETE CASCADE`
+from hourly `auth_sessions` retention still cleans up old main rows and direct deletes stay
+fenced. `bun run test:host-d1-fence` verifies the fences, retention cascade, reverse triggers and a
+full `tickD1Split` cutover and rollback cycle.
 
 ## No foreign keys
 
@@ -266,24 +278,23 @@ The changed checks that no E2E path reaches are in [Not confirmed](#not-confirme
 `hostD1Mode` in `apps/auth-api/src/server/host-d1.ts` selects the mode in this order:
 
 1. `HOST_D1_MODE`, when it is set and not empty. `env.test` and `env.preview` set it to `off`.
-2. Else the member `host-d1-shadow`, `host-d1-compare` or `host-d1-read` of `TRUTH_ADD_BACK_CUTS`
+2. Else the member `host-d1-shadow`, `host-d1-compare`, `host-d1-read` or `host-d1-write` of `TRUTH_ADD_BACK_CUTS`
    (`truthAddBackHostD1Mode` in `truth-add-back-cuts.ts`). When the list has two different members,
    the mode is `off`.
 3. Else `off`.
 
 With no `HOST_DB` binding, the mode is `off`. The value goes through the parser of the other split
-databases (`d1SplitMode`), and the host split accepts only these values:
+databases (`d1SplitMode`), and the host split accepts these values:
 
 | Value | Effect |
 | --- | --- |
 | `off` (default) | The cron turns the capture off and clears the outbox. Nothing reads or writes `HOST_DB`. |
 | `shadow` | The cron turns the capture on, backfills `HOST_DB` and copies the captured changes to it. No request reads `HOST_DB`. The truth stays `main`. |
 | `compare` | As `shadow`. Also, the request path queues some reads of host tables, and the cron runs them on both databases and compares the rows (see [Compare](#compare)). Requests read only the main D1. The truth stays `main`. |
-| `read` | As `compare`. Also, while the copy is settled for the current epoch, the display reads that can be 3 minutes old (`hostD1DisplayReads`) go to `HOST_DB` through the request session. All other reads and all writes stay on the main D1. The truth stays `main` (see [Read](#read)). |
+| `read` | As `compare`. Also, while the copy is settled for the current epoch, the display reads that can be 3 minutes old (`hostD1DisplayReads`) go to `HOST_DB` through the request session. If `host_d1_state.truth` is still `host` (during a rollback from `write`), requests keep using `HOST_DB` until the cron completes rollback to `main`. |
+| `write` | The cron fences `main`, drains pending changes, verifies aggregates and flips `host_d1_state.truth` to `host` with `reverse = 1`. Requests and Durable Objects resolve `host_d1_state.truth` via `withHostD1Truth` (2 s TTL during transitions, 60 s TTL when settled, invalidated immediately on `host_d1_moved` with body-cloned retry on `fetch`). |
 
-`write` and unknown values run as `off`. The shared engine moves the truth to the split database in
-mode `write`, and the host writes cannot use `HOST_DB` yet (see [Kept writes](#kept-writes)). A later
-step adds this mode.
+Unknown values run as `off`. `bun run test:host-d1-dual-write` (`apps/auth-api/scripts/host-d1-dual-write-e2e.ts`) verifies pre-cutover safety, `tickHostD1` cutover, in-flight `host_d1_moved` retry (including caught 500s), settled 60 s caching, `AccountLive` dynamic truth rebuild, pre-rollback safety, `tickHostD1` rollback, in-flight rollback retry and unreachable-`HOST_DB` fallback rules. Production remains at `host-d1-read` until the developer approves the `write` switch.
 
 #### Why `TRUTH_ADD_BACK_CUTS`
 
@@ -1154,9 +1165,9 @@ emails and ids. A user who signs up between this read and the batch gets no even
 server list to change yet, so the event is not necessary.
 
 The owner change and `deleteHost` write their apps changes to `host_apps_changes` in the same host
-batch. The drain moves them to `apps_host_changes` on the main D1 (`ON CONFLICT DO NOTHING`), then
-deletes them on `HOST_DB`. The `*/1` cron reads `apps_host_changes` in each Apps D1 mode, so a
-change is applied up to 1 minute later, as with the apps modes.
+batch. The drain adds `host:` to each change ID when it inserts the change into `apps_host_changes`
+on the main D1. A retry uses the same ID (`ON CONFLICT DO NOTHING`). After the insert, the drain
+deletes the original change on `HOST_DB`. The `*/1` cron reads `apps_host_changes` in each Apps D1 mode.
 
 A stop between the two drain steps moves the same rows again. The conflict clause does not stop
 this when the consumer (`applyAppsHostChanges`) has already applied and deleted the first copy. Then
@@ -1176,9 +1187,10 @@ keeps the sites with the old owner in two cases: two transfers that wait togethe
 C), and a transfer that a `deleteHost` without `retainIdentity` follows. With the current-owner
 rule, a repeated old change does nothing, and the sites go to the owner that the truth has.
 
-Without the argument, the consumer runs as before. The cron (`worker-handler.ts`) passes the result
-of the write gate (see [Write gate](#write-gate)). The gate is off in each environment, so the cron
-passes no argument.
+The cron (`worker-handler.ts`) passes the result of the [write gate](#write-gate). When main
+accepts writes, the consumer checks changes with the `host:` prefix against the main primary.
+This check also covers changes that entered the queue before rollback. Changes that start on
+main have a UUID without this prefix. They use the same SQL as before when main accepts writes.
 
 `pruneDeliveredHostAuthEvents(hostDatabase, now)` (`auth-data-retention.ts`) deletes the delivered
 rows of `host_auth_events` at the same age as `remote_auth_events`
@@ -1188,9 +1200,10 @@ rows of `host_auth_events` at the same age as `remote_auth_events`
 
 ##### Write gate
 
-`hostD1WriteTruth(bindings)` (`host-d1.ts`) gives `HOST_DB` when `TRUTH_ADD_BACK_CUTS` has the
-member `host-d1-write`, `HOST_D1_MODE` is not set or empty, and `HOST_DB` is bound. Else it gives
-`null`. The member does not change `hostD1Mode`. No `wrangler.jsonc` and no `.env` file sets it.
+`hostD1WriteTruth(bindings)` (`host-d1.ts`) returns `primaryD1(HOST_DB)` when `hostD1Mode` is `read`
+or `write` and the resolved `host_d1_state.truth` (from `withHostD1Truth` or `truthCache`) is `host`
+(or when called outside a truth scope in `write` mode in direct unit tests). Else it gives `null`.
+No `wrangler.jsonc` and no `.env` file enables `write` yet.
 
 `hostD1Rows(bindings)` gives `hostD1WriteTruth(bindings) ?? hostD1(bindings)`. With the gate off,
 it gives the same `DB` object as `hostD1`, so each call site sends the same SQL to the same database.
@@ -1203,13 +1216,12 @@ These sites read the gate:
   functions that this step does not move still write `remote_auth_events`, and old rows from before
   the switch stay there. The host prune adds its count to `remoteAuthEvents` of the retention log.
   A host prune failure writes a warning and does not stop the main retention result.
-- The five-minute cron runs `pruneExpiredRemoteSessions` on it, after the main prune of
-  `remote_sessions`. The retention run at minute 35 does the same after `pruneExpiredAuthData`, and
-  adds the host count to `remoteSessions` of the retention log. The host prune uses the same
-  statements as the main prune: a `DELETE` of the rows that the `expires_at` or `ended_at` index
-  finds, with `LIMIT` and a bounded number of chunks, on the `HOST_DB` primary. The main prune still
-  runs, because old main rows from before the switch stay there. A host prune failure writes a
-  warning and does not stop the main result.
+- The five-minute cron runs `pruneExpiredRemoteSessions` on `hostD1Rows(bindings)`. The retention
+  cron at minute 35 passes `hostD1Rows(bindings)` as the `hosts` database of `pruneExpiredAuthData`,
+  so `remote_sessions`, `remote_invites` and `mobile_connect_links` prune on `HOST_DB` when the
+  write gate is on (and `pruneSessionChunk` cascades pruned `auth_sessions` IDs to
+  `mobile_connect_links` on `HOST_DB` so no orphaned links remain). With the gate off,
+  `hostD1Rows(bindings)` is `bindings.DB`, so every statement stays unchanged.
 - The Signal cron passes it as the host outbox to `deliverDueRemoteAuthEvents`. Each request flush
   (`request-auth.ts`: the auth service, the company sign-in, hosted billing, `SlackAppService` and
   `DiscordAppService`) passes it as the host outbox to `deliverPendingRemoteAuthEvents`.
@@ -1308,8 +1320,12 @@ version writes `host_auth_events` and drains both outboxes.
 - No doubled event from the switch: each event is in one outbox only, and the claim of each outbox
   lets one drain send it. A send that fails after Signal got it is sent again, as before. Signal
   applies each event by its content, so a second copy changes nothing.
-- A switch back from `write` mode must keep a drain of `host_auth_events` and of
-  `host_apps_changes` until both are empty.
+- To roll back, change from `write` to `read`. Keep `HOST_DB` connected and keep the copy job
+  active until all pending `host_auth_events` and `host_apps_changes` are delivered. The job
+  detects a completed rollback when it starts with `truth = 'main'` and `closed = 1` on
+  `HOST_DB` and finishes with main still active. The Signal cron then moves app changes to
+  main and retries host events when they are due. It does not run the session revocation
+  sweep on the closed database. The usual delivery from main continues.
 - Turn on `write` mode only when no old Worker version serves `/v2/remote/auth-events`. An old
   `authEventsAfter` reads only `remote_auth_events`. Signal can then move its cursor past the time
   of an event in `host_auth_events`, and a later page does not give that event. Wait until the old
@@ -1513,9 +1529,12 @@ batch path on the same split databases. It checks that:
   copy still has the host registered. The test copies the truth to the main D1 before each call, as
   if the pre-batch reads used `HOST_DB`. It does not copy between a batch and its read after the
   batch.
-- With `applyAppsHostChanges` between the drains: A to B, B to A, then a repeated old A to B. The
-  final owner is A, and each transfer moves the sites once. Without `HOST_DB`, the repeated change
-  moves the sites to B again.
+- Two moves of one host change leave one entry on main if the consumer has not run yet.
+- With `applyAppsHostChanges` between the drains, A transfers to B, B transfers to A, then the
+  first change arrives again. A keeps the sites and the site limit. The test covers a change
+  that enters the queue before rollback and one that the cron moves after rollback.
+- After rollback, the cron retries a failed host event only when it is due. It does not run
+  the session revocation sweep on the closed host database.
 - Two waiting transfers (A to B, B to C) move the sites and the site limit to C.
 - `pruneDeliveredHostAuthEvents` deletes the delivered events at and after the age limit, keeps
   pending and newer events, and a second run deletes no row.
@@ -1719,6 +1738,11 @@ In `write` mode:
   the host tables on `HOST_DB` (`first-primary`). The snapshot names its database
   (`database: "host"`). The sweep cursor, the counters, the queue and the retries stay on the main
   D1.
+
+If `HostCopySink` cannot determine which database accepts writes, it returns `copied: false`
+to each caller in the batch. Each `HostState` keeps its rows for the next alarm. If the batch
+write fails, the sink tries each group separately. A database lookup failure for one group
+does not stop the next group.
 
 Each truth copy keeps one bookmark for each database:
 

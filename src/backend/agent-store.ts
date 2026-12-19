@@ -35,7 +35,6 @@ import {
   type AvatarColor,
   type AvatarHue,
   type AvatarImageInput,
-  agentMemoryBanks,
   type BusyMessageMode,
   type CreateAgentInput,
   DEFAULT_AGENT_ACCESS,
@@ -791,7 +790,7 @@ export class AgentStore {
         next.memorySource = {
           app: input.memorySource.app,
           mcpServerId: input.memorySource.mcpServerId,
-          ...agentMemoryBanks(input.memorySource),
+          ...(input.memorySource.bankId === undefined ? {} : { bankId: input.memorySource.bankId }),
         };
       }
       if (input.quickAcknowledgement === null) delete next.quickAcknowledgement;

@@ -278,7 +278,7 @@ connection. It keeps the saved time zone after the first settings change. Until 
 in a different time zone can change the saved zone only once in 12 hours, so two devices do not
 switch it at each connection. A joined server
 starts automatic checks for a member after the first status request from a supported client.
-A direct, completed chat queues that person's new messages for review after one minute.
+A direct, completed chat usually queues that person's new messages for review after one minute.
 A welcome message, a routine, a channel message and an agent reply do not start a review.
 The host skips short acknowledgements. If a chat review fails, later messages in the same
 chat wait for the retry. Other chats can still proceed. A review uses short IDs that refer
@@ -387,8 +387,8 @@ The host can still review a message with several times. A promise to check in be
 a future event does not start another turn immediately.
 
 The host waits for a free model slot and gives foreground work priority. An explicit review
-can include up to 12 of the person's last messages from the last week. The daily limit is
-12 model reviews per member on each server. A pause keeps existing items. Deletion also stops
+can include up to 12 of the person's last messages from the last week. Standard checks have a
+daily limit of 12 model reviews per member on each server. A pause keeps existing items. Deletion also stops
 the server from starting more reviews for that person. Neither action resets the daily limits.
 
 The personal switch, topic codes, alert hours and time zone use the account profile.
@@ -448,8 +448,8 @@ reviews.
 
 Status requests carry personal preferences or null. A status response has a single ready flag.
 The host sends a change event only to the same member's supported connections. The event has a
-ready flag and an alert flag. An alert needs a deadline with a time or a current failed check.
-Each server allows one batch of check-ins per person per local day. The default hours are
+ready flag and an alert flag. A standard alert needs a deadline with a time or a current failed check.
+Each server allows one batch of standard check-ins per person per local day. The default hours are
 09:00 to 19:00. The usual alert time is four hours before the deadline. For a plan in chat,
 the host also waits until two hours after the message or one hour before the deadline,
 whichever comes first. For a short plan, the minimum wait is ten minutes or half the time
@@ -458,6 +458,109 @@ and queued chats with the same agent and for review of later messages. It stops 
 An early deadline can use the last alert hour of the previous day. The usual workflow
 notification rules apply. See [Privacy](../../PRIVACY.md#data-stored-on-the-openbot-computer)
 for data sent to providers and retention periods.
+
+### Primary agent
+
+In Settings > Proactivity > Primary agent, a person can select one agent per server.
+The host shows the background model for that agent and provider account. A change to the model
+or account stops new reviews until the user confirms the choice. The primary agent starts with
+private suggestions only. The main Proactivity switch, server selections, allowed agents, topics,
+alert hours and source permissions still apply. The selection grants no new access.
+Check-in routines are independent. People who can manage the agent can see active routines
+that match the check-in instruction or schedule, and can pause them in Routines.
+
+Migration 86 adds `proactive_assistance` for member state and `proactive_assistance_accounts`
+for shared provider costs and limits. Both stay on the host. The released follow-up queue and
+routine timer serve all clients. Each signal goes to one reviewer. Standard checks and primary
+agent checks keep separate counts. The new mode has no daily token or request limit by default.
+
+1. The host groups changes for a minute. It can wait 15 minutes for less urgent chat messages,
+   or an hour after three reviews without a useful result. It checks recent references locally
+   every four hours while there is work. An idle timer never starts a model.
+2. The host can match a meeting to an arrival on the same local day. It checks the place,
+   time and person. An example, a question or a tentative plan does not confirm a meeting.
+   A time change can create a conflict or remove one. A new delay after a recovery can
+   trigger a review. A restatement keeps the draft, its sources and its snooze time.
+   If one arrival is too late for several meetings, the host selects the earliest meeting.
+   The host can also match a pending chat plan to new mail in the mailbox assigned to
+   the primary agent. An approval needs a unique reference and a matching address. A name
+   alone is insufficient. The host checks the thread and Sent again before delivery.
+   If the confirmation fails, the host keeps the redacted review with the pending mail
+   for up to two days. A retry checks the source, settings and linked plan before it can
+   reuse the result. It does not call the model again. Mail cannot close a chat reminder.
+3. The host selects up to three related plans and sends the model redacted evidence without
+   tools. The first review uses no extra reasoning when the model offers that option.
+   For a schedule conflict alone, the host sends the two statements, their local times
+   and the delay in minutes. The model can return a message and a draft or decline to
+   suggest anything. The host attaches the original quotes and checks them again.
+   A focused investigation uses the usual background setting. For an approval, the model
+   can request one additional excerpt of the linked chat message. A request to send, book
+   or pay is outside this review. The host does not retry an invalid response.
+   A later correction can invalidate the result.
+4. After the provider starts a private thread and before it receives the prompt, the host
+   claims the work and reserves its estimated cost in one
+   SQLite transaction. A member can set a limit in US cents and a plan reserve. An owner
+   can set a shared daily limit for the provider account. A limit requires a known price
+   and complete prior usage. With no limit, unknown pricing needs explicit consent.
+   Session IDs link the requests to saved usage deltas. A late report can settle a pending
+   charge once. Daily cost periods use UTC. A clock change cannot move a period backward.
+   A plan reserve needs a provider reading from the last ten minutes. A poll that returns
+   a cached result does not change the reading time.
+5. The host saves up to 20 suggestions. A conflict expires at the earlier event. Other
+   suggestions expire after two days. The user can see evidence and edit or copy a draft.
+   Useful records a rating and leaves the draft unsent. The host gives a type more
+   priority within its group when its latest rating is Useful. A conflict in the next 24
+   hours has priority over other suggestions. Later defers a suggestion for up to two hours.
+   Stop suppresses that type until the user resets it. The user can reset the ratings after
+   one response. The host keeps ratings for 14 days.
+
+When a user enables messages, the host schedules each suggestion separately. There is no
+daily message count to reach or fixed interval between messages. The host uses only local
+data to set the time. The first suggestion can arrive as soon as the alert hours allow.
+
+- Quiet, Normal and Active start the calculation at 60, 30 and 15 minutes respectively.
+  The host uses the time of the last suggestion or timed reminder as its reference.
+  A verified approval or conflict starts with half the wait of an optional next step.
+- Unanswered suggestions increase the wait. Their weight halves every four hours.
+  A reply to a single suggestion removes it from this count. A Useful rating shortens
+  the wait for similar work. A dismissal slows that type. A clear “No thanks” to one
+  suggestion has the same effect and keeps the private draft. With more than one
+  unanswered suggestion in chat, the user must reply to the specific message.
+  A review that finishes later keeps the user's reply. Repeated dismissals increase
+  the delay. A Useful rating for that type clears the delay. Earlier ratings in a series
+  have half the weight for each day of age.
+- A conflict can shorten the wait to leave time to act before the first event or the
+  last available alert hour. The host still respects Later, Stop, active chats, alert
+  hours and the user's alert switches. A timed reminder takes priority. The host chooses
+  one ready suggestion and calculates the next time after delivery.
+
+Delivery reuses the saved result and the private chat or alert path. A stable message ID
+prevents another post after a restart. Reply context is limited to one current offer.
+The primary agent never needs an extra model call to deliver a message.
+
+A private alert contains no suggestion text. With the main window or browser tab in focus,
+the app shows a short notice. Open takes the user to the private list on the correct server.
+Other tabs stay silent. Background alerts still use the system notification. Both paths use
+the same server mute and notification rules. The desktop notice event carries only the server ID.
+The phone shows the private list on the Primary agent screen and in Proactivity data.
+Edits to a draft stay in the open form. They do not change the stored suggestion.
+
+When the remaining allowance is unknown, a positive reserve pauses model requests. The form
+warns before saving. A zero reserve permits checks when the provider gives no information.
+A known zero allowance still pauses checks.
+
+Desktop, web and mobile use the optional `proactive-assistance-v1` capability.
+`POST /v1/proactive-assistance/list` takes an empty object. Changes go to
+`POST /v1/proactive-assistance/change` with the last revision. Offer actions also require
+the offer version. The host checks access and uses the member from the session.
+Clients refresh on the existing member-only event. No private text goes into that event.
+An older client can still pause checks and remove sources. An older host has no primary agent controls.
+
+Run `bun scripts/proactive-assistance-e2e.ts` for the host cases. The script uses a test clock,
+a temporary database and a recording model. It writes the results to
+`.openbot-build/proactive-assistance/report.json`. To check the shared controls, start this
+worktree's Storybook. Run `bun scripts/proactive-assistance-ui-e2e.ts --storybook=<url>`
+with its local URL. The screenshots and `ui.json` go to the same directory.
 
 ## Routine sessions
 
@@ -1419,7 +1522,11 @@ Sign in on the card. Continue sends a message that tells the agent
 to test again. A saved change reaches the agents from their next turn.
 
 The finish check can also run when an agent reports a block or asks the user to sign in
-without using a tool. The check compares the request with the work and the answer. It can
+without using a tool. The check compares the request with the work, the answer and the
+agent's current instruction file. It uses the same file limit and secret masking as the agent.
+After an instruction change, the check decides whether a promised action is due now or
+describes the new rule for future requests. It also checks a reply that gives a result and
+then says what the agent will do, unless the agent clearly names an immediate step. It can
 return a specific next step if a permitted method or an independent part of the task remains.
 A report of a block alone cannot authorize an action or start a retry.
 
@@ -1566,7 +1673,19 @@ the limit, the message waits in the queue. Before, it failed at once and the mes
 of the whole turn. `scripts/antigravity-steer-e2e.ts` and
 `scripts/devin-steer-e2e.ts` check these paths.
 
-Antigravity ends its prompt while a command that it moved to the background still runs
+For Gemini with Antigravity CLI 1.6.0 or later, the host loads the OpenBot command hook with
+`--add-dir` from `resources/agent-runtime/antigravity`. The `PreToolUse` hook for `run_command` sets
+only `WaitMsBeforeAsync` to 1000. This lets Antigravity return control after one second while the
+command runs. The command, approval policy, daemon flag and user settings stay the same. An older
+CLI or a host without the hook uses the normal CLI wait.
+
+When a person sends a message, OpenBot tells Gemini how many commands still run.
+Gemini can answer before the commands end. If a command still runs, a `usage_update` can end
+the reply to that message. Other progress notes stay in the work steps. This shows a short reply
+as a separate message without exposing partial text.
+The turn stays open for the remaining results. A daemon does not keep the turn open.
+
+Antigravity can end its prompt while a command that it moved to the background still runs
 (`AcpFlavor.wakesAfterPromptEnds`), and OpenBot keeps the turn open. When the command ends, a current
 CLI reports it and replies by itself, with no prompt open. That reply is the rest of the turn: it ends
 `ACP_OWN_REPLY_SETTLE_MS` (3 s) after its `usage_update`, or after `ACP_OWN_REPLY_QUIET_MS` (2 minutes)
@@ -1587,6 +1706,10 @@ agent with a held queue is not kept, so it does not join the next turn. A Stop o
 that fails or that does not stop the turn records the turn in `#failedStops`. The steers that follow
 then join the running turn. The stop mark stays, so a late interrupted end still counts as a stop.
 `scripts/steer-before-turn-id-e2e.ts` checks both.
+
+The provider can finish a turn while OpenBot still saves the start of that turn. In this case,
+the turn completion handler sets the delivery status. The queue marks a delivery as interrupted
+only if that handler has finished and the delivery is still running on the same turn.
 
 A custom agent (`acp`) uses the same extension (#4977). Its descriptor has `steer: "reported"`: each
 agent process reports at `initialize` whether it steers, so the provider alone does not tell.
@@ -1622,16 +1745,124 @@ ID, so the history import finds the delivery without `teammatePrompts`. A routin
 start of a turn, so the command stays at the start of the input. `scripts/pi-steer-e2e.ts` checks the
 block.
 
-Claude Code holds a steer with no priority (it reads it as `"next"`) until the running tool call ends,
-and a subagent is one tool call. An agent that gave its work to a subagent therefore read the steer only
-after the subagent was done, and answered that it was too late. Before the steer, `ClaudeAgentClient`
-moves each running foreground subagent of the main thread to the background with the SDK's
-`backgroundTasks(toolUseId)` and waits at most 5 s (`CLAUDE_STEER_BACKGROUND_WAIT_MS`). The steers of
-one session go one at a time (`steers`), so they reach Claude in the order that they came. The subagent
-keeps running, its tool call returns `async_launched`, and its result reaches the agent later, as for a
-subagent that Claude started in the background. The steer then goes with no priority and reaches the
-model at its next step. When the moves fail or do not answer in time, the steer still goes, and waits
-for the running tool call. If the turn ended during the wait, the steer fails as a steer to a changed
+Codex accepts `turn/steer` during a command but can wait until the tool returns to read the message.
+In code mode, the instructions tell Codex to wait for a long command in one cell. If
+`tools.exec_command` or a terminal write returns a session ID, the cell can call
+`tools.write_stdin` with that ID, no input and `yield_time_ms: 2e9`. The command continues
+in the same terminal. This sends the input once and needs no model request between calls.
+
+Outside code mode, Codex can call `openbot.wait_for_command` through `openbot.tool_call` in the
+same response as one or more `exec_command` calls. It sets `new_commands` to the number of commands
+in that response. The CLI can return the terminal IDs after its native wait ends. The OpenBot tool
+stays open, so the CLI does not need another model request to wait for the results. After a
+message, Codex can resume with one `session_id` or up to 64 `session_ids`. This tool is in the
+Codex catalog only. It needs no change to the tools of a saved session.
+
+On Codex CLI 0.178.0 or later, OpenBot matches the count to new terminal sessions in the same
+thread, turn and model response. It excludes earlier background jobs. The tool can arrive before
+the command start events. OpenBot allows three seconds for those events. If it cannot match the
+count, it returns `check_output`. This also lets Codex see a command that failed to start.
+
+`CodexAppServerClient` tracks `commandExecution` items by thread, turn and process ID. A wait returns
+`message` when Codex accepts a steer, including one that it has yet to read when the wait starts.
+Codex can answer and wait again. OpenBot keeps the results of commands that finish first.
+When all selected commands finish, the tool returns the exit code and redacted output of each
+command in the requested order. Each result in a set has a session ID and its original call ID.
+If a result is missing, `check_output` tells Codex to use `write_stdin` for that session only.
+The commands share a limit of 32,000 output characters.
+For long output, the tool returns the start and end and sets `truncated`.
+
+After the commands start, the OpenBot wait has no timer. It makes no periodic model requests and
+adds no step to the command trace. Stop, the end of the turn, or a provider disconnect cancels
+the pending tool request.
+
+Codex CLI 0.178.0 and 0.179.0 limit the initial `exec_command` wait and a `write_stdin` call
+[with input](https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/core/src/unified_exec/process_manager.rs#L1134-L1143)
+to [30 seconds](https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/core/src/unified_exec/mod.rs#L63-L70).
+Codex handles command execution, permissions and input. For OpenBot threads
+on Codex CLI 0.178.0 or later, the maximum empty `write_stdin` wait and the default code mode `exec` wait
+are 2,147,483,647 ms. An explicit shorter wait still works. The settings specify when a tool
+returns control to the model. They do not limit how long the shell process can run. A model
+that calls a native tool alone can still get a session ID and make another request.
+
+After an hour without activity in a tool, OpenBot checks with Codex before it ends a quiet
+command. The limit for a persistent turn is 25 hours. For a command that still has its initial
+wait, the live terminal must match the item and process IDs. If Codex already got a session ID,
+OpenBot also checks for an active terminal or code cell wait in this turn. A match starts a new
+inactivity period. A background command alone does not keep a stalled turn open. These checks
+make no model request.
+
+Codex code mode can read the message and return a running cell to the model. OpenBot lets the CLI
+do this first. If a person's message stays unread for one second during a native `exec_command`
+or `write_stdin` wait, OpenBot checks the terminals with `thread/backgroundTerminals/list`. On Codex
+CLI 0.178.0 or later, the item ID and process ID must match for each active command in the wait.
+If all commands have returned control to Codex, OpenBot also checks for a pending
+`write_stdin` call. An independent terminal alone does not cause an interruption.
+Other tools, an open request, a running subagent, a reply in progress or a missing match keep
+the normal delivery path.
+
+When the checks pass, OpenBot interrupts the provider wait and starts a turn on the same Codex thread
+with the unread messages and the original terminal IDs. The processes keep running. OpenBot keeps
+output from before the interruption. If several terminals already returned control to Codex, only
+Codex knows which ones it selected with `write_stdin`. OpenBot asks it to wait for those IDs only.
+The client maps provider events to the same OpenBot turn and sends later messages and Stop to the
+new provider turn. It sets `rootTurnId` to the first turn ID. After a restart, OpenBot uses the
+latest result for that ID and puts the replies in the original turn. It uses the time of the
+last saved message in each page to keep new replies in order. If Codex read the update during
+the interrupt, OpenBot keeps its delivery ID and sends only the command note. A provider
+change counts the whole sequence as one turn and keeps the work steps in order.
+Stop targets the foreground commands and the sessions selected for a wait.
+It leaves independent background terminals alone.
+
+In code mode, one cell can return control while it still waits for a shell command. A later cell
+can then start another command. The terminal list alone does not identify a cell that still waits.
+For an unread message, Stop or the inactivity check, OpenBot can read the last 512 KiB of the local
+Codex session file. It uses the path from `thread/read` only for the same thread under the Codex
+sessions folder. It skips incomplete JSON lines and invalid wait arguments. It checks the turn ID
+in the start event or, for a long turn, the last usage record.
+The item and process IDs must match `thread/backgroundTerminals/list`. For a direct `write_stdin`
+wait, OpenBot checks the session ID of a pending call in the current turn. It does not send the
+input again. For a running cell, it reads the JavaScript syntax without running the code.
+It matches a unique literal command or a literal session ID in `tools.write_stdin`. At the inactivity limit,
+the cell must also have a pending `wait` call. Stop skips a terminal if it cannot confirm
+the match within one second.
+
+`bun run test:codex-command-steer` uses the installed CLI with a local model endpoint. It checks
+both native waits, message order, output before and after the message, code mode, Stop and the next
+short command. It also checks two commands that finish in reverse order, a command that ends during
+the first second, a command that starts during another wait, two long outputs, a second message,
+and Stop with two active code cells and a separate background command. The test advances the host
+clock by 61 minutes during a direct terminal wait. It checks that both commands stay alive and
+that Stop ends only the command that Codex is waiting on.
+
+`bun scripts/stuck-running-deliveries-e2e.ts` checks a restart after a Codex command received an
+update. It checks completed and failed turns, a message read during the interrupt, a partial session
+record and invalid wait arguments.
+
+Use `bun run test:codex-command-steer --long-wait` for two 65-second waits. One ends when the
+last command from the first response finishes. The other ends when a message arrives while one
+command still runs. The test checks the number of model requests and both results in each case.
+Use `bun run test:codex-command-steer --native-wait` to send a message and use Stop during
+a native terminal wait in code mode. A second cell waits more than five minutes for a result.
+The `--long-wait` check also sends terminal input in a code cell. It checks that the terminal
+gets the input once and that the wait continues past 30 seconds with no new model request.
+The checks use a local model endpoint.
+
+Claude Code holds a steer with no priority (it reads it as `"next"`) until the running tool call ends.
+Before a user steer, `ClaudeAgentClient` asks the SDK to move the main thread's foreground subagents
+and Bash commands to the background with `backgroundTasks(toolUseId)`. It waits at most 5 s
+(`CLAUDE_STEER_BACKGROUND_WAIT_MS`). The steers of one session go one at a time (`steers`), so they
+reach Claude in order. A task keeps running after its tool call returns. Claude can answer the
+message at its next step and gets the task result later. For Bash, a separate `<openbot_steer>` block
+asks Claude to wait for the completion notice after it replies. This helps prevent a second run
+when the command has no output yet. Slash commands keep their original first text block.
+
+Claude can start a Bash command several seconds before it registers the task. If the steer comes
+first, the client sends the message and marks that tool call with `moveOnStart`. When Claude sends
+`task_started` for the same foreground command, the client asks it to move the command if the turn
+is still active and no request waits for the person. A short command can finish before registration.
+If the SDK refuses the move or does not respond in time, the client still sends the steer.
+Claude reads it when the tool call returns. If the turn ended during the wait, the steer fails as a steer to a changed
 turn, and the queue runs it as a turn of its own. While a tool call runs, OpenBot never sends a steer
 with `priority: "now"`: Claude Code then stops the running tools and gives each one its refusal text
 ("The user doesn't want to take this action right now. STOP what you are doing..."), and the agent read
@@ -1649,11 +1880,12 @@ as it does with an unread steer, so Claude does not start a new turn after the s
 sign-in or secret card (`request_takeover`, `submit_secret`) waits for the person (`personRequests`),
 the client moves nothing: the open card stays the one that Claude waits for, and the steer arrives
 after the answer (#15776). A message from another agent or a routine that the busy-message mode steers
-moves nothing either (`waitsForRunningTools`, #15730): it waits until the running tool call ends. A
-shell command that runs one script cannot change its plan: the steer reaches the model when the script
-is done. `scripts/claude-steer-now-e2e.ts` checks the move with a stand-in CLI, and with
-`--held=takeover` it checks that a sign-in card stays open, with `--held=thinking` and `--held=reply` it
-checks a steer during a model step, `scripts/question-steer-order-e2e.ts` checks the order during a question, and
+moves nothing either (`waitsForRunningTools`, #15730). It waits until the running tool call ends.
+`scripts/claude-steer-now-e2e.ts` checks the subagent move with a stand-in CLI. The Bash cases cover a
+steer after registration (`--held=bash`), before registration (`--held=bash-early`), and a refused
+move (`--held=bash-refused`). The `--held=takeover` case checks that a sign-in card stays open.
+The `--held=thinking` and `--held=reply` cases check a steer during a model step.
+`scripts/question-steer-order-e2e.ts` checks the order during a question.
 `scripts/steer-framing-bench.ts` measures the real CLIs.
 
 A message from another agent follows the recipient's busy-message mode, as a message from the person
@@ -2118,9 +2350,15 @@ same agent published again gets the same link. An account can have up to 5 publi
 Worker checks this in the statement that writes the row, so a client or two requests at once cannot
 pass it, and unpublished rows do not count.
 There is no review and no marketplace listing. Before a publish, the renderer draws a 1200×630 share
-card (`agent-template-card.tsx`) with the agent's avatar and text. It draws it there because the
-avatar and its fonts are there, and it uses a `data:` URL because the Content Security Policy
-refuses `blob:` images. The Worker accepts only a PNG of that size, stores it in R2, and serves it
+card (`agent-template-card.tsx`) with the agent's Bloub, name and title. It draws it there because
+the avatar and its fonts are there, and it uses a `data:` URL because the Content Security Policy
+refuses `blob:` images. The card has the shape, the colour (also a preset such as `sky` or `navy`,
+from `AgentTemplatePreview.avatarColor`) and the face of the agent. A plush seed gets a felt card
+(`felt-card-art.ts`) and a flat seed (`avatarStyleForSeed`) gets a flat card (`flat-card-art.ts`). The
+card is public, so it never shows the uploaded photo, the instructions (a missing title leaves the
+role line empty) or the creator name, and the page head of `/agents/<id>` does the same
+(`apps/auth-api/src/lib/agent-template-head.ts`). `bun scripts/agent-template-card-e2e.ts` draws all
+shapes in both styles and checks this. The Worker accepts only a PNG of that size, stores it in R2, and serves it
 as the page's `og:image`, so a post on X shows the agent. `openbot.run/agents/<id>` is a public
 card page, tinted with the avatar colour. The Bloub library uses browser-only APIs when its module
 loads, so the page loads the avatar and its colour in the browser after hydration. Its button opens

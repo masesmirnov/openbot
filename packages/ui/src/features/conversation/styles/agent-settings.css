@@ -1429,9 +1429,22 @@
   display: none;
 }
 
-.agent-memory-source-form {
+.agent-memory-source-mode-tabs {
+  margin-bottom: var(--openbot-space-3);
+}
+
+.agent-memory-source-dialog-fields {
   display: grid;
   gap: var(--openbot-space-3);
+}
+
+.agent-memory-source-remove-key {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--openbot-space-2);
+  color: var(--openbot-text-secondary);
+  font-size: var(--openbot-text-sm);
+  cursor: pointer;
 }
 
 .agent-settings-runtime-rows .provider-model-trigger-field,
@@ -1491,7 +1504,7 @@
   }
 }
 
-.agent-settings-runtime-rows .provider-model-popover {
+.provider-model-popover.agent-settings-model-popover {
   width: var(--kb-popper-anchor-width);
   min-width: 0;
 }
