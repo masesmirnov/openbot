@@ -1173,6 +1173,73 @@ try {
     return { turns: turnsSince(mark).length, checks: check.length };
   });
 
+  await check("a later turn that waits for the agent's own working thread does not continue", async () => {
+    const lead = await createAgent("Threader");
+    const release = join(root, "own-thread-turn");
+    const mark = loggedTurns().length;
+    const delegated = await send(
+      lead.id,
+      `Build it in a thread. ${plan({
+        steps: [],
+        answer: "A thread builds it.",
+        calls: [
+          {
+            tool: "start_task",
+            arguments: {
+              title: "Build",
+              brief: plan({ steps: [], answer: "The build is done.", holdUntil: release }),
+            },
+          },
+        ],
+      })}`,
+    );
+    assert.equal(await settled(delegated), "completed");
+    const leadThread = turnsSince(mark).find((turn) => turn.text.includes("Build it in a thread."))?.threadId;
+    await waitFor("the thread's turn", () => turnsSince(mark).some((turn) => turn.threadId !== leadThread));
+    const checks = loggedChecks().length;
+    const asked = loggedTurns().length;
+    const news = await send(
+      lead.id,
+      `Any news? ${verdicts({ verdict: "waiting" })} ${plan({
+        steps: [],
+        commands: ["ls builds"],
+        answer: "The thread still works on it. Next, I'll review the build when the thread reports back.",
+      })}`,
+    );
+    assert.equal(await settled(news), "completed");
+    assert.deepEqual(
+      turnsSince(asked)
+        .filter((turn) => turn.threadId === leadThread)
+        .map((turn) => turn.note),
+      [false],
+      "The turn does not continue while the thread works.",
+    );
+    const check = loggedChecks().slice(checks);
+    assert.equal(check.length, 1, "One finish check runs.");
+    assert.ok(check[0]?.text.includes("they still work on them"), "The finish check knows about the working thread.");
+    assert.equal(continuationLines(lead.id).length, 0, "No continuation line shows.");
+    const quietChecks = loggedChecks().length;
+    const quiet = loggedTurns().length;
+    const status = await send(
+      lead.id,
+      `Status? ${verdicts({ verdict: "waiting" })} ${plan({ steps: [], answer: "I'm checking the build status." })}`,
+    );
+    assert.equal(await settled(status), "completed");
+    assert.deepEqual(
+      turnsSince(quiet)
+        .filter((turn) => turn.threadId === leadThread)
+        .map((turn) => turn.note),
+      [false],
+      "A turn with no tool does not continue on a next step while the thread works.",
+    );
+    assert.equal(loggedChecks().length - quietChecks, 1, "The finish check runs in place of the next-step note.");
+    await writeFile(release, "");
+    await waitFor("the thread's answer", () =>
+      current.service.listQueue(lead.id).deliveries.every((delivery) => ended(delivery.status)),
+    );
+    return { turns: turnsSince(mark).length, checks: check.length };
+  });
+
   await check("a turn that waits for an open channel hand-off does not continue", async () => {
     const lead = await createAgent("Handoffer");
     const worker = await createAgent("Matcher");

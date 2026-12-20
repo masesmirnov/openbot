@@ -1741,6 +1741,13 @@ writes `observed_state`:
 
 The Worker sends no message to the operator, and it connects to no machine. Run
 `leaseweb-pool.ts sync` each day: it does the operator column of the table. See [Reuse a pool machine](#reuse-a-pool-machine).
+Also run `leaseweb-pool.ts services --apply` every 15 minutes. It does only the stop and start rows of
+the table, so a renewed server starts again in minutes and not at the next `sync`. It reads no
+archive, move or reinstall work, and it changes no disk. Give it a lock of its own: a `sync` that
+archives a server can take an hour. `services` does not start a server during its move: the move
+starts it. When the owner renews during an archive, `services` can start OpenBot before the archive
+stops it. The archive then sees the renewal, deletes its upload, and starts OpenBot again, so the
+server stays on the machine and runs.
 
 Never write `desired_state = 'idle'` on such a row: the next client request changes it to `running`,
 and the cron query for a server with a routine does not look at the machine.
@@ -2474,6 +2481,11 @@ system and goes back to the pool for the next new server or the next move. The W
    server at once (step 7 of the plan flow).
 3. `sync` reinstalls the machine with `UBUNTU_26_04_64BIT`, which erases the disk, sets its reference
    to `pool`, and sets `operator_host = NULL` on the deleted row. The machine is free.
+   Before each erase (a reinstall, an archive or a move), `sync` reads the reference of the machine.
+   It erases only a machine with a pool reference, or with the owner reference of that server (the
+   last word is the first 8 characters of its server ID). For each other reference, also none, it
+   stops the work on that machine with an error and erases nothing, so a custom server or an
+   `internal-*` machine that is in `operator_hosts` by mistake keeps its disk.
    `sync` waits until SSH shows new host keys. The Leaseweb state does not show the end of a
    reinstall. When the machine has no SSH and Leaseweb shows `STOPPED` 2 minutes or more after the
    reinstall request, `sync` starts it one time. Leaseweb stops the machine during a reinstall and
@@ -2514,15 +2526,41 @@ restored or due archive is deleted.
    `canceled` or `incomplete_expired` subscription: at once, or 3 days after `plan_ended_at` when
    `cancellation_details.reason` is `payment_failed` (`POOL_UNPAID_ARCHIVE_AFTER_MS`).
 2. `sync` makes a new `age` X25519 key, starts a multipart upload in `openbot-pool-archive-eu` with the
-   operator key, and sends the machine only the `age` recipient and a presigned URL for each 100 MiB
-   part. The machine runs `move-from-boat.sh export - | age -r <recipient>`, cuts the result into parts,
-   and uploads each part with `curl`, 4 parts at a time (`PARALLEL_PARTS`). The machine keeps at most 5
-   parts (500 MiB) on its disk. From a US machine to B2 EU Central, about half of the connections go at
-   5–20 MB/s and the other half stay at about 100 KB/s, over IPv4 and IPv6 (measured 2026-12-12). So
-   `curl` stops a part that sends less than 500 KB/s for 30 s (`SLOW_PART_BYTES_PER_SECOND`,
-   `SLOW_PART_SECONDS`) and sends it again on a new connection, up to 12 times (`PART_RETRIES`). Before
-   this, one 3 GB archive needed more than 6 hours. The data does not go through the operator's
-   computer, and the machine gets no B2 key.
+   operator key, and sends the machine only the `age` recipient and a presigned URL for each part.
+   Parts are 16 MiB. For larger servers, `archiveParts` increases the part size to keep the number
+   of URLs at or below 10,000. The machine runs `move-from-boat.sh export - | age -r <recipient>`.
+   Then `pool-archive-upload.py` reads the encrypted stream in order and calculates its SHA-256.
+   Up to 28 workers upload the parts. Each worker keeps one encrypted part in memory for retries.
+   The buffers use at most 448 MiB and at most a quarter of the available memory at startup.
+   The machine gets no B2 key. The data goes directly from the machine to B2.
+
+   The workers reuse open HTTPS connections. Each attempt runs on a separate thread so that a TLS
+   error cannot affect later attempts on the same thread. For the first two attempts, a worker
+   closes a connection if it sends less than 500 KB/s for 4 seconds or waits 10 seconds for a reply.
+   Later attempts use 30 seconds for both limits. A temporary failure causes a retry of only that
+   part, up to 12 retries (`PART_RETRIES`). A permanent refusal or an ETag mismatch stops the upload.
+   The operator gets the part list only if the export, compression, encryption and all uploads succeed.
+
+   `sync --apply --zstd-archives` compresses the TAR stream for ended plans with Zstandard level 1 and
+   two threads before encryption. The object name then ends in `.tar.zst.age`. Plan moves and a sync
+   without the option keep plain `.tar.age` archives. After decryption and checksum verification, the
+   restore script reads the first four bytes. For a Zstandard frame it uses `tar --zstd` to read the
+   manifest and extract the files. It can still read every plain TAR archive.
+
+   `openbot-pool-wait` sends `"restoreZstd":true` when the machine has `zstd`. The bootstrap installs
+   `zstd`. The offer step also installs `zstd`, with the new restore script and the new wait service,
+   so a machine that is only upgraded or offered again also gets it. The Worker
+   gives a `.tar.zst.age` archive only to a machine that sends `restoreZstd`. Another machine releases
+   the restore with no failure count, loses its offer, and the operator gets a **Pool restore lost**
+   alert that says to prepare it again. A plain archive goes to every machine that sends
+   `restoreVersion` 1. To stop compression, remove the option from the sync. Keep the Zstandard
+   restore path until all `.tar.zst.age` archives have expired.
+
+   `leaseweb-pool.ts refresh-offers [<machine>...] --apply` updates the free, ready machines while
+   they wait: for each one it withdraws the offer, installs `zstd`, copies the current hosting scripts
+   and offers it again with a new token. It does not change OpenBot or the data. Without `--apply` it
+   only lists the machines. A machine that fails stays without an offer; run `prepare` for it.
+
    Before the upload, `sync` aborts each incomplete multipart upload in the bucket that started more than
    6 hours ago (`UPLOAD_URL_SECONDS`). Its part URLs expired, so it cannot complete. A stopped `sync`
    leaves such an upload.
@@ -2634,6 +2672,7 @@ Each message is one line: an emoji and a bold word for the event, then the parts
 | A server starts on boat: no ready machine, the pool query failed, or its pool machine did not start it | `⛵ **Boat start** · <plan> server · <currency> · <server ID prefix> · <reason>` | `move` it when a machine is ready. `leaseweb-pool.ts boat` lists it. |
 | A pool start is lost (no sign-in in 4 minutes) | `🛠️ **Pool start lost** · <plan> server · <server ID prefix> · machine <host ID> · prepare it again` | `prepare --reinstall` the machine. |
 | `sync` puts the data of an ended plan in B2 and frees its machine | ``📦 **Archived** · <plan> server · `<email>` · <server ID prefix> · <size> in B2 · VPS <VPS ID> free · <cancelled or payment failed> · <time>`` | `prepare` the machine. |
+| `sync` cannot archive the data of an ended plan | `🛠️ **Archive failed** · <plan> server · <server ID prefix> · machine <host ID> · data erased after <date> with no archive · see the sync log` | Read the sync log and fix the cause before that date. The message has no error text, because the error can have output of the machine. |
 | A restore fails: the machine reports it, the machine has no `restoreVersion`, or no report comes in 3 hours | `🛠️ **Pool restore lost** · <plan> server · <server ID prefix> · machine <host ID> · <reason>` | Examine the machine; it can have customer data. `prepare --reinstall` it. |
 | An archived server waits for a restore machine: no ready machine, or `restore_failures` reached 2 | `🛠️ **Restore waits** · <plan> server · <currency> · <server ID prefix> · <reason>` | Add or `prepare` a machine, or examine the archive and set `restore_failures = 0`. |
 | A machine reports a finished restore | `♻️ **Restored** · <plan> server · <server ID prefix> · machine <host ID> · <time>` | None. |

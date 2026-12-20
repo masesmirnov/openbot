@@ -349,6 +349,7 @@ export interface TurnHooks {
   checkFinish?(agentId: string, input: FinishCheckInput): Effect.Effect<FinishCheckResult | null>;
   requestTimezone?(deliveryId: string): { timezone: string; userTimezone: boolean };
   awaitsChannelResult(agentId: string, taskId: string | null, turnIds: ReadonlySet<string> | null): boolean;
+  briefedTaskWorks(agentId: string, taskId: string | null, turnIds: ReadonlySet<string> | null): boolean;
   routineRunEndedQuiet?(turnId: string): void;
   emitToolUsage(usage: ToolUsageSignal): void;
   turnModel(agentId: string, turnId: string): string | null;
@@ -3872,7 +3873,8 @@ export class TurnLifecycle {
         !routineRun &&
         (!taskTurn || laneTaskId !== null) &&
         !this.#mailbox.awaitsTeammate(agentId, laneTaskId, requestTurns) &&
-        !this.#hooks.awaitsChannelResult(agentId, laneTaskId, requestTurns)
+        !this.#hooks.awaitsChannelResult(agentId, laneTaskId, requestTurns) &&
+        !this.#hooks.briefedTaskWorks(agentId, laneTaskId, requestTurns)
           ? this.#planContinues(agentId, laneTaskId, turnId, deliveries, latestAssistant?.text)
           : "no";
       const continueMode: FinishCheckMode =
@@ -3888,7 +3890,8 @@ export class TurnLifecycle {
         continueMode !== "no" &&
         (this.#mailbox.awaitsTeammate(agentId, laneTaskId, null) ||
           this.#teammateWorksInBackground(agentId, laneTaskId) ||
-          this.#hooks.awaitsChannelResult(agentId, laneTaskId, null));
+          this.#hooks.awaitsChannelResult(agentId, laneTaskId, null) ||
+          this.#hooks.briefedTaskWorks(agentId, laneTaskId, null));
       const turnPlan = continuationPlan(
         snapshot.messages.find((message) => message.id === `${turnId}:plan`)?.plan ?? null,
         planMark,

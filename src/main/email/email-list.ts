@@ -138,13 +138,21 @@ const LISTING_FIELDS = {
   headers: ["references", "in-reply-to"],
 } satisfies FetchQueryObject;
 
+function requestedListingRows(uids: readonly number[], rows: readonly FetchMessageObject[]): FetchMessageObject[] {
+  const requested = new Set(uids);
+  const kept = new Map<number, FetchMessageObject>();
+  for (const row of rows) if (requested.has(row.uid) && row.envelope) kept.set(row.uid, row);
+  return [...kept.values()];
+}
+
 const fetchListings = Effect.fn("EmailList.listings")(function* (
   session: ImapSession,
   folderPath: string,
   uids: readonly number[],
 ) {
   if (uids.length === 0) return [];
-  const fetched = yield* session.call((client) => client.fetchAll([...uids], LISTING_FIELDS, { uid: true }));
+  const rows = yield* session.call((client) => client.fetchAll([...uids], LISTING_FIELDS, { uid: true }));
+  const fetched = requestedListingRows(uids, rows);
   const previews = yield* fetchPreviews(session, fetched);
   return fetched.map((message) => ({
     listing: listing(folderPath, message, previews.get(message.uid) ?? ""),

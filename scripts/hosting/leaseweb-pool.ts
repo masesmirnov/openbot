@@ -34,6 +34,7 @@ import {
 import {
   ARCHIVE_REGION,
   abortUpload,
+  archiveParts,
   archiveScript,
   B2_BUCKET,
   type B2Key,
@@ -41,8 +42,6 @@ import {
   deleteArchive,
   expiredUploads,
   newArchiveKey,
-  PART_BYTES,
-  partCount,
   partUrls,
   SERVER_BYTES,
   shellWord,
@@ -51,7 +50,14 @@ import {
   wrapArchiveKey,
   wrapKeySecret,
 } from "./pool-archive";
-import { bootstrapScript, hostingCopy, MACHINE_HOSTING, prepareScript, upgradeScript } from "./pool-machine";
+import {
+  bootstrapScript,
+  hostingCopy,
+  INSTALL_ZSTD,
+  MACHINE_HOSTING,
+  prepareScript,
+  upgradeScript,
+} from "./pool-machine";
 
 const logger = createOpenBotLogger("leaseweb-pool");
 const AUTH_API = resolve(import.meta.dirname, "../../apps/auth-api");
@@ -63,7 +69,7 @@ const isPoolReference = (reference: string | null) =>
   reference === POOL_REFERENCE || reference === LEGACY_POOL_REFERENCE || CONTABO_POOL_NAME.test(reference ?? "");
 const isOwnerReference = (reference: string) => {
   const [email, server, ...rest] = reference.split(" ");
-  return rest.length === 0 && EMAIL_PATTERN.test((email ?? "").toLowerCase()) && /^[0-9a-f]{8}$/u.test(server ?? "");
+  return rest.length === 0 && OWNER_EMAIL_PATTERN.test(email ?? "") && /^[0-9a-f]{8}$/u.test(server ?? "");
 };
 const isMachineOwnerReference = (host: string, reference: string) =>
   isOwnerReference(reference) || (host.startsWith("contabo:") && CONTABO_OWNER_NAME.test(reference));
@@ -118,6 +124,7 @@ const CUSTOMER_PATTERN = /^[a-z0-9]{1,32}$/u;
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/u;
 const TRAFFIC_CONCURRENCY = 6;
 const EMAIL_PATTERN = /^[a-z0-9._%+-]{1,64}@[a-z0-9-]{1,63}(\.[a-z0-9-]{1,63})+$/u;
+const OWNER_EMAIL_PATTERN = /^[^\s@]{1,64}@[a-z0-9-]{1,63}(\.[a-z0-9-]{1,63})+$/iu;
 const SERVER_NAME_PATTERN = /^[A-Za-z0-9][A-Za-z0-9 ._-]{4,30}[A-Za-z0-9.]$/u;
 const CLAIM_PATTERN = /^[A-Za-z0-9_-]{16,512}$/u;
 const ACCOUNT_ID_PATTERN = /^[A-Za-z0-9_-]{1,128}$/u;
@@ -132,10 +139,12 @@ const ROOT = resolve(HOSTING, "../..");
 const DAY_MS = 24 * 60 * 60_000;
 const ARCHIVE_KEPT_MS = 14 * DAY_MS;
 const POOL_UNPAID_ARCHIVE_AFTER_MS = 3 * DAY_MS;
+const CHANGED_DURING_ARCHIVE = "changed";
+const ENDED_SERVER_DATA_KEPT_MS = 14 * DAY_MS;
 const OPEN_STATUSES_SQL = "('active', 'trialing', 'past_due', 'unpaid', 'paused')";
 const ENDED_SUBSCRIPTION_STATUSES = new Set(["canceled", "incomplete_expired"]);
 const SUBSCRIPTION_PATTERN = /^sub_[A-Za-z0-9]{1,250}$/u;
-const OBJECT_KEY_PATTERN = /^[a-z]{2}\/[A-Za-z0-9:_-]{1,128}\/\d{13}\.tar\.age$/u;
+const OBJECT_KEY_PATTERN = /^[a-z]{2}\/[A-Za-z0-9:_-]{1,128}\/\d{13}\.tar(?:\.zst)?\.age$/u;
 const ARCHIVE_VALUE_PATTERN = /^[A-Za-z0-9._-]{1,512}$/u;
 const SHA256_PATTERN = /^[0-9a-f]{64}$/u;
 
@@ -254,6 +263,7 @@ const archiveRowSchema = workRowSchema.extend({
   subscription: z.string().regex(SUBSCRIPTION_PATTERN).nullable(),
 });
 type ArchiveRow = z.infer<typeof archiveRowSchema>;
+type ServiceWork = { stop: WorkRow[]; start: WorkRow[] };
 const planMoveRowSchema = workRowSchema.extend({
   plan: z.enum(BILLING_PLAN_IDS),
   currency: z.string(),
@@ -830,25 +840,33 @@ class Pool {
     if (!response.ok) throw new Error(`Leaseweb refused the reference of ${machine.host}: ${response.status}.`);
   }
 
-  #work() {
-    const query = (where: string) =>
-      this.#rows(
-        `SELECT server_id, operator_host FROM hosted_servers WHERE operator_host IS NOT NULL AND ${where}
-           AND NOT EXISTS(SELECT 1 FROM hosted_server_archives a WHERE a.server_id = hosted_servers.server_id
-             AND a.deleted_at IS NULL AND a.restored_at IS NULL)`,
-        workRowSchema,
-      );
+  #machineRows(where: string) {
+    return this.#rows(
+      `SELECT server_id, operator_host FROM hosted_servers WHERE operator_host IS NOT NULL AND ${where}
+         AND NOT EXISTS(SELECT 1 FROM hosted_server_archives a WHERE a.server_id = hosted_servers.server_id
+           AND a.deleted_at IS NULL AND a.restored_at IS NULL)`,
+      workRowSchema,
+    );
+  }
+
+  #serviceWork(startWhere = "TRUE"): ServiceWork {
     return {
-      stop: query(
+      stop: this.#machineRows(
         `desired_state = 'stopped' AND observed_state NOT IN ('stopped', 'deleted') AND NOT COALESCE(${POOL_FIRST_START_SQL}, 0)`,
       ),
-      start: query(
+      start: this.#machineRows(
         `desired_state = 'running' AND observed_state NOT IN ('running', 'deleted')
            AND NOT (move_started_at IS NOT NULL AND observed_state = 'stopping')
-           AND NOT COALESCE(${POOL_FIRST_START_SQL}, 0)`,
+           AND NOT COALESCE(${POOL_FIRST_START_SQL}, 0) AND ${startWhere}`,
       ),
+    };
+  }
+
+  #work() {
+    return {
+      ...this.#serviceWork(),
       move: this.#planMoves(),
-      reinstall: query("desired_state = 'deleted' AND observed_state = 'deleted'"),
+      reinstall: this.#machineRows("desired_state = 'deleted' AND observed_state = 'deleted'"),
       archive: this.#rows(
         `SELECT h.server_id, h.operator_host, h.plan, h.plan_ended_at,
            (SELECT u.email FROM users u WHERE u.id = h.owner_user_id) AS email,
@@ -1095,9 +1113,33 @@ class Pool {
     }
   }
 
-  async sync() {
-    const work = this.#work();
+  async services() {
+    const failed = await this.#applyServiceStates(this.#serviceWork("move_started_at IS NULL"));
+    if (!this.#apply) logger.info("Nothing changed. Run again with --apply.");
+    if (failed > 0) throw new Error(`${failed} machines failed. Run services again.`);
+  }
+
+  async #applyServiceStates(work: ServiceWork) {
     let failed = 0;
+    for (const [rows, state] of [
+      [work.stop, "stopped"],
+      [work.start, "running"],
+    ] as const) {
+      for (const row of rows) {
+        try {
+          await this.#runService(row, state);
+        } catch (error) {
+          failed += 1;
+          logger.error(`The work on ${row.operator_host} (server ${row.server_id}) failed.`, toLogValue(error));
+        }
+      }
+    }
+    return failed;
+  }
+
+  async sync(compressArchives: boolean) {
+    const work = this.#work();
+    let failed = await this.#applyServiceStates(work);
     const each = async <Row extends WorkRow>(row: Row, task: (row: Row) => Promise<void>) => {
       try {
         await task(row);
@@ -1106,10 +1148,8 @@ class Pool {
         logger.error(`The work on ${row.operator_host} (server ${row.server_id}) failed.`, toLogValue(error));
       }
     };
-    for (const row of work.stop) await each(row, (item) => this.#runService(item, "stopped"));
-    for (const row of work.start) await each(row, (item) => this.#runService(item, "running"));
     for (const row of work.reinstall) await each(row, (item) => this.#reinstall(item));
-    for (const row of work.archive) await each(row, (item) => this.#archive(item));
+    for (const row of work.archive) await each(row, (item) => this.#archive(item, compressArchives));
     for (const row of work.move) await each(row, (item) => this.#moveToPlan(item));
     failed += await this.#checkMoves();
     for (const row of this.#dueArchives()) {
@@ -1215,6 +1255,20 @@ exit "$started"`,
     if (changes === 0) logger.warn(`Server ${row.server_id} changed. Run sync again.`);
   }
 
+  #assertErasable(machine: Vps, serverId: string) {
+    const reference = machine.reference;
+    if (reference !== null && this.#poolMachine(reference)) return;
+    if (
+      reference !== null &&
+      isMachineOwnerReference(machine.host, reference) &&
+      reference.endsWith(` ${serverId.slice(0, 8)}`)
+    )
+      return;
+    throw new Error(
+      `${machine.host} has the reference ${reference === null ? "none" : `"${referenceLabel(reference)}"`}, which is not of the pool or of server ${serverId}. It is not erased. Examine it by hand.`,
+    );
+  }
+
   async #reinstall(row: WorkRow) {
     const host = literal(row.operator_host, HOST_ID_PATTERN);
     const inPool = this.#rows(
@@ -1226,6 +1280,7 @@ exit "$started"`,
       return;
     }
     const machine = await this.#machine(row.operator_host);
+    this.#assertErasable(machine, row.server_id);
     logger.info(`Reinstall ${machine.host}: server ${row.server_id} is deleted.`);
     if (!this.#apply) return;
     const eraseKeys = await this.#eraseKeys(machine);
@@ -1267,7 +1322,7 @@ exit "$started"`,
     return body.cancellation_details?.reason === "payment_failed" ? "payment_failed" : "cancelled";
   }
 
-  async #archive(row: ArchiveRow) {
+  async #storeArchive(row: ArchiveRow, compress: boolean) {
     if (!row.subscription) {
       logger.warn(`Server ${row.server_id} has no Stripe subscription. It is not archived. Examine it by hand.`);
       return;
@@ -1285,21 +1340,34 @@ exit "$started"`,
       return;
     }
     const machine = await this.#machine(row.operator_host);
+    this.#assertErasable(machine, row.server_id);
     logger.info(`Archive server ${row.server_id} from ${machine.host} in B2, then reinstall the VPS.`);
     if (!this.#apply) return;
     const eraseKeys = await this.#eraseKeys(machine);
-    const host = literal(row.operator_host, HOST_ID_PATTERN);
-    const server = literal(row.server_id, SERVER_ID_PATTERN);
     const started = Date.now();
     const archive = await this.#uploadArchive(
       machine,
       row.server_id,
-      host,
+      literal(row.operator_host, HOST_ID_PATTERN),
       `desired_state = 'stopped' AND plan_ended_at = ${literal(row.plan_ended_at)}`,
       "plan_ended_at",
+      compress,
     );
-    if (!archive) return;
+    if (!archive) return CHANGED_DURING_ARCHIVE;
+    return { machine, eraseKeys, end, archive, started };
+  }
+
+  async #archive(row: ArchiveRow, compress: boolean) {
+    const stored = await this.#storeArchive(row, compress).catch((error: unknown) => this.#archiveFailed(row, error));
+    if (stored === CHANGED_DURING_ARCHIVE) {
+      await this.#startRenewed(row);
+      return;
+    }
+    if (!stored) return;
+    const { machine, eraseKeys, end, archive, started } = stored;
     const { objectKey, versionId, bytes: archivedBytes } = archive;
+    const host = literal(row.operator_host, HOST_ID_PATTERN);
+    const server = literal(row.server_id, SERVER_ID_PATTERN);
     this.#write(`UPDATE operator_hosts SET prepare_requested_at = NULL WHERE host_id = ${host}`);
     const released = this.#write(
       `UPDATE hosted_servers SET operator_host = NULL, updated_at = ${literal(Date.now())}
@@ -1308,6 +1376,7 @@ exit "$started"`,
     if (released !== 1) {
       logger.warn(`Server ${row.server_id} was renewed after its archive. It stays on ${machine.host}.`);
       await this.#deleteStoredArchive({ object_key: objectKey, version_id: versionId, server_id: row.server_id });
+      await this.#startRenewed(row);
       return;
     }
     this.#write(
@@ -1332,6 +1401,30 @@ exit "$started"`,
         end === "payment_failed" ? "payment failed" : "cancelled",
         elapsedText(Date.now() - started),
       ].join(" · "),
+    );
+  }
+
+  async #startRenewed(row: ArchiveRow) {
+    const [renewed] = this.#machineRows(
+      `server_id = ${literal(row.server_id, SERVER_ID_PATTERN)} AND operator_host = ${literal(row.operator_host, HOST_ID_PATTERN)}
+         AND desired_state = 'running'`,
+    );
+    if (renewed) await this.#runService(renewed, "running");
+  }
+
+  async #archiveFailed(row: ArchiveRow, error: unknown): Promise<never> {
+    const deletedAfter = new Date(row.plan_ended_at + ENDED_SERVER_DATA_KEPT_MS).toISOString().slice(0, 16);
+    await this.#alert(
+      [
+        `🛠️ **Archive failed** · ${row.plan} server · ${row.server_id.slice(0, 8)}`,
+        `machine ${row.operator_host}`,
+        `data erased after ${deletedAfter}Z with no archive`,
+        "see the sync log",
+      ].join(" · "),
+    );
+    throw new Error(
+      `${errorText(error)} Without an archive, the Worker deletes server ${row.server_id} after ${deletedAfter}Z and the next sync erases ${row.operator_host}.`,
+      { cause: error },
     );
   }
 
@@ -1365,6 +1458,7 @@ exit "$started"`,
       logger.info(`Server ${planned.server_id} changed. Skip the move from ${planned.operator_host}.`);
       return;
     }
+    this.#assertErasable(machine, row.server_id);
     const notCopied = this.#notCopied(machine);
     if (notCopied.length > 0) {
       logger.warn(
@@ -1953,17 +2047,20 @@ exit "$started"`,
     host: string,
     storeWhere: string,
     keptFrom: string,
+    compress = false,
   ): Promise<UploadedArchive | null> {
     const { b2, wrapSecret } = this.#archiveKeys();
     const server = literal(serverId, SERVER_ID_PATTERN);
     this.#remote(machine, "bash -s", {
       input: `${hostingCopy()}
 command -v age >/dev/null || DEBIAN_FRONTEND=noninteractive apt-get install -y -q age >/dev/null
+${compress ? INSTALL_ZSTD : ""}
 `,
     });
     const serverBytes = Number(this.#remote(machine, SERVER_BYTES, { capture: true }).trim());
     if (!Number.isSafeInteger(serverBytes) || serverBytes <= 0) throw new Error(`${machine.host} has no server data.`);
-    const objectKey = `${ARCHIVE_REGION}/${serverId}/${Date.now()}.tar.age`;
+    const { partBytes, count } = archiveParts(serverBytes);
+    const objectKey = `${ARCHIVE_REGION}/${serverId}/${Date.now()}${compress ? ".tar.zst.age" : ".tar.age"}`;
     const archiveKey = newArchiveKey();
     for (const expired of await expiredUploads(b2, `${ARCHIVE_REGION}/`)) {
       logger.info(`Abort the incomplete upload ${expired.objectKey} in B2. Its part URLs expired.`);
@@ -1976,8 +2073,8 @@ command -v age >/dev/null || DEBIAN_FRONTEND=noninteractive apt-get install -y -
     try {
       const output = this.#remote(
         machine,
-        `bash -c ${shellWord(archiveScript(MACHINE_HOSTING))} archive ${archiveKey.recipient} ${PART_BYTES}`,
-        { input: `${partUrls(b2, objectKey, uploadId, partCount(serverBytes))}\n`, capture: true },
+        `bash -c ${shellWord(archiveScript(MACHINE_HOSTING, compress))} archive ${archiveKey.recipient} ${partBytes}`,
+        { input: `${partUrls(b2, objectKey, uploadId, count)}\n`, capture: true },
       );
       const upload = uploadedParts(output);
       if (upload.parts.length === 0 || upload.sha256 === "" || upload.parts.some((part) => part.etag !== part.md5)) {
@@ -2402,7 +2499,7 @@ command -v age >/dev/null || DEBIAN_FRONTEND=noninteractive apt-get install -y -
     );
     if (changes !== 1) throw new Error(`${machine.host} is not a free machine of the pool any more.`);
     try {
-      this.#remote(machine, "bash -s", { input: hostingCopy() });
+      this.#remote(machine, "bash -s", { input: `${hostingCopy()}${INSTALL_ZSTD}\n` });
       this.#remote(machine, `bash ${MACHINE_HOSTING}/move-from-boat.sh offer ${machine.host}`, {
         input: `${token}\n`,
       });
@@ -2422,6 +2519,38 @@ command -v age >/dev/null || DEBIAN_FRONTEND=noninteractive apt-get install -y -
       }
       await delay(5_000);
     }
+  }
+
+  async refreshOffers(ids: string[]) {
+    const ready = this.#rows(
+      `SELECT p.host_id FROM operator_hosts p WHERE p.removed_at IS NULL AND ${this.#readySql()}
+         AND NOT EXISTS(${hostAssignments("p.host_id")}) ORDER BY p.host_id`,
+      z.object({ host_id: z.string() }),
+    )
+      .map((row) => row.host_id)
+      .filter((id) => ids.length === 0 || ids.includes(id));
+    if (ready.length === 0) logger.info("No free machine waits for a server.");
+    let failed = 0;
+    for (const id of ready) {
+      if (!this.#apply) {
+        logger.info(`${id}: install zstd and the current hosting scripts, then offer it again.`);
+        continue;
+      }
+      const started = Date.now();
+      try {
+        const machine = await this.#freeMachine(id);
+        this.#withdrawOffer(id);
+        await this.#offer(machine);
+        logger.info(
+          `${id} has zstd and the current hosting scripts, and waits for a server again in ${seconds(Date.now() - started)} s.`,
+        );
+      } catch (error) {
+        failed += 1;
+        logger.error(`${id} was not refreshed. Run prepare for it.`, toLogValue(error));
+      }
+    }
+    if (!this.#apply) logger.info("Nothing changed. Run again with --apply.");
+    if (failed > 0) throw new Error(`${failed} machines were not refreshed.`);
   }
 
   async prepare(ids: string[], reinstall = false) {
@@ -3389,7 +3518,7 @@ systemd-run --quiet --collect --unit=openbot-move-export bash ${SANDBOX_MOVE}/ru
 }
 
 const USAGE =
-  "Usage: leaseweb-pool.ts status | orders | deliver <server ID> <VPS ID> [--apply] | boat | free | traffic [--from=<YYYY-MM-DD>] [--to=<YYYY-MM-DD>] | buy <starter|standard|pro> [--count=<n>] [--keys=<file>] | add <machine>... | remove <machine>... | sync | moves | prepare <machine>... [--keys=<file>] [--reinstall] | move <server ID> <machine | auto> [--keys=<file>] [--units=<unit>,...] [--docker] [--folders=<folder>,...] | custom <VPS ID> --owner=<email> --customer=<word> --name=<server name> [--plan=<name> --price=<amount> --vcpu=<n> --memory=<GB> --storage=<GB> [--currency=eur] [--interval=month] [--support]] [--keys=<file>] [--apply] [--env=test] | custom-plan <server ID> [--plan=<name> --price=<amount> --vcpu=<n> --memory=<GB> --storage=<GB> [--currency=eur] [--interval=month] [--support] | --remove] [--apply] [--env=test|local]. A machine is a Leaseweb VPS ID or contabo:<instance ID>.";
+  "Usage: leaseweb-pool.ts status | orders | deliver <server ID> <VPS ID> [--apply] | boat | free | traffic [--from=<YYYY-MM-DD>] [--to=<YYYY-MM-DD>] | buy <starter|standard|pro> [--count=<n>] [--keys=<file>] | add <machine>... | remove <machine>... | sync [--zstd-archives] | services | moves | refresh-offers [<machine>...] | prepare <machine>... [--keys=<file>] [--reinstall] | move <server ID> <machine | auto> [--keys=<file>] [--units=<unit>,...] [--docker] [--folders=<folder>,...] | custom <VPS ID> --owner=<email> --customer=<word> --name=<server name> [--plan=<name> --price=<amount> --vcpu=<n> --memory=<GB> --storage=<GB> [--currency=eur] [--interval=month] [--support]] [--keys=<file>] [--apply] [--env=test] | custom-plan <server ID> [--plan=<name> --price=<amount> --vcpu=<n> --memory=<GB> --storage=<GB> [--currency=eur] [--interval=month] [--support] | --remove] [--apply] [--env=test|local]. A machine is a Leaseweb VPS ID or contabo:<instance ID>.";
 
 async function main(args: string[]) {
   const [command, ...operands] = args.filter((arg) => !arg.startsWith("--"));
@@ -3428,8 +3557,10 @@ async function main(args: string[]) {
     await pool.buy(operands[0], Number(option("count") ?? "1"));
   else if (command === "add" && operands.length > 0) await pool.add(operands.map(hostOf));
   else if (command === "remove" && operands.length > 0) pool.remove(operands);
-  else if (command === "sync") await pool.sync();
+  else if (command === "sync") await pool.sync(args.includes("--zstd-archives"));
+  else if (command === "services" && operands.length === 0) await pool.services();
   else if (command === "moves") await pool.moves(option("server"));
+  else if (command === "refresh-offers") await pool.refreshOffers(operands.map(hostOf));
   else if (command === "prepare" && operands.length > 0)
     await pool.prepare(operands.map(hostOf), args.includes("--reinstall"));
   else if (command === "move" && operands.length === 2 && operands[0] && operands[1])

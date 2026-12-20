@@ -8,6 +8,7 @@ import type {
   FollowUpsEvent,
 } from "@openbot/contracts/team-protocol/follow-ups-v1";
 import type { AssistanceChange, AssistanceSnapshot } from "@openbot/contracts/team-protocol/proactive-assistance-v1";
+import type { AppTextKey } from "@openbot/i18n";
 import type { FollowUpGroup, FollowUpServer } from "@openbot/team-client/follow-ups";
 import { toast } from "@openbot/ui";
 import type { FollowUpSettingsAction } from "@openbot/ui/features/follow-ups/FollowUpsPanel";
@@ -39,6 +40,11 @@ interface Entry {
   applied: number;
 }
 
+export interface FollowUpSearch {
+  open: (anchor?: AppTextKey) => void;
+  hasAssistance: boolean;
+}
+
 export function createFollowUps(source: FollowUpsSource) {
   const { t, errorMessage } = useText();
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -46,6 +52,7 @@ export function createFollowUps(source: FollowUpsSource) {
   const [focus, setFocus] = createSignal<FollowUpSettingsAction["target"]>({ serverId: "" });
   let panels = 0;
   let viewers = 0;
+  let openLists = 0;
   const [pending, setPending] = createSignal(false);
   const [problem, setProblem] = createSignal<string | null>(null);
   const [preferences, setPreferences] = createSignal(defaultFollowUpPreferences(zone));
@@ -62,7 +69,7 @@ export function createFollowUps(source: FollowUpsSource) {
   }
   function notice(serverId: string) {
     const entry = entries.get(serverId);
-    if (!entry?.group.online || viewers || !preferences().enabled || !preferences().alerts) return;
+    if (!entry?.group.online || openLists || !preferences().enabled || !preferences().alerts) return;
     const id = `follow-up-${serverId}`;
     notices.add(id);
     toast(t("followUps.title"), {
@@ -89,11 +96,15 @@ export function createFollowUps(source: FollowUpsSource) {
       if (!panels) setProblem(null);
     };
   }
-  function viewDetails() {
-    dismissNotices();
+  function viewDetails(view: "settings" | "list") {
+    if (view === "list") {
+      openLists++;
+      dismissNotices();
+    }
     viewers++;
     if (viewers === 1) for (const entry of entries.values()) void load(entry);
     return () => {
+      if (view === "list") openLists--;
       viewers--;
       if (viewers) return;
       for (const entry of entries.values()) entry.group = { ...entry.group, snapshot: null, assistance: null };
@@ -189,7 +200,7 @@ export function createFollowUps(source: FollowUpsSource) {
   function reconcile(
     id: string | null,
     latest: FollowUpPreferences | null,
-    servers: readonly (FollowUpServer & { supported: boolean; hasAssistance: boolean })[],
+    servers: readonly (FollowUpServer & { hasAssistance: boolean })[],
   ) {
     if (account !== id) {
       dismissNotices();
@@ -209,12 +220,8 @@ export function createFollowUps(source: FollowUpsSource) {
     }
     const ids = new Set(servers.map((server) => server.id));
     for (const key of entries.keys()) if (!ids.has(key)) entries.delete(key);
-    for (const { supported, ...server } of servers) {
+    for (const server of servers) {
       let entry = entries.get(server.id);
-      if (!supported && (!entry || server.online)) {
-        entries.delete(server.id);
-        continue;
-      }
       if (!entry || server.online !== entry.group.online || server.hasAssistance !== entry.group.hasAssistance) {
         entry = {
           group: { ...server, snapshot: null, assistance: null, failed: false },
@@ -232,21 +239,35 @@ export function createFollowUps(source: FollowUpsSource) {
     }
     publish();
   }
+  function followUpServer(server: ServerSummary): FollowUpServer & { hasAssistance: boolean } {
+    const remote = server.kind === "remote";
+    const unavailable = !remote
+      ? undefined
+      : !source.account()
+        ? "signIn"
+        : server.state === "connecting"
+          ? "connecting"
+          : server.state === "incompatible"
+            ? "update"
+            : server.state !== "online"
+              ? "offline"
+              : !source.supported(server)
+                ? "update"
+                : undefined;
+    return {
+      id: server.id,
+      name: server.name,
+      logoUrl: server.logoUrl,
+      appearance: server.appearance,
+      online: !unavailable,
+      unavailable,
+      hasAssistance: !unavailable && source.hasAssistance(server),
+    };
+  }
   createEffect(
     () => ({
       identity: source.account(),
-      servers: source
-        .servers()
-        .filter((server) => server.state !== "incompatible")
-        .map((server) => ({
-          id: server.id,
-          name: server.name,
-          logoUrl: server.logoUrl,
-          appearance: server.appearance,
-          supported: source.supported(server),
-          hasAssistance: source.hasAssistance(server),
-          online: server.kind === "local" || server.state === "online",
-        })),
+      servers: source.servers().map(followUpServer),
     }),
     ({ identity, servers }) =>
       untrack(() => reconcile(identity?.id ?? null, identity?.followUpPreferences ?? null, servers)),
@@ -299,8 +320,8 @@ export function createFollowUps(source: FollowUpsSource) {
     });
   }
   const available = () => groups().length > 0;
-  function open() {
-    setFocus({ serverId: "", topics: true });
+  function open(anchor?: AppTextKey) {
+    setFocus({ serverId: "", anchor });
     source.openSettings();
   }
   function openAlert(serverId: string) {
@@ -368,5 +389,8 @@ export function createFollowUps(source: FollowUpsSource) {
     openMessage,
   };
   const settings = createMemo(() => (available() ? controls : undefined));
-  return { settings, openAlert, notice, action: () => (available() ? open : undefined) };
+  const search = createMemo<FollowUpSearch | undefined>(() =>
+    available() ? { open, hasAssistance: groups().some((group) => group.hasAssistance) } : undefined,
+  );
+  return { settings, openAlert, notice, search };
 }

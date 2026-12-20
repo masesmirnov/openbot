@@ -939,7 +939,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
   readonly #serverRequests = new PendingServerRequests((request) => this.emit("request", request));
   readonly #modelEffortCapabilities = new Map<string, ClaudeEffortCapability>();
   readonly #modelSdkValues = new Map<string, string>();
-  readonly #turnContext = new TurnContext();
+  readonly #turnContext: TurnContext;
   readonly #threadResumes = new Map<string, Deferred.Deferred<void, ProviderClientOperationError>>();
   readonly #lostWork = new Map<string, { runtime: ThreadRuntime; work: LostBackgroundWork }>();
   readonly #missingSessions = new Set<string>();
@@ -968,8 +968,10 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     waitsForPerson: (threadId: string, turnId: string) => boolean = () => false,
     userSetupDirectory?: () => string | null,
     promptSuggestions: () => boolean = () => false,
+    turnContext = new TurnContext(),
   ) {
     super();
+    this.#turnContext = turnContext;
     this.#cli = cli;
     this.#sdkLaunch = claudeSdkLaunch(cli.executable);
     this.#createQuery = createQuery;
@@ -1072,6 +1074,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     this.#prepared.clear();
     const runtimes = this.#threads.clear();
     for (const runtime of runtimes) {
+      if (runtime.activeTurn) this.#turnContext.resend(runtime.id);
       runtime.input.close();
       runtime.query.close();
     }

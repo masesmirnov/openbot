@@ -6,7 +6,7 @@ import {
 } from "@openbot/contracts/team-protocol/proactive-assistance-v1";
 import { Effect, Result } from "effect";
 import type { Assistance } from "./assistance";
-import { conflictSource } from "./assistance-events";
+import { confirmedPlans, conflictSource } from "./assistance-events";
 import {
   chatEvidence,
   closesPlan,
@@ -35,7 +35,7 @@ import {
 import { type AssistanceState, fingerprint, remember, resetAt } from "./assistance-store";
 import { HOUR, iso, MINUTE } from "./policy";
 import { mergeReview, prompt, type ReviewInput, resolveReviewIds } from "./review";
-import { deferSignals, type MailCheck, reviewSchedule, signalKey } from "./sources";
+import { deferMailCheck, type MailCheck, recordReview, reviewSchedule, signalKey } from "./sources";
 import type { FollowUpState } from "./store";
 
 type Incoming = Extract<MailCheck, { kind: "pending" }>;
@@ -130,11 +130,7 @@ function localChanges(assistance: Assistance, task: Discovery, saved: Assistance
     }
   }
   for (const offer of saved.offers) {
-    if (
-      (offer.plan && affected.has(offer.plan.id)) ||
-      offer.sources.some((source) => source.messageId && checked.removed.has(source.messageId))
-    )
-      withdrawn.add(offer.id);
+    if ((offer.plan && affected.has(offer.plan.id)) || offer.sources.some(checked.invalidates)) withdrawn.add(offer.id);
   }
   const relevant = selected.open.length > 0;
   const eligible = checked.review || relevant || input.settings.topics.includes("idea") || !!input.settings.focus;
@@ -231,7 +227,6 @@ export const discoverAssistance = Effect.fn("Assistance.discover")(function* (as
   const { host, store, options } = assistance;
   const { memberId, initial, input, current, mail, consume } = task;
   const { agent } = input;
-  assistance.reconcileUsage(memberId);
   const saved = assistance.current(memberId, initial);
   if (!saved || saved.settings.agentId !== agent.id) return;
   const now = host.now();
@@ -243,7 +238,7 @@ export const discoverAssistance = Effect.fn("Assistance.discover")(function* (as
     if (!record || record.settings.selection !== saved.settings.selection) return;
     const retryAt =
       issue === "limit" || issue === "usage"
-        ? issue === "usage" && record.unsettled.length
+        ? issue === "usage" && (record.unsettled.length || store.unsettledMembers(host.now(), saved.providerKey).length)
           ? iso(Math.min(Date.parse(resetAt(record.usage)), host.now() + 15 * MINUTE))
           : resetAt(record.usage)
         : iso(host.now() + (issue === "capacity" ? MINUTE : issue === "reserve" ? 5 * MINUTE : HOUR));
@@ -309,7 +304,7 @@ export const discoverAssistance = Effect.fn("Assistance.discover")(function* (as
     choice.selection,
     local.versions,
     local.open.map((item) => [item.id, item.updatedAt]),
-    conflict ? [conflict.previous.fact.hash, conflict.messageId] : opportunity?.earlier,
+    conflict ? [conflict.previous.fact.hash, conflict.current.fact.id] : opportunity?.earlier,
   );
   const unrelated = conflict && local.sources.some(({ signal }) => !conflictSource(conflict, signal.messageId));
   const mailReview = mail && input.sources[0]?.signal.mailReview;
@@ -358,16 +353,10 @@ export const discoverAssistance = Effect.fn("Assistance.discover")(function* (as
     if (Result.isFailure(confirmed)) {
       const latest = fresh();
       if (!latest) return;
-      const answer = JSON.stringify(result, (_, value: unknown) =>
-        typeof value === "string" ? options.redact(value) : value,
-      );
-      const delayed = deferSignals(latest.state, task.keys, host.now(), "mail");
-      const pending = delayed.pending.map((signal) =>
-        task.keys.has(signalKey(signal)) ? { ...signal, mailReview: { key: mailKey, answer } } : signal,
-      );
+      const delayed = deferMailCheck(latest.state, task.keys, host.now(), mailKey, result, options.redact);
       store.transaction(() => {
         store.write(memberId, { ...latest.record, issue: "mail" });
-        host.save(memberId, { ...delayed, pending }, false);
+        host.save(memberId, delayed, false);
       });
       return;
     }
@@ -390,7 +379,7 @@ export const discoverAssistance = Effect.fn("Assistance.discover")(function* (as
     const changes = resolveReviewIds(reviewed, result);
     const currentFinding = (finding: { source: number }) =>
       !supersededSource(reviewed.sources, finding.source) &&
-      reviewed.sources[finding.source]?.signal.messageId !== opportunity?.conflict?.messageId &&
+      reviewed.sources[finding.source]?.signal.messageId !== opportunity?.conflict?.current.fact.id &&
       reviewed.sources[finding.source]?.signal.messageId !== opportunity?.conflict?.previous.fact.id;
     const safe = {
       items: changes.items.filter(
@@ -417,16 +406,15 @@ export const discoverAssistance = Effect.fn("Assistance.discover")(function* (as
   const offers = record.offers.filter(
     (row) => !local.withdrawn.has(row.id) && (!offer?.plan || row.plan?.id !== offer.plan.id),
   );
-  const count = (value: number) => (!opportunity ? value : useful ? 0 : Math.min(3, value + 1));
+  const signal = input.sources[0]?.signal;
+  if (signal && (useful || result)) state = recordReview(state, signal, host.now(), useful);
   const next = remember(
     {
       ...record,
       issue,
       lastCheckedAt: iso(host.now()),
-      facts: local.facts,
+      facts: offer && conflict ? confirmedPlans(local.facts, conflict) : local.facts,
       offers: offer ? [offer, ...offers].slice(0, 20) : offers,
-      quietChat: mail ? record.quietChat : count(record.quietChat),
-      quietMail: mail ? count(record.quietMail) : record.quietMail,
     },
     now,
     [
