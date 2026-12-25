@@ -10,6 +10,7 @@ import {
   markdownInlinePlainText,
   markdownInlineTokensText,
 } from "@openbot/contracts/markdown-preview-text";
+import { isLineBreakTag, tableCellLines } from "@openbot/contracts/markdown-tables";
 import type { MobileTranslate } from "@openbot/i18n/mobile";
 import * as Linking from "expo-linking";
 import { router } from "expo-router";
@@ -129,6 +130,8 @@ interface TextPresentation {
   animateTail: boolean;
   streaming: boolean;
   finished: boolean;
+  agentReply: boolean;
+  lineBreakTags: boolean;
   agents: readonly MobileAgent[];
   mentionOffset: number;
   fontScale: number;
@@ -142,6 +145,7 @@ interface TextPresentation {
   tableFrame: ((card: ReactNode) => ReactNode) | undefined;
   align: "start" | "end";
   literalWordStars: boolean;
+  math: boolean;
   tallScript: boolean;
   linkLabel: boolean;
   codeAsText: boolean;
@@ -195,7 +199,7 @@ function textContainerStyle(source: string, presentation: TextPresentation): Tex
         reference.kind === "tab",
     ) ||
       plainMentionParts(source, presentation.agents).some((part) => part.agent));
-  return hasMention || source.includes("`") || chatMathStart(source) !== undefined
+  return hasMention || source.includes("`") || (presentation.math && chatMathStart(source) !== undefined)
     ? { ...presentation.style, paddingBottom: presentation.mentionOffset, overflow: "visible" }
     : presentation.style;
 }
@@ -662,7 +666,7 @@ function inline(tokens: Token[], presentation: TextPresentation): ReactNode {
         <TabMention key={offset} id={reference?.id ?? ""} name={reference?.name ?? ""} presentation={presentation} />
       );
     }
-    if (token.type === "br") return "\n";
+    if (token.type === "br" || (presentation.lineBreakTags && isLineBreakTag(token))) return "\n";
     if (token.type === "checkbox") return null;
     if (tokenIs(token, "inlineMath")) {
       return (
@@ -895,11 +899,14 @@ function MarkdownTable({
   const letterSize = CHAT_TEXT_STYLES[presentation.type].fontSize * presentation.fontScale;
   const characterWidth = letterSize * TABLE_CHARACTER_WIDTH;
   const sizing = receivedTable(token);
+  const { agentReply } = presentation;
   const contentWidths = useMemo(
     () =>
       sizing.header.map((_, column) => {
         const cells = [sizing.header, ...sizing.rows].map((row) => row[column]);
-        const longest = Math.max(...cells.map((cell) => graphemes(decodeHtmlEntities(cell?.text ?? "")).length));
+        const texts = cells.map((cell) => cell?.text ?? "");
+        const lines = agentReply ? texts.flatMap(tableCellLines) : texts;
+        const longest = Math.max(...lines.map((line) => graphemes(decodeHtmlEntities(line)).length));
         const longestWordEms = Math.max(...cells.map(longestTableWordEms));
         return Math.min(
           TABLE_COLUMN_MAX_WIDTH,
@@ -910,7 +917,7 @@ function MarkdownTable({
           ),
         );
       }),
-    [sizing, characterWidth, letterSize],
+    [sizing, agentReply, characterWidth, letterSize],
   );
   const contentTotal = contentWidths.reduce((total, width) => total + width, 0);
   const grow = Math.max(1, (frameWidth - TABLE_INSET * 2) / Math.max(1, contentTotal));
@@ -919,7 +926,10 @@ function MarkdownTable({
   const header = { ...cellPresentation, style: { ...cellPresentation.style, color: tone?.muted ?? headerText } };
   const body = { ...cellPresentation, style: { ...cellPresentation.style, color: tone?.foreground ?? text } };
   const cell = (item: Tokens.TableCell, offset: number, column: number, rowPresentation: TextPresentation) => {
-    const cellText = withTallScript(rowPresentation, item.text);
+    const cellText = {
+      ...withTallScript(rowPresentation, item.text),
+      lineBreakTags: agentReply && tableCellLines(item.text).length > 1,
+    };
     return (
       <View
         key={offset}
@@ -1343,7 +1353,10 @@ const MarkdownBlock = memo(function MarkdownBlock({
       </Text>
     );
   }
-  if (tokenIs(token, "blockMath") || (tokenIs(token, "code") && token.lang?.trim().toLowerCase() === "math")) {
+  if (
+    tokenIs(token, "blockMath") ||
+    (presentation.math && tokenIs(token, "code") && token.lang?.trim().toLowerCase() === "math")
+  ) {
     return (
       <StreamingBlock enabled={presentation.animateTail}>
         <ChatMath
@@ -1518,6 +1531,7 @@ export const ChatMarkdown = memo(function ChatMarkdown({
   literalWordStars = false,
   looseTables = false,
   agentReply = false,
+  math = true,
 }: {
   body: string;
   blocks?: Token[];
@@ -1533,6 +1547,7 @@ export const ChatMarkdown = memo(function ChatMarkdown({
   literalWordStars?: boolean;
   looseTables?: boolean;
   agentReply?: boolean;
+  math?: boolean;
   fontWeight?: TextStyle["fontWeight"];
   inline?: boolean;
   compact?: boolean;
@@ -1552,9 +1567,14 @@ export const ChatMarkdown = memo(function ChatMarkdown({
     () =>
       blocks ??
       (inlineOnly
-        ? parseInlineChatMarkdown(body)
-        : splitChatPages(parseChatBody(body, finished, looseTables, agentReply), pageIds)),
-    [blocks, body, finished, inlineOnly, looseTables, agentReply, pageIds],
+        ? parseInlineChatMarkdown(body, math)
+        : splitChatPages(
+            math
+              ? parseChatBody(body, finished, looseTables, agentReply)
+              : parseFinishedChatMarkdown(body, looseTables, agentReply, false),
+            pageIds,
+          )),
+    [blocks, body, finished, inlineOnly, looseTables, agentReply, math, pageIds],
   );
   const reveal = useMemo(
     () => (finished ? finishedReplyReveal(tokens) : createReplyReveal(tokens)),
@@ -1578,6 +1598,8 @@ export const ChatMarkdown = memo(function ChatMarkdown({
       t,
       streaming,
       finished,
+      agentReply,
+      lineBreakTags: false,
       animateTail,
       linkFavicons: linkFavicons && remoteContent,
       remoteContent,
@@ -1588,6 +1610,7 @@ export const ChatMarkdown = memo(function ChatMarkdown({
       tableFrame: undefined,
       align,
       literalWordStars,
+      math,
       tallScript: false,
       linkLabel: false,
       codeAsText: false,
@@ -1605,11 +1628,13 @@ export const ChatMarkdown = memo(function ChatMarkdown({
       t,
       streaming,
       finished,
+      agentReply,
       animateTail,
       tone,
       chipBackground,
       align,
       literalWordStars,
+      math,
     ],
   );
   const screenPresentation = useMemo<TextPresentation>(

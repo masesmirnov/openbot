@@ -530,6 +530,8 @@ export const messages = {
     "Wybierz agentów, których mogą używać członkowie. Członek dostaje najwyższy dostęp spośród roli Wszyscy i swoich ról. Właściciele i administratorzy mogą używać wszystkich agentów.",
   "server.settings.remoteOnline": "Host jest online. Publikacją zarządza jego właściciel.",
   "server.settings.remoteOffline": "Host jest offline. Publikacją zarządza jego właściciel.",
+  "server.settings.thisComputerPublication":
+    "OpenBot publikuje serwery na tym komputerze, dopóki konto jest zalogowane.",
   "server.settings.reachable": "Dostępny online. Zalogować się mogą tylko zaproszone osoby.",
   "server.settings.notReachable": "Niedostępny online. Obecni członkowie i zaproszenia pozostają.",
   "server.settings.notPublished": "Niedostępny online.",
@@ -699,6 +701,22 @@ export const messages = {
     many: "Ten serwer ma maksymalną liczbę członków ({count}). Usuń członka, aby zaprosić nową osobę.",
     other: "Ten serwer ma maksymalną liczbę członków ({count}). Usuń członka, aby zaprosić nową osobę.",
   },
+  "server.invite.planFull": {
+    one: "Limit członków w planie tego serwera, razem z właścicielem: {count}. Aby zaprosić więcej osób, zmień plan w sekcji Rozliczenia.",
+    few: "Limit członków w planie tego serwera, razem z właścicielem: {count}. Aby zaprosić więcej osób, zmień plan w sekcji Rozliczenia.",
+    many: "Limit członków w planie tego serwera, razem z właścicielem: {count}. Aby zaprosić więcej osób, zmień plan w sekcji Rozliczenia.",
+    other:
+      "Limit członków w planie tego serwera, razem z właścicielem: {count}. Aby zaprosić więcej osób, zmień plan w sekcji Rozliczenia.",
+  },
+  "server.invite.planFullAskOwner": {
+    one: "Limit członków w planie tego serwera, razem z właścicielem: {count}. Aby zaprosić więcej osób, poproś właściciela o zmianę planu.",
+    few: "Limit członków w planie tego serwera, razem z właścicielem: {count}. Aby zaprosić więcej osób, poproś właściciela o zmianę planu.",
+    many: "Limit członków w planie tego serwera, razem z właścicielem: {count}. Aby zaprosić więcej osób, poproś właściciela o zmianę planu.",
+    other:
+      "Limit członków w planie tego serwera, razem z właścicielem: {count}. Aby zaprosić więcej osób, poproś właściciela o zmianę planu.",
+  },
+  "server.invite.planFullLicense":
+    "Twoja licencja nie ma wolnego użytkownika, więc nowa osoba doda też 1 użytkownika do twojej licencji.",
   "server.invite.qrLabel": "Kod QR zaproszenia",
   "server.invite.qrDescription": "Zeskanuj ten kod w OpenBot Mobile, aby dołączyć do tego serwera.",
   "server.invite.accepted": "Zaproszenie przyjęte",
@@ -845,6 +863,8 @@ export const messages = {
   "server.update.dialog.downloadPreparing": "Przygotowywanie pobierania…",
   "server.update.dialog.downloadRunning": "{progress} · Agenci pracują dalej.",
   "server.update.dialog.downloadDone": "Pobrano.",
+  "server.update.dialog.downloadFailed":
+    "Ostatnie pobieranie nie powiodło się. Jeśli znowu się nie uda, skontaktuj się z administratorem hosta.",
   "server.update.dialog.restartStep": "Uruchom ponownie {name}",
   "server.update.dialog.restartPending": "Członkowie stracą połączenie na około minutę.",
   "server.update.dialog.restartWaiting": "Restart czeka na: {reasons}.",

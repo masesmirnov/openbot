@@ -32,6 +32,11 @@ export function decodeHostStatusMessagesReply(value: unknown) {
   return value === null ? null : decodeMessagingStatusSettings(value);
 }
 
+export function decodeMessagingInstallFinishedReply(value: unknown): boolean {
+  if (typeof value !== "boolean") throw new Error("Invalid messaging install response.");
+  return value;
+}
+
 export function decodeMessagingOverviewReply(value: unknown): MessagingOverview {
   if (!isMessagingOverview(value)) throw new Error("Invalid messaging overview response.");
   return value;

@@ -127,6 +127,9 @@ export const messages = {
   "provider.picker.customCounts": "{endpoints} · {agents}",
   "provider.picker.agentModel": "エージェントのモデル",
   "provider.picker.model": "モデル",
+  "provider.picker.threadModel": "スレッドのモデル",
+  "provider.picker.threadOnly": "このスレッドのみ",
+  "provider.picker.sameAsAgent": "エージェントと同じ",
   "provider.picker.title": "エージェントのモデルを選択",
   "provider.picker.providers": "モデルプロバイダー",
   "provider.picker.downloading": "ダウンロード中 {percent}",
@@ -407,7 +410,7 @@ export const messages = {
   "provider.settings.deleteOn":
     "{name} をオフにして、OpenBot がダウンロードした CLI を削除します。アカウント、サインイン、エージェントは残ります。",
   "provider.settings.deleteOff":
-    "OpenBot が {name} 用にダウンロードした CLI（{size}）を削除します。アカウント、サインイン、エージェントは残ります。",
+    "OpenBot がダウンロードした CLI（{size}）を削除します。アカウント、サインイン、エージェントは残ります。",
   "provider.settings.removeDownloadFailed": "ダウンロードを削除できませんでした。",
   "provider.settings.disconnectLocalOnly":
     "OpenBot はこのコンピュータで {provider} からサインアウトします。ターミナルの {provider} CLI はサインインしたままです。",

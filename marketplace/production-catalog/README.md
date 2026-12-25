@@ -1,8 +1,8 @@
 # OpenBot team launch catalog
 
-Version v10 contains 42 Skills and 29 Agents. The `pstack` Skill installs 58 skills `pstack-<name>` with it. Four Skills and four Agents are featured on first publication. All entries show the public OpenBot logo as their creator badge, use the publisher **OpenBot**, and start with zero installs. An Agent's `routines` in `catalog.json` use the Marketplace routine shape, and the build checks them as the account service does. The schedules use the installer's timezone.
+Version v10 contains 42 Skills and 28 Agents. The `pstack` Skill installs 58 skills `pstack-<name>` with it. Four Skills and four Agents are featured on first publication. All entries show the public OpenBot logo as their creator badge, use the publisher **OpenBot**, show under **Verified** in Marketplace, and start with zero installs. An Agent's `routines` in `catalog.json` use the Marketplace routine shape, and the build checks them as the account service does. The schedules use the installer's timezone.
 
-Each Agent has one job and a named result, in its title. Its instructions name two input paths (a tool such as the browser, an installed plugin or the repository; else pasted or uploaded material), one approval gate, the evidence each claim needs, a fixed rubric for judgment work, and the adjacent work that belongs to another Agent. Agents with a routine install it active. A routine first reads its saved setup. With no setup, the first run sends one short setup request and later runs stay quiet; a run with nothing new calls `routine_no_update` and sends no message. The two healthchecks of Dr. Eggbot and of dr eggbot v2 still install paused. State that an Agent keeps, such as a saved site address or a care log, goes in a shared data table named for what it holds, on the user's computer.
+Each Agent has one job and a named result, in its title. Its instructions name two input paths (a tool such as the browser, an installed plugin or the repository; else pasted or uploaded material), one approval gate, the evidence each claim needs, a fixed rubric for judgment work, and the adjacent work that belongs to another Agent. Agents with a routine install it active. A routine first reads its saved setup. With no setup, the first run sends one short setup request and later runs stay quiet; a run with nothing new calls `routine_no_update` and sends no message. The two healthchecks of Dr. Eggbot still install paused. State that an Agent keeps, such as a saved site address or a care log, goes in a shared data table named for what it holds, on the user's computer.
 
 The Skills work from supplied material and available tools; they do not assume a connected inbox, CRM, ad account, or phone service. The `pstack` and `stripe-best-practices` Skills are the exceptions: they are the upstream text, unchanged in substance. Some `pstack` skills use MCP servers, connectors or web links when the agent has them. `stripe-best-practices` links to the Stripe documentation, and uses the Stripe app or the Stripe CLI when the agent has them.
 
@@ -31,21 +31,23 @@ To publish after review, authenticate Wrangler for the production account and pr
 bun run marketplace:publish:production -- --apply --confirm-production
 ```
 
-Publish before the release that announces the change. `bun run release:preflight` builds the catalog and stops when the live Marketplace misses an entry, lists a retired Agent, or has an older version of an entry.
+Publish before the release that announces the change. `bun run release:preflight` builds the catalog and stops when the live Marketplace misses an entry, lists a retired Agent, has an older version of an entry, or does not show an entry as verified.
 
 The publisher verifies the production admin credential before writing, uploads immutable bundle and icon keys, then inserts approved Skills and Agents with their exact skill-version dependencies. It does not go through community submission limits or pending review. `--local --apply` targets only local storage; mixing local and production flags is rejected.
 
 ## Repeating and updating
 
-Stable IDs prevent duplicate listings. Repeating the same version preserves install counts and any existing Featured choice. A seed for an older version cannot move an approved listing back from a newer version. Existing bundle versions remain available to installed Agents.
+Stable IDs prevent duplicate listings. Repeating the same version preserves install counts and any existing Featured choice. Each publication sets Verified on every Skill and Agent in the catalog, also when an admin removed it with `skills:review verify <id> off` or `agents:review verify <id> off`. A seed for an older version cannot move an approved listing back from a newer version. Existing bundle versions remain available to installed Agents.
 
 A new Skill or Agent does not need a new `catalogVersion`: the publisher adds it and leaves the other entries as they are. A new `catalogVersion` offers an update for every installed entry. After a version has been seeded or published, increase `catalogVersion` before changing its content. Content hashes are part of immutable version IDs; changing content while reusing a numeric version intentionally fails the database uniqueness constraint. Each Agent snapshot pins its Skill versions. Existing local installations update only through the normal Marketplace update action.
 
 ## Retiring an Agent
 
-Move the slug from `agents` to `retired.agents` in `catalog.json` and increase `catalogVersion`. The build fails when a slug is in both lists. The publisher sets the listing's approved version to none and clears Featured, so Marketplace no longer shows it and offers no update for it. Its versions and bundles stay, and installed copies keep working as local Agents. To list the slug again, move it back to `agents`; the next publication approves its new version. The publisher sets Featured only when it creates a listing, so set Featured again with `PATCH /v1/marketplace/agents/admin/featured/<id>`.
+Move the slug from `agents` to `retired.agents` in `catalog.json`. Increase `catalogVersion` only when the same change also changes the content of an entry: a new version gives every installed Agent an update offer. The build fails when a slug is in both lists. The publisher sets the listing's approved version to none and clears Featured, so Marketplace no longer shows it and offers no update for it. Its versions and bundles stay, and installed copies keep working as local Agents. To list the slug again, move it back to `agents`; the next publication approves its new version. The publisher sets Featured only when it creates a listing, so set Featured again with `PATCH /v1/marketplace/agents/admin/featured/<id>`.
 
 v4 retires `product-design-lead`, `communications-partner`, `meeting-assistant`, `account-research-partner`, `outreach-writer` and `operations-planner`. Their jobs moved to Design Critic and Prototype Builder, Copy Editor, Chief of Staff, Prospect Researcher, and Ops Digest. The other v3 Agents keep their slugs with a new name, so their installs get the normal update offer.
+
+v10 retires `dr-eggbot-v2`. It had the same skills and routines as Dr. Eggbot, so the Marketplace showed two agent designers with no difference.
 
 Do not use the separate `skills:seed`, `agents:seed`, or `dev:seed` demo scripts to populate production. They serve development fixtures, not this launch catalog.
 
@@ -80,7 +82,6 @@ Do not use the separate `skills:seed`, `agents:seed`, or `dev:seed` demo scripts
 | Home Care Log | `home-care-log` | other | A private care log for plants, pets and filters, with a weekend due list | `care-log` | Saturdays 09:00 |
 | Bill Tracker | `bill-tracker` | other | Recurring charges, price changes and renewals from your statements, with the statement lines | `recurring-charges` | Mondays 09:15 |
 | Dr. Eggbot | `dr-eggbot` | automation | Designs focused agents, skills and routines | `agent-designer`, `eggbot-getting-started`, `routine-healthcheck`, `agent-chat-healthcheck`, `working-with-teammate-agents`, `pstack` | weekdays 08:44 (paused); Mondays 08:49 (paused) |
-| dr eggbot v2 | `dr-eggbot-v2` | automation | Agent designer | `agent-designer`, `pstack`, `routine-healthcheck`, `agent-chat-healthcheck`, `working-with-teammate-agents`, `eggbot-getting-started` | weekdays 08:44 (paused); Mondays 08:49 (paused) |
 
 ## Skills
 

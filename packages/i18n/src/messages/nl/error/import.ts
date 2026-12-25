@@ -55,6 +55,7 @@ export const messages = {
   },
   "error.import.onlyFullPaths":
     "Alle bestandsnamen in de export zijn volledige computerpaden, dus er kan niets worden geïmporteerd. Maak de export opnieuw met de OpenBot-exportagent.",
+  "error.import.transferChannelThreadsLeftOut": "De threads van {name} worden niet overgezet, alleen de hoofdchat.",
   "error.import.transferFoldersLeftOut":
     "Mappen zoals node_modules, .venv en .git worden weggelaten uit de werkruimtebestanden.",
   "error.import.empty": "De export is leeg.",
@@ -98,9 +99,13 @@ export const messages = {
   "error.import.transferModelMissing":
     "{name}: het model “{model}” is hier nog niet beschikbaar, dus de agent gebruikt het standaardmodel. Kies het model opnieuw als de aanbieder klaar is.",
   "error.import.transferSettingSkipped": "{name} is niet geïmporteerd. {reason}",
+  "error.import.transferRoutineModelMissing":
+    "{name}: het model “{model}” van routine “{routine}” is hier nog niet beschikbaar. De routine gebruikt het model van de agent.",
   "error.import.transferRunsSkipped": "{name}: de rungeschiedenis van routine “{routine}” is niet geïmporteerd.",
   "error.import.transferSharedSkillsSkipped":
     "De gedeelde vaardigheden konden niet worden gelezen, dus ze staan niet in het bestand.",
+  "error.import.transferThreadModelMissing":
+    "{name}: het model “{model}” van thread “{thread}” is hier nog niet beschikbaar. De thread gebruikt het model van de agent.",
   "error.import.transferSharedSkillsNotAdded":
     "De gedeelde skills in het bestand konden niet aan deze server worden toegevoegd.",
   "error.import.transferMemberPreferencesSkipped": {

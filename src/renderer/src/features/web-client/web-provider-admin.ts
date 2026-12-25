@@ -1,4 +1,4 @@
-import { isKeyOnlyProvider, isKnownAgentProvider } from "@openbot/contracts/agent-providers";
+import { isKeyOnlyProvider, isKnownAgentProvider, isManagedRuntimeProvider } from "@openbot/contracts/agent-providers";
 import { providerCliSource } from "@openbot/contracts/cli-version";
 import { bugReportFormUrl } from "@openbot/contracts/feedback";
 import type {
@@ -8,6 +8,7 @@ import type {
   HostDefaultProvider,
   ProviderAccountPoolStrategy,
   ProviderAdminDesktopApi,
+  ProviderRuntimeDownload,
   ServerSummary,
   UpdateCustomProviderInput,
 } from "@openbot/contracts/ipc";
@@ -16,6 +17,10 @@ import { ACP_REGISTRY_ROUTES } from "@openbot/contracts/team-protocol/acp-regist
 import { CLAUDE_API_KEY_CAPABILITY } from "@openbot/contracts/team-protocol/claude-api-key-v1";
 import { CODEX_API_KEY_CAPABILITY } from "@openbot/contracts/team-protocol/codex-api-key-v1";
 import { CUSTOM_AGENTS_CAPABILITY } from "@openbot/contracts/team-protocol/custom-agents-v1";
+import {
+  CUSTOM_PROVIDER_ALL_MODELS_CAPABILITY,
+  CUSTOM_PROVIDER_ALL_MODELS_ROUTES,
+} from "@openbot/contracts/team-protocol/custom-provider-all-models-v1";
 import {
   CUSTOM_PROVIDER_EDIT_CAPABILITY,
   CUSTOM_PROVIDER_EDIT_ROUTES,
@@ -48,6 +53,7 @@ import {
   type ProviderAccountRelay,
   providerAccountRelay,
 } from "@openbot/contracts/team-protocol/provider-account-relays";
+import { PROVIDER_ACCOUNT_SPEEDS_CAPABILITY } from "@openbot/contracts/team-protocol/provider-account-speeds-v1";
 import { PROVIDER_ACCOUNTS_EVENTS_CAPABILITY } from "@openbot/contracts/team-protocol/provider-accounts-events-v1";
 import { PROVIDER_ACCOUNTS_CAPABILITY } from "@openbot/contracts/team-protocol/provider-accounts-v1";
 import {
@@ -58,6 +64,7 @@ import {
   PROVIDER_DETECTION_CAPABILITY,
   PROVIDER_DETECTION_ROUTES,
 } from "@openbot/contracts/team-protocol/provider-detection-v1";
+import { PROVIDER_DOWNLOAD_CAPABILITY } from "@openbot/contracts/team-protocol/provider-download-v1";
 import { peerProviderAccountLimit } from "@openbot/contracts/team-protocol/provider-many-accounts-v2";
 import { providerSignInRelay } from "@openbot/contracts/team-protocol/provider-sign-in-relays";
 import {
@@ -103,6 +110,7 @@ import {
   listCustomProviders,
   listUnreadableCustomProviders,
   loadProviderAccountParts,
+  measureProviderDownload,
   type ProviderAccountPartsEntry,
   type ProviderAccountPartsStore,
   type ProviderCodeLoginRoutes,
@@ -114,6 +122,7 @@ import {
   providerHostSignInStatus,
   providerUsageResets,
   removeProviderAccount,
+  removeProviderDownload,
   removeUnreadableCustomProvider,
   renameProviderAccount,
   resetProviderUsage,
@@ -202,6 +211,7 @@ function webProviderAdmin(
   listsUnreadableEndpoints: () => boolean,
   accountRelay: () => ProviderAccountRelay | null,
   accountModels: () => boolean,
+  accountSpeeds: () => boolean,
   accountPools: () => boolean,
   accountPoolStrategy: () => boolean,
   liveVoiceAccount: () => boolean,
@@ -304,6 +314,7 @@ function webProviderAdmin(
     accounts: async (reload, serverId) => {
       const loaders = providerAccountPartLoaders(request(serverId), {
         models: accountModels(),
+        speeds: accountSpeeds(),
         pools: accountPools(),
         liveVoice: liveVoiceAccount(),
         poolStrategy: accountPoolStrategy(),
@@ -386,6 +397,10 @@ function webProviderAdmin(
       runTeamEffect(getProviderUse(request(serverId)).pipe(Effect.mapError((error) => error.cause))),
     setProviderUse: async ({ provider, on }, serverId) =>
       runTeamEffect(setProviderUse(request(serverId), provider, on).pipe(Effect.mapError((error) => error.cause))),
+    measureDownload: async (provider, serverId) =>
+      runTeamEffect(measureProviderDownload(request(serverId), provider).pipe(Effect.mapError((error) => error.cause))),
+    removeDownload: async (provider, serverId) =>
+      runTeamEffect(removeProviderDownload(request(serverId), provider).pipe(Effect.mapError((error) => error.cause))),
     ...webProviderRelay(request, accountRelay, providerRelay),
   };
 }
@@ -410,6 +425,7 @@ function webProviderDetectionCalls(send: TeamApiRequest): ProviderDetectionCalls
         apiKey: input.apiKey,
         headers: input.headers.map((header) => ({ name: header.name, value: header.value })),
         ...(input.savedProviderId === undefined ? {} : { savedProviderId: input.savedProviderId }),
+        ...(input.readsBaseUrl === undefined ? {} : { readsBaseUrl: input.readsBaseUrl }),
       }),
     getSettings: () => send("POST", PROVIDER_DETECTION_ROUTES.settings, decodeDetectionSettings, {}),
     setSettings: (settings) =>
@@ -465,6 +481,7 @@ export function createWebProviderSettings(options: WebProviderSettingsOptions) {
     () => serverSupportsCapability(options.server(), CUSTOM_PROVIDER_UNREADABLE_CAPABILITY),
     accountRelayOfServer,
     () => serverSupportsCapability(options.server(), PROVIDER_ACCOUNT_MODELS_CAPABILITY),
+    () => serverSupportsCapability(options.server(), PROVIDER_ACCOUNT_SPEEDS_CAPABILITY),
     () => serverSupportsCapability(options.server(), PROVIDER_ACCOUNT_POOL_CAPABILITY),
     () => serverSupportsCapability(options.server(), PROVIDER_ACCOUNT_POOL_STRATEGY_CAPABILITY),
     () => serverSupportsCapability(options.server(), LIVE_VOICE_ACCOUNT_CAPABILITY),
@@ -485,6 +502,7 @@ export function createWebProviderSettings(options: WebProviderSettingsOptions) {
       isLocalServer: () => false,
       managesRuntimes: () => serverId() !== undefined,
       hostConnection: () => hostConnection(options.server()),
+      hostProviders: () => (serverId() ? options.status().providers : undefined),
     },
   );
   const editsCustomProviders = createMemo(() =>
@@ -549,6 +567,20 @@ export function createWebProviderSettings(options: WebProviderSettingsOptions) {
       .catch(() => undefined);
   }
   createEffect(providerUseServerId, () => untrack(refreshProviderUse));
+  const providerDownloadServerId = createMemo(
+    () => remoteAdminServer(options.server(), PROVIDER_DOWNLOAD_CAPABILITY)?.id,
+  );
+  async function measureDownload(provider: AgentProviderId): Promise<ProviderRuntimeDownload> {
+    const id = providerDownloadServerId();
+    if (!id || !isManagedRuntimeProvider(provider)) return { bytes: 0, versions: 0 };
+    return await admin.measureDownload(provider, id);
+  }
+  async function removeDownload(provider: AgentProviderId): Promise<void> {
+    const id = providerDownloadServerId();
+    if (!id || !isManagedRuntimeProvider(provider)) return;
+    await admin.removeDownload(provider, id);
+    if (providerDownloadServerId() === id) runtimes.refreshProviderRuntimes();
+  }
   async function setProviderOn(provider: AgentProviderId, on: boolean): Promise<void> {
     const id = providerUseServerId();
     if (!id) return;
@@ -874,6 +906,12 @@ export function createWebProviderSettings(options: WebProviderSettingsOptions) {
     get onSetProviderOn() {
       return providerUseServerId() ? setProviderOn : undefined;
     },
+    get onMeasureProviderDownload() {
+      return providerDownloadServerId() ? measureDownload : undefined;
+    },
+    get onRemoveProviderDownload() {
+      return providerDownloadServerId() ? removeDownload : undefined;
+    },
     get providerRuntimeStatuses() {
       return runtimes.providerRuntimeStatuses();
     },
@@ -942,9 +980,11 @@ export function createWebProviderSettings(options: WebProviderSettingsOptions) {
     },
     get onShown() {
       const store = detection();
+      const agents = customAgentsStore();
       const readsUse = providerUseServerId() !== undefined;
       return () => {
         refreshEndpoints();
+        if (agents) void agents.refreshCustomAgents().catch(() => undefined);
         if (store) void store.scan();
         if (readsUse) refreshProviderUse();
       };
@@ -962,6 +1002,7 @@ export function createWebProviderSettings(options: WebProviderSettingsOptions) {
 }
 
 function webCustomProviderRoutes(server: ServerSummary | undefined): CustomProviderRoutes {
+  if (serverSupportsCapability(server, CUSTOM_PROVIDER_ALL_MODELS_CAPABILITY)) return CUSTOM_PROVIDER_ALL_MODELS_ROUTES;
   if (serverSupportsCapability(server, CUSTOM_PROVIDER_MODEL_SETTINGS_CAPABILITY))
     return CUSTOM_PROVIDER_MODEL_SETTINGS_ROUTES;
   if (serverSupportsCapability(server, CUSTOM_PROVIDER_HARNESS_CHOICE_CAPABILITY))

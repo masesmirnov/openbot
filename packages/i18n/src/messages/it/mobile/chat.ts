@@ -290,6 +290,8 @@ export const messages = {
     "Questo server non supporta GPT Live Voice. Aggiorna OpenBot sul computer che lo esegue.",
   "mobile.chat.liveVoice.gptFailed": "Impossibile avviare GPT Live Voice. Riattiva il microfono per riprovare.",
   "mobile.chat.liveVoice.gptEnded": "GPT Live Voice si è fermato. Riattiva il microfono per avviarlo di nuovo.",
+  "mobile.chat.liveVoice.wordsKept":
+    "L’agente non ha ricevuto le tue ultime parole. Sono nella casella del messaggio della sua chat.",
   "mobile.chat.liveVoice.gptFailedTitle": "Impossibile avviare GPT Live Voice",
   "mobile.chat.liveVoice.gptEndedTitle": "GPT Live Voice si è fermato",
   "mobile.chat.liveVoice.gptMicrophoneOff":
@@ -348,7 +350,8 @@ export const messages = {
   "mobile.chat.sideQuestion.placeholder": "Fai una domanda a parte",
   "mobile.chat.sideQuestion.send": "Invia domanda a parte",
   "mobile.chat.sideQuestion.emptyTitle": "Chiedi su questa chat",
-  "mobile.chat.sideQuestion.emptyBody": "{name} legge questa chat per rispondere. Niente di qui finisce nella chat.",
+  "mobile.chat.sideQuestion.emptyBody":
+    "{name} legge questa chat per rispondere. Niente di qui finisce nella chat. Queste domande e risposte sono temporanee e OpenBot non le salva.",
   "mobile.chat.sideQuestion.error": "L'agente non ha risposto. La tua domanda è di nuovo nel campo qui sotto.",
   "mobile.chat.sideQuestion.delete": "Elimina domanda a parte",
   "mobile.chat.sideQuestion.deleteTitle": "Eliminare questa domanda a parte?",
@@ -586,6 +589,7 @@ export const messages = {
   "mobile.chat.reply.to": "Risposta a: {text}",
   "mobile.chat.reply.attachment": "Allegato",
   "mobile.chat.reply.unavailable": "Il messaggio non è disponibile",
+  "mobile.chat.reply.stillWorking": "Ci sta ancora lavorando",
   "mobile.chat.question.inputRequired": "Serve un input. {question}",
   "mobile.chat.activity.waitingForAnswer": "In attesa di una tua risposta",
   "mobile.chat.activity.waitingForApproval": "In attesa di una tua approvazione",
@@ -722,6 +726,11 @@ export const messages = {
   "mobile.chat.queue.deleteMessage": "L’agente non lo riceverà mai.",
   "mobile.chat.queue.keep": "Conserva",
   "mobile.chat.queue.editedElsewhere": "Questo messaggio è in modifica su un altro dispositivo.",
+  "mobile.chat.queue.waitsForAgent": "In attesa di un altro agente",
+  "mobile.chat.queue.waitsForRoutine": "In attesa di una routine",
+  "mobile.chat.queue.waitsForRoutineReason": "È in corso una routine, quindi il messaggio resta in coda.",
+  "mobile.chat.queue.waitsForAgentReason":
+    "È in corso la richiesta di un altro agente, quindi il messaggio resta in coda.",
   "mobile.chat.queue.steerNeedsTurn": "Indirizza richiede un turno in corso.",
   "mobile.chat.queue.sendNowNeedsTurn": "«Invia ora» richiede un turno in corso.",
   "mobile.chat.queue.stillHoldingTitle": "Il messaggio è ancora bloccato",
@@ -767,6 +776,7 @@ export const messages = {
   "mobile.chat.threads.draftNote":
     "Il tuo primo messaggio avvia un nuovo thread. La chat principale con {name} non cambia.",
   "mobile.chat.threads.draftPlaceholder": "Nuovo thread con {name}",
+  "mobile.chat.threads.modelScope": "Solo questo thread",
   "mobile.chat.threads.rename": "Rinomina",
   "mobile.chat.threads.renameTitle": "Rinomina thread",
   "mobile.chat.threads.renameSave": "Salva",

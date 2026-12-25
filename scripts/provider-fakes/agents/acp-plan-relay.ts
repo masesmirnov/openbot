@@ -100,6 +100,20 @@ function readNotes(peer: AcpPeer, sessionId: string, text: string): string | nul
     updateSteps(peer, sessionId, "done");
     return "";
   }
+  if (reader.kind === "OPENREAD" || reader.kind === "DONEREAD") {
+    const toolCallId = `late-read-${reader.kind}`;
+    peer.say(sessionId, "The notes say hello.");
+    peer.update(sessionId, {
+      sessionUpdate: "tool_call",
+      toolCallId,
+      title: "Read file",
+      kind: "read",
+      status: "in_progress",
+    });
+    if (reader.kind === "DONEREAD")
+      peer.update(sessionId, { sessionUpdate: "tool_call_update", toolCallId, status: "completed" });
+    return "";
+  }
   const last = reader.part > FILE_PARTS;
   if (last && reader.kind === "EMPTY") return "";
   peer.say(sessionId, `Opening part ${reader.part}.`);

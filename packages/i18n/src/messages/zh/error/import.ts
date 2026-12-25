@@ -48,6 +48,7 @@ export const messages = {
   },
   "error.import.onlyFullPaths":
     "导出中的所有文件名都是完整的电脑路径，因此无法导入任何内容。请使用 OpenBot 导出助手重新导出。",
+  "error.import.transferChannelThreadsLeftOut": "{name} 的话题不会转移，只转移其主聊天。",
   "error.import.transferFoldersLeftOut": "node_modules、.venv 和 .git 等文件夹不会包含在工作区文件中。",
   "error.import.empty": "该导出文件是空的。",
   "error.import.remoteZipTooLarge": "要导入到已加入的服务器，导出文件必须是 100 MB 以内的 .zip。",
@@ -83,8 +84,12 @@ export const messages = {
   "error.import.transferModelMissing":
     "{name}：模型“{model}”在这里暂不可用，因此该助手使用默认模型。待其服务商就绪后，请重新选择该模型。",
   "error.import.transferSettingSkipped": "{name} 没有导入。{reason}",
+  "error.import.transferRoutineModelMissing":
+    "{name}：自动化任务“{routine}”的模型“{model}”在此处尚不可用，因此该任务使用智能体的模型。",
   "error.import.transferRunsSkipped": "{name}：自动化任务“{routine}”的运行历史未导入。",
   "error.import.transferSharedSkillsSkipped": "无法读取共享技能，因此文件中不包含它们。",
+  "error.import.transferThreadModelMissing":
+    "{name}：话题“{thread}”的模型“{model}”在此处尚不可用，因此该话题使用智能体的模型。",
   "error.import.transferSharedSkillsNotAdded": "无法将文件中的共享技能添加到此服务器。",
   "error.import.transferMemberPreferencesSkipped": {
     one: "无法保存 {count} 位成员的选择。",

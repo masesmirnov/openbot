@@ -77,7 +77,7 @@ const ServerSettings = createSimpleContext({
       () => servers().find((server) => server.id === restartRequest()?.serverId) ?? null,
     );
     createEffect(
-      () => restartRequest() !== null && restartConfirmServer() === null,
+      () => restartRequest() !== null && (restartConfirmServer() === null || signedInAccount() === null),
       (gone) => {
         if (gone) setRestartRequest(null);
       },

@@ -78,6 +78,9 @@ export const messages = {
   "workflow.node.result.title": "Resultaat",
   "workflow.node.result.copy": "Resultaat kopiëren",
   "workflow.node.result.empty": "Geen uitvoer",
+  "workflow.node.startWait.retry": "{provider} is niet gestart. OpenBot probeert het om {time} opnieuw.",
+  "workflow.node.startWait.notReady":
+    "{provider} is niet klaar voor gebruik. Deze stap start zodra {provider} klaar is. Open Aanbieders op de computer waarop OpenBot draait om dit te controleren.",
   "workflow.node.result.inputShortened": "De invoer was te lang. Deze stap kreeg niet alles.",
   "workflow.node.result.yes": "Ja",
   "workflow.node.result.no": "Nee",
@@ -109,6 +112,7 @@ export const messages = {
   "workflow.agent.run": "Stap uitvoeren",
   "workflow.agent.task": "Taak",
   "workflow.agent.taskPlaceholder": "Vertel de agent wat hij moet doen",
+  "workflow.agent.runInThread": "Uitvoeren in een aparte thread",
   "workflow.agent.pill": "Agent: {name}",
   "workflow.agent.choose": "Kies agent",
   "workflow.agent.removed": "Agent verwijderd",

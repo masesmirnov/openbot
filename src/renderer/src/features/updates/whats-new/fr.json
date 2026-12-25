@@ -1,10 +1,108 @@
 [
   {
-    "version": "0.96.0",
+    "version": "0.96.3",
     "date": "2026-12-24",
     "notices": [
-      "Mettez à jour le serveur que vous avez rejoint en version 0.96.0 pour utiliser les nouvelles fonctions du serveur et les corrections."
+      "Mettez à jour le serveur que vous avez rejoint en version 0.96.3 pour utiliser les nouvelles fonctions du serveur et les corrections."
     ],
+    "groups": [
+      {
+        "type": "changed",
+        "items": [
+          "Les fichiers qu’un agent joint à une réponse s’affichent maintenant sous le texte. Avant, ils s’affichaient au-dessus."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Les images des discussions, les images des agents et les logos des serveurs s’affichent de nouveau après le démarrage d’OpenBot. Avant, ils pouvaient manquer jusqu’au rechargement de la fenêtre.",
+          "Un message envoyé au moment où un agent Claude termine reçoit maintenant sa réponse. Avant, il pouvait s’afficher comme remis et rester sans réponse.",
+          "Les agents peuvent de nouveau lire Calendrier d’Apple sur un Mac qui a beaucoup de calendriers. macOS demande une seule fois si OpenBot peut utiliser vos calendriers : autorisez l’accès complet.",
+          "Les agents saisissent la bonne valeur dans les champs de date, d’heure et de couleur des sites web. Avant, un agent pouvait saisir une mauvaise date et continuer."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.96.2",
+    "date": "2026-12-24",
+    "notices": [
+      "Mettez à jour le serveur que vous avez rejoint en version 0.96.2 pour utiliser les nouvelles fonctions du serveur et les corrections.",
+      "Connectez-vous à nouveau à Mistral sur chaque Mac qui fait tourner des agents Mistral. Ensuite, les agents avec « Espace de travail seul » restent connectés.",
+      "Les dossiers d’un canal ne s’appliquent désormais que dans ce canal. Si un agent a aussi besoin de ce dossier dans ses propres discussions, ajoutez-le dans Réglages de l’agent › Dossiers."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Archivez en une fois les anciens fils d’un agent. Ouvrez la liste des fils et sélectionnez « Archiver les fils terminés ». « Annuler » les rouvre.",
+          "Ajoutez automatiquement une compétence à chaque nouvel agent. Dans le Marketplace, ouvrez une compétence, sélectionnez « Ajouter à des agents » et activez « Ajouter aussi aux nouveaux agents ».",
+          "Choisissez la langue de la reconnaissance vocale sur un serveur que vous avez rejoint. Ouvrez Réglages du serveur › Valeurs par défaut des agents › Reconnaissance vocale."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Les longues discussions réagissent plus vite quand vous tapez et quand un message arrive. Le premier démarrage après cette mise à jour peut prendre quelques secondes de plus.",
+          "Un agent peut ouvrir des pages dans votre propre Chrome si vous le lui demandez dans l’application. L’extension OpenBot doit être connectée et « Partager les onglets du navigateur » doit être activé."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Un fichier qui dépasse la limite des pièces jointes s’affiche désormais comme une carte rouge dans la zone de message. Avant, OpenBot pouvait envoyer votre message sans le fichier.",
+          "Le bouton « Arrêter » apparaît tout de suite quand un agent se remet à travailler. Avant, cela pouvait prendre jusqu’à 30 secondes.",
+          "Quand vous remplacez une clé API ou un mot de passe d’un agent, la nouvelle valeur reste. Avant, l’ancienne valeur pouvait revenir.",
+          "Un agent ChatGPT continue de fonctionner après que le modèle a refusé une image.",
+          "OpenBot conserve vos derniers mots lorsque vous terminez une conversation vocale.",
+          "« Actualiser l’utilisation » reçoit de nouveaux chiffres du fournisseur. Avant, les mêmes chiffres pouvaient rester affichés jusqu’à 4 minutes.",
+          "Sur un Mac, une commande d’un agent peut demander l’accès à la caméra. Le système vous le demande une seule fois."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.96.1",
+    "date": "2026-12-24",
+    "notices": [],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Utilisez des fils dans un canal. Sélectionnez « Nouveau fil » dans le menu du canal. Les agents peuvent travailler dans plusieurs fils en même temps, et chaque fil conserve ses propres messages.",
+          "Consultez ce que vos agents conservent dans leurs tables. Ouvrez Tables depuis Plus dans la barre de gauche pour rechercher, trier et filtrer les enregistrements, ou pour les exporter sous forme de fichier CSV.",
+          "Choisissez un modèle pour chaque routine d’un agent. Ouvrez la routine et utilisez « Modèle ».",
+          "Lancez une conversation vocale dans un fil. Le bouton vocal se trouve dans la zone de message d’un fil, après son premier message.",
+          "Exécutez une étape d’agent de workflow dans son propre fil. Sélectionnez l’étape et cliquez sur « Exécuter dans un fil séparé ». Vous pouvez ensuite écrire à l’agent dans sa discussion principale pendant que l’étape s’exécute.",
+          "Supprimez les fichiers téléchargés d’un fournisseur sur un serveur rejoint pour libérer de l’espace disque. Désactivez le fournisseur dans Réglages du serveur › Fournisseurs, puis sélectionnez « Supprimer »."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Les longues discussions et les canaux très actifs sont plus rapides. OpenBot utilise aussi moins de mémoire.",
+          "Muse s’appelle maintenant Muse Code, le nom que Meta utilise. Quand vous le connectez, OpenBot indique le forfait ou la clé Meta dont vous avez besoin.",
+          "Une conversation vocale de la discussion principale se termine lorsque vous ouvrez un fil à sa place. Avant, OpenBot continuait d’envoyer vos paroles à la discussion principale."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "La fenêtre d’OpenBot ne s’arrête plus et ne se recharge plus sans cesse. Cela pouvait se produire depuis la version 0.93.0.",
+          "Sur un Mac, OpenBot ne cesse plus de répondre lorsqu’un agent sélectionne une option dans une liste sur un site web.",
+          "Quand un message n’est pas envoyé, le bouton X replace son texte et ses fichiers dans la zone de message. Avant, ils étaient supprimés.",
+          "Un agent retrouve aussi les parties plus anciennes d’une longue discussion. Avant, il pouvait affirmer que vous n’aviez jamais abordé un sujet.",
+          "Un serveur se reconnecte environ une minute après le retour de sa connexion Internet. Avant, cela pouvait prendre 10 minutes.",
+          "Lors d’un appel vocal en direct avec Gemini, vous entendez la réponse complète lorsque l’agent termine le travail. Avant, vous n’entendiez qu’une réponse inachevée.",
+          "Le propriétaire peut choisir qui peut contrôler l’ordinateur de chaque serveur. Ouvrez Réglages du serveur › Bureau distant."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.96.0",
+    "date": "2026-12-24",
+    "notices": [],
     "groups": [
       {
         "type": "added",
@@ -232,7 +330,7 @@
     "version": "0.91.0",
     "date": "2026-12-16",
     "notices": [
-      "Mettez à jour le serveur que vous avez rejoint en version 0.91.0 pour utiliser les nouvelles fonctions du serveur.",
+      "Mettez à jour le serveur que vous avez rejoint en version 0.91.1 ou plus récente pour utiliser les nouvelles fonctions du serveur.",
       "Si vous avez déjà enregistré une clé privée SSH dans Vault, collez-la de nouveau."
     ],
     "groups": [

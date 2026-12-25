@@ -292,6 +292,8 @@ export const messages = {
     "Ce serveur ne prend pas en charge GPT Live Voice. Mettez à jour OpenBot sur l’ordinateur qui l’exécute.",
   "mobile.chat.liveVoice.gptFailed": "GPT Live Voice n’a pas pu démarrer. Réactivez le micro pour réessayer.",
   "mobile.chat.liveVoice.gptEnded": "GPT Live Voice s’est arrêté. Réactivez le micro pour le relancer.",
+  "mobile.chat.liveVoice.wordsKept":
+    "L’agent n’a pas reçu vos derniers mots. Ils sont dans la zone de message de son chat.",
   "mobile.chat.liveVoice.gptFailedTitle": "GPT Live Voice n’a pas pu démarrer",
   "mobile.chat.liveVoice.gptEndedTitle": "GPT Live Voice s’est arrêté",
   "mobile.chat.liveVoice.gptMicrophoneOff":
@@ -350,7 +352,8 @@ export const messages = {
   "mobile.chat.sideQuestion.placeholder": "Poser une question annexe",
   "mobile.chat.sideQuestion.send": "Envoyer la question annexe",
   "mobile.chat.sideQuestion.emptyTitle": "Question sur ce chat",
-  "mobile.chat.sideQuestion.emptyBody": "{name} lit ce chat pour répondre. Rien d’ici n’est ajouté au chat.",
+  "mobile.chat.sideQuestion.emptyBody":
+    "{name} lit ce chat pour répondre. Rien d’ici n’est ajouté au chat. Ces questions et réponses sont temporaires et OpenBot ne les enregistre pas.",
   "mobile.chat.sideQuestion.error": "L’agent n’a pas répondu. Votre question est de nouveau dans le champ ci-dessous.",
   "mobile.chat.sideQuestion.delete": "Supprimer la question annexe",
   "mobile.chat.sideQuestion.deleteTitle": "Supprimer cette question annexe ?",
@@ -585,6 +588,7 @@ export const messages = {
   "mobile.chat.reply.to": "Réponse à : {text}",
   "mobile.chat.reply.attachment": "Pièce jointe",
   "mobile.chat.reply.unavailable": "Message non disponible",
+  "mobile.chat.reply.stillWorking": "Travaille encore dessus",
   "mobile.chat.question.inputRequired": "Réponse requise. {question}",
   "mobile.chat.activity.waitingForAnswer": "En attente de votre réponse",
   "mobile.chat.activity.waitingForApproval": "En attente de votre approbation",
@@ -721,6 +725,10 @@ export const messages = {
   "mobile.chat.queue.deleteMessage": "L’agent ne le recevra jamais.",
   "mobile.chat.queue.keep": "Conserver",
   "mobile.chat.queue.editedElsewhere": "Un autre appareil modifie ce message.",
+  "mobile.chat.queue.waitsForAgent": "En attente d’un autre agent",
+  "mobile.chat.queue.waitsForRoutine": "En attente d’une routine",
+  "mobile.chat.queue.waitsForRoutineReason": "Une routine est en cours : le message attend dans la file.",
+  "mobile.chat.queue.waitsForAgentReason": "La demande d’un autre agent est en cours : le message attend dans la file.",
   "mobile.chat.queue.steerNeedsTurn": "Pour orienter, un tour doit être en cours.",
   "mobile.chat.queue.sendNowNeedsTurn": "Pour envoyer maintenant, un tour doit être en cours.",
   "mobile.chat.queue.stillHoldingTitle": "Le message est toujours retenu",
@@ -766,6 +774,7 @@ export const messages = {
   "mobile.chat.threads.draftNote":
     "Votre premier message démarre un nouveau fil. Le chat principal avec {name} ne change pas.",
   "mobile.chat.threads.draftPlaceholder": "Nouveau fil avec {name}",
+  "mobile.chat.threads.modelScope": "Ce fil uniquement",
   "mobile.chat.threads.rename": "Renommer",
   "mobile.chat.threads.renameTitle": "Renommer le fil",
   "mobile.chat.threads.renameSave": "Enregistrer",

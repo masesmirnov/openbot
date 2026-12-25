@@ -1,4 +1,4 @@
-import { appendFileSync, readFileSync } from "node:fs";
+import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { isDynamicRecord, type DynamicRecord as RpcRecord } from "@openbot/contracts/runtime-values";
@@ -11,9 +11,11 @@ if (process.argv.includes("--version")) {
 const CONTEXT_WINDOW = 1_000_000;
 const fakeDir = process.env.FAKE_DIR ?? process.cwd();
 let sessionFile = join(fakeDir, `pi-${process.pid}.jsonl`);
+let compactedSinceLastPrompt = false;
 
-function contextTokens(): number {
-  return Number(readFileSync(join(fakeDir, "context-tokens"), "utf8"));
+function contextTokens(): number | null {
+  const saved = readFileSync(join(fakeDir, "context-tokens"), "utf8");
+  return saved === "unknown" ? null : Number(saved);
 }
 
 function log(entry: RpcRecord): void {
@@ -46,6 +48,7 @@ const handlers: Record<string, (command: RpcRecord) => void> = {
     }),
   prompt: (command) => {
     log({ event: "prompt" });
+    compactedSinceLastPrompt = false;
     answer(command, { disposition: "started" });
     write({
       type: "message_end",
@@ -56,11 +59,31 @@ const handlers: Record<string, (command: RpcRecord) => void> = {
         usage: { input: 1, output: 1, cacheRead: 0, cacheWrite: 0 },
       },
     });
+    if (existsSync(join(fakeDir, "compacts-itself"))) {
+      write({ type: "compaction_start", reason: "threshold" });
+      writeFileSync(join(fakeDir, "context-tokens"), "unknown");
+      write({ type: "compaction_end", reason: "threshold", aborted: false, willRetry: false });
+    }
     write({ type: "agent_settled" });
   },
   compact: (command) => {
-    log({ event: "compact", contextTokens: contextTokens() });
-    refuse(command, "Nothing to compact (session too small)");
+    const tokensBefore = contextTokens();
+    log({ event: "compact", contextTokens: tokensBefore });
+    if (existsSync(join(fakeDir, "compact-fails"))) {
+      refuse(command, readFileSync(join(fakeDir, "compact-fails"), "utf8") || "Summarization failed");
+      return;
+    }
+    if (!existsSync(join(fakeDir, "compacts"))) {
+      refuse(command, "Nothing to compact (session too small)");
+      return;
+    }
+    if (compactedSinceLastPrompt) {
+      refuse(command, "Already compacted");
+      return;
+    }
+    compactedSinceLastPrompt = true;
+    writeFileSync(join(fakeDir, "context-tokens"), "unknown");
+    answer(command, { summary: "Summary.", firstKeptEntryId: "entry-1", tokensBefore });
   },
   abort: (command) => answer(command),
   clear_queue: (command) => answer(command, { steering: [], followUp: [] }),

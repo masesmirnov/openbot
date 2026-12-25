@@ -10,6 +10,8 @@ export const messages = {
   "status.agent.mcpConsentAllowOnceDetail": "Разрешить этот запрос {name}.",
   "status.agent.mcpConsentAllowAlways": "Всегда разрешать",
   "status.agent.mcpConsentAllowAlwaysDetail": "Запомнить этот доступ для будущих запросов {name}.",
+  "status.agent.mcpConsentAllowAlwaysToolDetail":
+    "Больше не спрашивать об этом инструменте. Другие инструменты {name} могут по-прежнему спрашивать.",
   "status.agent.mcpConsentDecline": "Не разрешать",
   "status.agent.mcpConsentDeclineDetail": "Доступ останется заблокированным.",
   "status.agent.claudeWriteOutside":
@@ -19,6 +21,9 @@ export const messages = {
   "status.agent.modelSwitchedForLimit": "Лимит использования исчерпан. Переключено на {model}.",
   "status.agent.modelSwitchedForLimitStartedWork":
     "Лимит использования исчерпан после начала работы. Работа продолжена на {model} — первой доступной модели в порядке резервных моделей.",
+  "status.agent.modelSwitchedForLowUsage":
+    "У {previous} осталось не более {percent}% лимита использования. Переключено на {model}.",
+  "status.agent.modelReturnedWithoutBackup": "Нет готовой резервной модели. Снова используется {model}.",
   "status.agent.modelReturnedAfterLimit": "Лимит использования обновился. Снова используется {model}.",
   "status.agent.modelTriedAfterLimit":
     "Снова используется {model}, чтобы попробовать ещё раз. Провайдер не показал, обновился ли лимит использования.",
@@ -96,6 +101,8 @@ export const messages = {
     "Перенести {agents} в профиль браузера {profile}. Они получат его входы в аккаунты и файлы cookie. Их открытые вкладки закроются.",
   "status.agent.commitCoAuthorOff": "Больше не добавлять OpenBot как соавтора в коммиты всех агентов.",
   "status.agent.commitCoAuthorOn": "Снова добавлять OpenBot как соавтора в коммиты всех агентов.",
+  "status.agent.whatsappReadOnly":
+    "Сделать {place} только для чтения на номере WhatsApp {number}. OpenBot продолжит читать, но больше не будет писать и отвечать там.",
   "status.agent.browserProfileNew":
     "Создать новый профиль браузера {profile} и перенести в него {agents}. В нём нет входов в аккаунты. Их открытые вкладки закроются.",
   "status.agent.browserProfileShared":

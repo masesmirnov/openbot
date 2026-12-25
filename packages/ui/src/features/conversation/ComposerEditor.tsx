@@ -753,9 +753,24 @@ export function ComposerEditor(props: ComposerEditorProps) {
     if (!lineBreak && (event.inputType !== "insertText" || !event.data)) return;
     event.preventDefault();
     if (lineBreak) insertLineBreak(editor);
-    else if (event.data) insertPlainText(editor, event.data);
+    else if (event.data) {
+      const caret = caretAfterReplacement(editor, event.data);
+      insertPlainText(editor, event.data);
+      if (caret !== null) restoreEditorSelection(editor, { anchor: caret, focus: caret });
+    }
     emitValue();
+    savedCaret = readEditorSelection(editor)?.focus ?? savedCaret;
     updateMention();
+  }
+
+  function caretAfterReplacement(editor: HTMLDivElement, text: string): number | null {
+    if (savedCaret === null) return null;
+    const selection = readEditorSelection(editor);
+    if (!selection) return null;
+    const start = Math.min(selection.anchor, selection.focus);
+    const end = Math.max(selection.anchor, selection.focus);
+    if (start === end || savedCaret <= end) return null;
+    return savedCaret + text.length - (end - start);
   }
 
   function mentionAtSelection(): MentionContext | null {

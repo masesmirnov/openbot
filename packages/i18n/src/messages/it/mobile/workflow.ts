@@ -149,6 +149,7 @@ export const messages = {
   "mobile.workflow.step.gone": "Questo passo non è più nel flusso di lavoro.",
   "mobile.workflow.step.agent": "Agente",
   "mobile.workflow.step.agentHint": "L'agente esegue l'attività con l'output del passo precedente.",
+  "mobile.workflow.step.runInThread": "Esegui in un thread separato",
   "mobile.workflow.step.noAgents": "Questo server non ha agenti che puoi usare.",
   "mobile.workflow.step.task": "Attività",
   "mobile.workflow.step.model": "Modello",
@@ -247,6 +248,9 @@ export const messages = {
   "mobile.workflow.run.hideOutput": "Nascondi output",
   "mobile.workflow.run.answerYes": "Risposta: sì",
   "mobile.workflow.run.answerNo": "Risposta: no",
+  "mobile.workflow.run.startWaitRetry": "{provider} non si è avviato. OpenBot riproverà alle {time}.",
+  "mobile.workflow.run.startWaitNotReady":
+    "{provider} non è pronto. Questo passaggio inizia quando {provider} è pronto. Per controllare, apri Provider sul computer che esegue OpenBot.",
   "mobile.workflow.run.inputShortened": "L’input era troppo lungo. Questo passaggio non l’ha ricevuto per intero.",
   "mobile.workflow.run.approve": "Approva",
   "mobile.workflow.run.decline": "Rifiuta",

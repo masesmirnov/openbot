@@ -172,6 +172,7 @@ export interface AgentSettingsPanelProps {
   busyMessageDefaultIsHost?: boolean;
   backupModelsEditable?: boolean;
   backupModelEffortEditable?: boolean;
+  backupSwitchPercentEditable?: boolean;
   folders?: AgentFolderCalls | undefined;
   usageLimited?: ((choice: AgentModelChoice) => boolean) | undefined;
   providerFailed?: ((choice: AgentModelChoice) => boolean) | undefined;
@@ -387,6 +388,13 @@ export default function AgentSettingsPanel(props: AgentSettingsPanelProps) {
     const provider = knownProvider();
     if (provider !== undefined && agentProviderDescriptor(provider).foldersInFullAccess) return null;
     return draft.permission === "workspace" ? null : t(ACCESS_LABEL[draft.permission]);
+  }
+
+  function workspaceNote(): string {
+    const provider = knownProvider();
+    return provider !== undefined && agentProviderDescriptor(provider).workspaceEnforcement === "tool-sandbox"
+      ? t("agentSettings.runtime.workspaceNoteClaude")
+      : t("agentSettings.runtime.workspaceNote");
   }
 
   function workspaceEnforcementNote(provider: AgentProviderId): string {
@@ -1542,7 +1550,7 @@ export default function AgentSettingsPanel(props: AgentSettingsPanelProps) {
                     </>
                   }
                 >
-                  {t("agentSettings.runtime.workspaceNote")}{" "}
+                  {workspaceNote()}{" "}
                   {agentForeignProvider() === undefined ? workspaceEnforcementNote(draft.runtime.provider) : null}{" "}
                   {t("agentSettings.runtime.workspaceUnlimited")}
                 </Show>
@@ -1600,6 +1608,7 @@ export default function AgentSettingsPanel(props: AgentSettingsPanelProps) {
                   workspaceOnly: workspaceAccessEnforced(props.agent),
                 }}
                 picker={backupModelPicker()}
+                switchPercentEditable={props.backupSwitchPercentEditable}
                 onChange={(next) => void saveBackupModels(next)}
               />
             </Show>

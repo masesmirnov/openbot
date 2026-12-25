@@ -9,6 +9,9 @@ export const messages = {
   "error.remote.controlSessionNotFound": "Fernsteuerungssitzung nicht gefunden.",
   "error.remote.controlNotAllowed": "Der Eigentümer dieses Computers erlaubt deiner Rolle keine Fernsteuerung.",
   "error.remote.controlDeclined": "Die Person an diesem Computer hat die Fernsteuerung nicht erlaubt.",
+  "error.remote.controlAskUnavailable":
+    "Dieser Server hat kein Fenster für die Frage und kann daher vor der Fernsteuerung nicht fragen.",
+  "error.remote.controlAskLocalOnly": "Nur die Person an diesem Computer kann diese Frage ausschalten.",
   "error.remote.testRuntimeUpdate": "Aktualisiere die macOS-Remote-Desktop-Laufzeit, um diesen Test auszuführen.",
   "error.remote.testOtherSessions": "Beende andere Remote-Desktop-Sitzungen, bevor du einen Test startest.",
   "error.remote.testPermissions":
@@ -182,6 +185,7 @@ export const messages = {
   "error.remote.attachmentBusy": "Warte, bis der aktuelle Anhang abgeschlossen ist.",
   "error.remote.attachmentChanged": "Die Datei hat sich geändert oder ist nicht verfügbar. Wähle sie erneut aus.",
   "error.remote.uploadTimeout": "Die Zeit für den Anhangsupload ist abgelaufen.",
+  "error.remote.uploadStopped": "Der Upload wurde angehalten. Prüfe die Verbindung und versuche es noch einmal.",
   "error.remote.hostSessionActive": "Der Host hat bereits eine aktive entfernte Sitzung.",
   "error.remote.tooManyConnections": "Zu viele aktive entfernte Verbindungen.",
   "error.remote.serverRequestFailed": "Die Serveranfrage ist fehlgeschlagen.",
@@ -254,6 +258,8 @@ export const messages = {
   "error.remote.serverNotLoaded": "OpenBot konnte den Server nicht laden. Versuche es erneut.",
   "error.remote.localServerNotStarted":
     "Der Server auf diesem Computer wurde nicht gestartet. Versuche es erneut. Wenn er nicht startet, starte OpenBot auf diesem Computer neu.",
+  "error.remote.localServerDatabaseDamaged":
+    "Die Daten dieses Servers sind beschädigt, daher kann der Server nicht starten. OpenBot hat die Daten nicht geändert oder gelöscht. Deine anderen Server funktionieren weiter. Wähle Hilfe > Problem melden, um Hilfe zu bekommen.",
   "error.remote.restoreConflict":
     "Einige Serverdateien fehlen oder wurden geändert. OpenBot kann den Server nicht sicher wiederherstellen.",
   "error.remote.localServerShared":

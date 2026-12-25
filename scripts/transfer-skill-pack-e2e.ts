@@ -239,6 +239,8 @@ try {
     listAgents: () => agents,
     agentLimit: () => 100,
     listRoutines: () => [],
+    listRoutineModels: () => [],
+    setRoutineModel: ({ model }) => model,
     listRoutineRuns: () => [],
     importRoutineRuns: () => [],
     listChannelRoutineRuns: () => [],
@@ -285,7 +287,8 @@ try {
     importTransferHistory: () => Effect.die("The export has no chat history."),
     channels: {
       store: {
-        ids: () => [],
+        threadIds: () => [],
+        listedIds: () => [],
         get: () => assert.fail("The instance has no channels."),
         messages: () => [],
         update: () => assert.fail("The instance has no channels."),

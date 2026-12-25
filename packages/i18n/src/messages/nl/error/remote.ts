@@ -9,6 +9,9 @@ export const messages = {
   "error.remote.controlSessionNotFound": "Sessie voor bediening op afstand niet gevonden.",
   "error.remote.controlNotAllowed": "De eigenaar van deze computer staat je rol niet toe om hem te bedienen.",
   "error.remote.controlDeclined": "De persoon bij deze computer heeft bediening op afstand niet toegestaan.",
+  "error.remote.controlAskUnavailable":
+    "Deze server heeft geen venster om de vraag te tonen, dus hij kan niet vragen vóór bediening op afstand.",
+  "error.remote.controlAskLocalOnly": "Alleen de persoon bij deze computer kan deze vraag uitzetten.",
   "error.remote.testRuntimeUpdate": "Werk de macOS-runtime voor extern bureaublad bij om deze test uit te voeren.",
   "error.remote.testOtherSessions": "Beëindig andere sessies van extern bureaublad voordat je een test start.",
   "error.remote.testPermissions": "Controleer de toestemmingen en de GUI-sessie op de host voordat je de test start.",
@@ -182,6 +185,7 @@ export const messages = {
   "error.remote.attachmentBusy": "Wacht tot de huidige bijlage klaar is.",
   "error.remote.attachmentChanged": "Het bestand is gewijzigd of niet beschikbaar. Selecteer het opnieuw.",
   "error.remote.uploadTimeout": "Het uploaden van de bijlage duurde te lang.",
+  "error.remote.uploadStopped": "Het uploaden is gestopt. Controleer de verbinding en probeer het opnieuw.",
   "error.remote.hostSessionActive": "De host heeft al een actieve externe sessie.",
   "error.remote.tooManyConnections": "Te veel actieve externe verbindingen.",
   "error.remote.serverRequestFailed": "Het verzoek aan de server is mislukt.",
@@ -249,6 +253,8 @@ export const messages = {
   "error.remote.serverNotLoaded": "OpenBot kon de server niet laden. Probeer het opnieuw.",
   "error.remote.localServerNotStarted":
     "De server op deze computer is niet gestart. Probeer het opnieuw. Start hij niet, start OpenBot dan opnieuw op deze computer.",
+  "error.remote.localServerDatabaseDamaged":
+    "De gegevens van deze server zijn beschadigd, dus de server kan niet starten. OpenBot heeft de gegevens niet gewijzigd of verwijderd. Je andere servers werken nog. Kies Help > Meld een probleem om hulp te krijgen.",
   "error.remote.restoreConflict":
     "Sommige serverbestanden ontbreken of zijn gewijzigd. OpenBot kan de server niet veilig herstellen.",
   "error.remote.localServerShared":

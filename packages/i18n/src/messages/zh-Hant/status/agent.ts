@@ -11,6 +11,7 @@ export const messages = {
   "status.agent.mcpConsentAllowOnceDetail": "允許 {name} 的這次請求。",
   "status.agent.mcpConsentAllowAlways": "始終允許",
   "status.agent.mcpConsentAllowAlwaysDetail": "為以後的 {name} 請求記住此存取權限。",
+  "status.agent.mcpConsentAllowAlwaysToolDetail": "不再為此工具詢問。{name} 的其他工具仍可能詢問。",
   "status.agent.mcpConsentDecline": "不允許",
   "status.agent.mcpConsentDeclineDetail": "繼續阻止訪問。",
   "status.agent.claudeWriteOutside": "寫入 {path}，它位於助手的工作區、共享資料夾和臨時資料夾之外。",
@@ -19,6 +20,8 @@ export const messages = {
   "status.agent.modelSwitchedForLimit": "已達到用量上限。已切換到 {model}。",
   "status.agent.modelSwitchedForLimitStartedWork":
     "工作開始後已達到用量上限，因此已在備用模型先後順序中第一個可用的 {model} 上繼續工作。",
+  "status.agent.modelSwitchedForLowUsage": "{previous} 的剩餘用量不超過 {percent}%。已切換到 {model}。",
+  "status.agent.modelReturnedWithoutBackup": "沒有可用的備用模型。已切換回 {model}。",
   "status.agent.modelReturnedAfterLimit": "用量上限已結束。已切換回 {model}。",
   "status.agent.modelTriedAfterLimit": "已切換回 {model} 以重試。供應商未顯示用量上限是否已結束。",
   "status.agent.routineSkippedRunOpen": "已跳過：上一次執行尚未結束",
@@ -90,6 +93,8 @@ export const messages = {
     "將 {agents} 移到瀏覽器設定檔 {profile}。它們會使用其中的登入資訊和 Cookie。它們開啟的分頁會關閉。",
   "status.agent.commitCoAuthorOff": "不再將 OpenBot 作為共同作者新增到所有智慧體的提交中。",
   "status.agent.commitCoAuthorOn": "重新將 OpenBot 作為共同作者新增到所有智慧體的提交中。",
+  "status.agent.whatsappReadOnly":
+    "將 WhatsApp 號碼 {number} 上的 {place} 設為只讀。OpenBot 會繼續讀取，但不再在那裡發帖或回覆。",
   "status.agent.browserProfileNew":
     "新建瀏覽器設定檔 {profile} 並將 {agents} 移到其中。它沒有登入資訊。它們開啟的分頁會關閉。",
   "status.agent.browserProfileShared":

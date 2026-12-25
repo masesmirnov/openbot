@@ -86,7 +86,8 @@ export const messages = {
   "settings.chatBackdrop.saveFailed": "背景未保存。",
   "settings.chatBackdrop.removeFailed": "背景未移除。",
   "settings.chatColor.title": "聊天颜色",
-  "settings.chatColor.description": "为你的消息气泡着色。你服务器上的成员也能看到。",
+  "settings.chatColor.description":
+    "为你的消息气泡着色。你服务器上的成员也能看到。选择“无”时，你的气泡可以使用助手的颜色。",
   "settings.chatColor.yours": "你的聊天颜色",
   "settings.chatColor.agentLabel": "{name} 的聊天颜色",
   "settings.chatColor.none": "无",
@@ -105,7 +106,8 @@ export const messages = {
   "settings.chatColor.green": "绿",
   "settings.chatColor.blue": "蓝",
   "settings.bubbleStyle.title": "你的气泡",
-  "settings.bubbleStyle.description": "在与助手的聊天中，你的气泡使用助手的颜色。只有你能看到。",
+  "settings.bubbleStyle.description":
+    "在与助手的聊天中，“纯色”和“淡色”使用你的聊天颜色。如果选择“无”，则使用助手的颜色。只有你能看到此样式。",
   "settings.bubbleStyle.solid": "纯色",
   "settings.bubbleStyle.tint": "淡色",
   "settings.bubbleStyle.classic": "经典",
@@ -166,7 +168,7 @@ export const messages = {
     "在消息旁显示“回应”“回复”和“更多”，并在消息之间显示时间。关闭后，所有操作和时间都显示在每条消息下方。",
   "settings.busyMessage.title": "在助手工作时引导它们",
   "settings.busyMessage.description":
-    "新消息会并入助手当前的工作，而不是进入队列。不支持此功能的助手会让消息在队列中等待。",
+    "新消息会并入助手当前的工作，而不是进入队列。不支持此功能的助手会让消息在队列中等待。助手处理另一个助手的请求时，你的消息会在队列中等待。",
   "settings.agentDefaults.title": "默认设置",
   "settings.agentDefaults.description": "除非你为某个助手单独更改，助手都会遵循这些默认值。",
   "settings.agentDefaults.value": "默认为：{value}",
@@ -898,6 +900,10 @@ export const messages = {
   "settings.voice.talkKey.recording": "请按下想设置的按键",
   "settings.voice.talkKey.refused": "再加一个按键",
   "settings.voice.talkKey.reset": "还原",
+  "settings.voice.talkKey.typesNote":
+    "该按键会输入文字。光标在文本框中时，它不会开始说话。再加一个按键（例如 Ctrl），或将其还原。",
+  "settings.voice.talkKey.pressesNote":
+    "该按键会输入文字并按下按钮。光标在文本框中或按钮上时，它不会开始说话。再加一个按键（例如 Ctrl），或将其还原。",
   "settings.tab.keyboard.title": "键盘",
   "settings.tab.keyboard.description": "更改此设备上的键盘快捷键。",
   "settings.tab.readAloud.title": "语音朗读",
@@ -995,7 +1001,8 @@ export const messages = {
   "settings.voice.language.lomasubThaiOnly":
     "Lomasub-open 只能识别泰语。要指定语言，请使用 Whisper、Cohere 或 ElevenLabs。",
   "settings.voice.languages.title": "首选语言",
-  "settings.voice.languages.description": "最擅长这些语言的模型会作为推荐，显示在最前面。",
+  "settings.voice.languages.description":
+    "最擅长这些语言的模型会作为推荐，显示在最前面。Codex 实时语音也会按这些语言来听。",
   "settings.voice.languages.edit": "编辑首选语言",
   "settings.voice.languages.dialogDescription": "OpenBot 会推荐最擅长这些语言的语音模型。",
   "settings.voice.languages.search": "搜索语言",

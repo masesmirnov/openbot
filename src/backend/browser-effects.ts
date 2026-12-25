@@ -27,6 +27,9 @@ export const browserCall = <A>(operation: (signal: AbortSignal) => Promise<A>) =
   Effect.tryPromise({ try: operation, catch: browserFailure });
 export const browserSync = <A>(operation: () => A) => Effect.try({ try: operation, catch: browserFailure });
 
+const KEPT_VALUE_FAILURE = "Authentication field did not keep the value.";
+const KEPT_VALUE_DETAIL = / The field accepts at most \d+ characters\./u;
+
 interface SecureInputFailure {
   readonly match: string;
   readonly reason: string;
@@ -39,7 +42,7 @@ const SECURE_INPUT_FAILURES: readonly SecureInputFailure[] = [
   fixedFailure("Authentication page changed."),
   fixedFailure("Authentication target changed."),
   fixedFailure("Authentication submit button is not ready."),
-  fixedFailure("Authentication field did not keep the value."),
+  fixedFailure(KEPT_VALUE_FAILURE),
   fixedFailure("Authentication submission timed out."),
   fixedFailure("Authentication page reload timed out."),
   fixedFailure(sourceText("error.backend.authExpired")),
@@ -64,7 +67,22 @@ export const SECURE_INPUT_ADDRESS_BLOCKED =
   "The page tried to send the secret in its address, so OpenBot stopped the sign-in.";
 export const SECURE_INPUT_CAUSE_UNKNOWN = "OpenBot did not recognize the cause.";
 
+const characterCount = (value: unknown) =>
+  typeof value === "number" && Number.isSafeInteger(value) && value >= 0 ? value : undefined;
+
+export function keptValueFailure(kept: unknown, maxLength: unknown, typed: number): string {
+  const limit = characterCount(maxLength);
+  const cutAtLimit = limit !== undefined && characterCount(kept) === limit && limit < typed;
+  return cutAtLimit ? `${KEPT_VALUE_FAILURE} The field accepts at most ${limit} characters.` : KEPT_VALUE_FAILURE;
+}
+
+export function isKeptValueFailure(reason: string | undefined): boolean {
+  return reason?.startsWith(KEPT_VALUE_FAILURE) === true;
+}
+
 export function secureInputFailure(error: BrowserOperationError): SecureInputFailure | undefined {
   const message = error.cause instanceof Error ? error.cause.message : "";
-  return SECURE_INPUT_FAILURES.find(({ match }) => message.includes(match));
+  const failure = SECURE_INPUT_FAILURES.find(({ match }) => message.includes(match));
+  if (failure?.reason !== KEPT_VALUE_FAILURE) return failure;
+  return { ...failure, reason: `${KEPT_VALUE_FAILURE}${KEPT_VALUE_DETAIL.exec(message)?.[0] ?? ""}` };
 }

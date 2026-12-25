@@ -498,9 +498,14 @@ export interface HostVoiceModelChange {
   modelId: LocalVoiceModelId;
 }
 
+export interface HostVoiceLanguageInput {
+  language: VoiceLanguage;
+}
+
 export interface HostVoiceModel {
   modelId: VoiceModelId | null;
   models: VoiceModelStatus[];
+  language?: VoiceLanguage;
 }
 
 const VOICE_MODEL_PHASES = ["missing", "downloading", "ready", "error"] as const;
@@ -513,6 +518,11 @@ export function parseHostVoiceModelChange(value: unknown): HostVoiceModelChange 
   )
     throw new Error("Invalid server voice model change.");
   return { action: value.action, modelId: value.modelId };
+}
+
+export function parseHostVoiceLanguageInput(value: unknown): HostVoiceLanguageInput {
+  if (!isDynamicRecord(value) || !isVoiceLanguage(value.language)) throw new Error("Invalid server voice language.");
+  return { language: value.language };
 }
 
 function hostVoiceModelStatus(value: unknown): VoiceModelStatus | null {
@@ -532,6 +542,7 @@ export function decodeHostVoiceModel(value: unknown): HostVoiceModel {
   return {
     modelId: isVoiceModelId(value.modelId) ? value.modelId : null,
     models: value.models.map(hostVoiceModelStatus).filter((status) => status !== null),
+    ...(isVoiceLanguage(value.language) ? { language: value.language } : {}),
   };
 }
 
@@ -749,6 +760,8 @@ export const CODEX_LIVE_MODEL_NAMES = {
 
 export interface VoiceLiveStart {
   agentId: string;
+  taskId?: string;
+  languages?: string[];
   sdp: string;
 }
 
@@ -781,6 +794,7 @@ export interface GeminiLiveKeyInput {
 
 export interface GeminiLiveStart {
   agentId: string;
+  taskId?: string;
 }
 
 export interface GeminiLiveSession {

@@ -227,6 +227,12 @@ export const messages = {
   "connector.discord.connectWaiting": "Esperando a Discord. Termina la autorización en tu navegador.",
   "connector.discord.connectFailed":
     "La conexión con Discord no se completó. Selecciona el botón de abajo para intentarlo de nuevo.",
+  "connector.messaging.pasteLinkLabel": "Enlace de la página del navegador",
+  "connector.messaging.pasteLinkHint":
+    "¿OpenBot no se abrió desde el navegador? En esa página, selecciona Abrir OpenBot, luego Copiar enlace, y pega el enlace aquí.",
+  "connector.messaging.pasteLinkFinish": "Terminar conexión",
+  "connector.messaging.pasteLinkFailed":
+    "Este enlace no funcionó. Copia el enlace otra vez desde la página del navegador, o cierra esta ventana y vuelve a conectar.",
   "connector.discord.agentStepTitle": "Añadir el Orquestador de Discord",
   "connector.discord.agentStepDescription":
     "Este nuevo agente responde a todo lo que las personas envían a @OpenBot en {workspace}.",
@@ -423,6 +429,8 @@ export const messages = {
     "Se desconectan todos los números. Nadie podrá contactar con tus agentes a través de WhatsApp.",
   "connector.whatsapp.disconnectAllSummaryOrchestrator":
     "Se desconectan todos los números. El Orquestador de WhatsApp y sus conversaciones se eliminan de OpenBot.",
+  "connector.whatsapp.disconnectAllSummaryKept":
+    "Se desconectan todos los números. Las conversaciones y el Orquestador de WhatsApp permanecen en OpenBot. Puedes eliminar el agente si ya no lo necesitas.",
   "connector.whatsapp.rowAction": "{action}: {name}",
   "connector.whatsapp.ownNumber": "Número personal",
   "connector.whatsapp.ownNumberDescription":
@@ -504,6 +512,8 @@ export const messages = {
     "OpenBot cierra la sesión de WhatsApp en {number}. Si OpenBot estaba apagado, quita también el dispositivo en WhatsApp > Dispositivos vinculados.",
   "connector.whatsapp.disconnectEffect": "Nadie podrá contactar con tus agentes a través de {number}.",
   "connector.whatsapp.removeEffectKept": "Las conversaciones y el Orquestador de WhatsApp permanecen en OpenBot.",
+  "connector.whatsapp.removeEffectKeptLast":
+    "Las conversaciones y el Orquestador de WhatsApp permanecen en OpenBot. Puedes eliminar el agente si ya no lo necesitas.",
   "connector.whatsapp.removeEffectDeleted":
     "Es el último número, así que el Orquestador de WhatsApp y sus conversaciones se eliminan de OpenBot.",
   "connector.whatsapp.keep": "Mantener vinculado",

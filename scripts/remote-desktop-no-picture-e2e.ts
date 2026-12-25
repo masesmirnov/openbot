@@ -272,6 +272,39 @@ async function keepsNoPictureAfterPeerFails(page: Page, reports: ViewerReport[],
   while (!lastErrorIsNoPicture()) await once(reported, "report", { signal: AbortSignal.timeout(20_000) });
 }
 
+async function checkRefusedPage(pageUrl: URL, status: number) {
+  const page = await browser.newPage();
+  try {
+    const reported = Promise.withResolvers<ViewerReport>();
+    await page.exposeBinding("openbotNoPictureE2eReport", (_source, data: unknown) => {
+      const report = viewerReportSchema.safeParse(data);
+      if (report.success) reported.resolve(report.data);
+    });
+    await page.addInitScript(() => {
+      addEventListener("message", (event) => window.openbotNoPictureE2eReport?.(event.data));
+    });
+    assert.equal((await page.goto(pageUrl.toString()))?.status(), status);
+    const viewerReport = await reported.promise;
+    assert.equal(viewerReport.state, "error", "A refused viewer page tells the app at once.");
+    return { status, viewerReport };
+  } finally {
+    await page.close();
+  }
+}
+
+async function checkRefusedViewer(viewerUrl: string) {
+  const endedViewer = new URL("/v1/remote-screen/sessions/ended-session/viewer", viewerUrl);
+  const [unauthorized, endedPage, endedStream, file] = await Promise.all([
+    checkRefusedPage(new URL("moonlight/stream.html", viewerUrl), 401),
+    checkRefusedPage(endedViewer, 404),
+    checkRefusedPage(new URL("moonlight/stream.html", endedViewer), 404),
+    fetch(new URL("moonlight/stream.js", viewerUrl)),
+  ]);
+  assert.equal(file.status, 401);
+  assert.equal(await file.text(), "Remote viewer is not authorized.");
+  return { unauthorized, endedPage, endedStream };
+}
+
 interface RelayRun {
   loads: number;
   config: RTCConfiguration | undefined;
@@ -439,6 +472,7 @@ const [windowsHost, linuxHost, sharedWindowsHost, noVideoHost, noKeyFrameHost, l
 );
 const hosts = [windowsHost, linuxHost, sharedWindowsHost, noVideoHost, noKeyFrameHost, linuxNoKeyFrameHost];
 try {
+  const refusedViewer = await checkRefusedViewer(windowsHost.viewerUrls[0] ?? "");
   const [windowsReport, linuxReport, noVideoReport, noKeyFrameReport, linuxNoKeyFrameReport, ...sharedReports] =
     await Promise.all([
       watchUntilError(windowsHost.viewerUrls[0] ?? ""),
@@ -489,6 +523,7 @@ try {
   assert.equal(await markerUntil(linuxNoKeyFrameHost.stateDirectory), null);
 
   const report = {
+    refusedViewer,
     relayRoutes: await checkRelayRoutes(),
     windows: { viewerReport: windowsReport, softwareEncoderUntil: windowsUntil, sunshineEncoder: windowsEncoder },
     windowsAfterExpiry: { sunshineEncoder: expiredEncoder },

@@ -12,6 +12,7 @@ import {
   type AgentProviderStatus,
   agentProviderName,
   type ClaudeCompactWindowSetting,
+  CUSTOM_PROVIDER_LIMITS,
   type CustomProviderSummary,
   claudeCompactWindowSizes,
   DEFAULT_CUSTOM_PROVIDER_HARNESS,
@@ -709,9 +710,7 @@ function ProviderPage(props: PageProps) {
           )}
         </Show>
       </Show>
-      <Show when={!runtimeMissing()}>
-        <UseSection {...props} row={row} />
-      </Show>
+      <UseSection {...props} row={row} />
       <DeleteSection {...props} row={row} />
     </>
   );
@@ -850,7 +849,9 @@ function AccountsSection(props: SectionProps) {
         ? API_KEY_ACCOUNT_TEXT[props.option.id]
         : undefined;
   const keyOffered = () => Boolean(hasKeyAccounts(props.option.id) && keyText() && props.accountActions?.connectKey);
-  const addMenuOffered = () => !keyOffered() && (props.row.accountCodeOffered() || apiKeyAccountOffered());
+  const addMenuOffered = () => !keyOffered() && props.row.accountCodeOffered();
+  const addKeyButtonOffered = () => !keyOffered() && apiKeyAccountOffered();
+  const addOtherWayDisabled = () => props.disabled || accounts().length >= maxAccounts() || adding();
   const [keyTarget, setKeyTarget] = createSignal<string | null | undefined>(undefined);
   const keyApi = (accountId: string | null): ProviderKeyApi => ({
     onHost: !props.accountActions?.local,
@@ -973,26 +974,30 @@ function AccountsSection(props: SectionProps) {
             <UserRoundPlus aria-hidden="true" />
             {t("provider.account.add")}
           </Button>
+          <Show when={addKeyButtonOffered()}>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={addOtherWayDisabled()}
+              onClick={() => setKeyTarget(null)}
+            >
+              <KeyRound aria-hidden="true" />
+              {t("provider.account.addWithKey")}
+            </Button>
+          </Show>
           <Show when={addMenuOffered()}>
             <DropdownMenu.Root placement="bottom-end" gutter={4} modal={false}>
               <MenuTrigger
                 label={t("provider.account.moreActions", { name: t("provider.account.add") })}
-                disabled={props.disabled || accounts().length >= maxAccounts() || adding()}
+                disabled={addOtherWayDisabled()}
               />
               <DropdownMenu.Portal mount={props.menuMount ?? document.body}>
                 <DropdownMenu.Content>
-                  <Show when={props.row.accountCodeOffered()}>
-                    <DropdownMenu.Item onSelect={props.row.addAccountWithCode}>
-                      <Smartphone aria-hidden="true" />
-                      {t("provider.account.addWithCode")}
-                    </DropdownMenu.Item>
-                  </Show>
-                  <Show when={apiKeyAccountOffered()}>
-                    <DropdownMenu.Item onSelect={() => setKeyTarget(null)}>
-                      <KeyRound aria-hidden="true" />
-                      {t("provider.account.addWithKey")}
-                    </DropdownMenu.Item>
-                  </Show>
+                  <DropdownMenu.Item onSelect={props.row.addAccountWithCode}>
+                    <Smartphone aria-hidden="true" />
+                    {t("provider.account.addWithCode")}
+                  </DropdownMenu.Item>
                 </DropdownMenu.Content>
               </DropdownMenu.Portal>
             </DropdownMenu.Root>
@@ -2661,6 +2666,14 @@ function UseSection(props: SectionProps) {
     const name = defaultName();
     return name ? t("provider.settings.startsWith", { name }) : null;
   };
+  const firstDownloadRuns = () => {
+    const runtime = props.option.runtimeStatus;
+    return (
+      !props.row.off() &&
+      runtime?.version === null &&
+      (runtime.phase === "downloading" || runtime.phase === "finishing")
+    );
+  };
   async function setOn(on: boolean) {
     if (!on && usedBy().length > 0) {
       showProviderInUse(t, usedBy(), props.option.name);
@@ -2725,7 +2738,7 @@ function UseSection(props: SectionProps) {
               <ItemActions>
                 <Switch
                   checked={!props.row.off()}
-                  disabled={Boolean(props.disabled || change.pending)}
+                  disabled={Boolean(props.disabled || change.pending || firstDownloadRuns())}
                   aria-busy={change.pending ? "true" : "false"}
                   aria-label={t("provider.aria.use", { name: props.option.name })}
                   onChange={(on: boolean) => void setOn(on)}
@@ -2777,7 +2790,7 @@ function DeleteSection(props: SectionProps) {
   );
   const description = () =>
     props.row.off() && state.bytes > 0
-      ? t("provider.settings.deleteOff", { name: props.option.name, size: format.fileSize(state.bytes) })
+      ? t("provider.settings.deleteOff", { size: format.fileSize(state.bytes) })
       : t("provider.settings.deleteOn", { name: props.option.name });
   async function remove() {
     const provider = props.option.id;
@@ -2976,6 +2989,11 @@ function CustomEndpointsPage(props: ProviderSettingsPageProps) {
                       {endpoint().hasApiKey ? ` · ${t("customProvider.list.apiKeySaved")}` : ""}
                       {props.customProviderHarnesses ? ` · ${runsOn(endpoint())}` : ""}
                     </ItemDescription>
+                    <Show when={endpoint().models.length > CUSTOM_PROVIDER_LIMITS.models}>
+                      <ItemDescription>
+                        {t("customProvider.list.tooManyModels", { max: CUSTOM_PROVIDER_LIMITS.models })}
+                      </ItemDescription>
+                    </Show>
                   </ItemContent>
                   <Show when={props.onEditCustomProvider || props.onRemoveCustomProvider}>
                     <ItemActions>

@@ -5,6 +5,7 @@ import {
   LICENSE_INCLUDED_USERS,
   LICENSE_MAX_USERS,
   type License,
+  type LicenseState,
   licenseMonthlyAmount,
   licensePlanOf,
 } from "@openbot/contracts/license";
@@ -61,6 +62,7 @@ import { desktopAnalytics } from "../../analytics";
 import { ServerInvitesEmpty } from "./ServerInvitesEmpty";
 import type { ServerRolesSection } from "./ServerRolesSection";
 import { serverRoleCanAdminister } from "./server-capabilities";
+import { createServerPlanUpgrade } from "./server-plan-upgrade";
 import type { ServerSettingsSectionHost } from "./server-settings-section";
 
 type InviteMode = "link" | "email" | "perma";
@@ -104,10 +106,16 @@ interface ServerMembersSection {
   resetForServer(): void;
 }
 
+function filledLicense(state: LicenseState): { license: License; used: number } | null {
+  const { license, used } = state;
+  return license && isOpenBillingStatus(license.status) && used >= license.users ? { license, used } : null;
+}
+
 export function createServerMembersSection(
   host: ServerSettingsSectionHost,
   options: { onSetUpDesktop: () => void; saveIdentityDraft: () => Promise<boolean> },
   roles: Pick<ServerRolesSection, "roles" | "setMemberRole">,
+  shown: () => boolean,
 ): ServerMembersSection {
   const { t, format } = useText();
   const { props, local, configured, published, actionsAvailable, busy, run } = host;
@@ -136,7 +144,10 @@ export function createServerMembersSection(
   let expiryTimer: ReturnType<typeof setTimeout> | undefined;
   let inviteLinkSwapTimer: ReturnType<typeof setTimeout> | undefined;
 
-  const permanentSupported = () => local() || props.server.apiUrl === null || props.server.thisComputer === true;
+  const thisComputer = () => props.server.thisComputer === true;
+  const permanentSupported = () => local() || props.server.apiUrl === null || thisComputer();
+  const publishLabel = () =>
+    local() || thisComputer() ? t("server.settings.publish") : t("server.settings.published");
   const canManage = () => configured() && serverRoleCanAdminister(props.server);
   const activeInvites = createMemo(() =>
     props.invites.filter(
@@ -173,6 +184,45 @@ export function createServerMembersSection(
   };
   const inviteBlocked = () =>
     membersFull() && !(props.server.licenseRaisesMemberLimit === true && props.license !== undefined);
+  const ownerNeedsPlan = createMemo(
+    () =>
+      shown() &&
+      props.server.role === "owner" &&
+      props.server.planRaisesMemberLimit === true &&
+      canManage() &&
+      inviteBlocked(),
+  );
+  const planUpgrade = createServerPlanUpgrade({
+    calls: () => props.planUpgrade,
+    server: () => props.server,
+    memberLimit,
+    shown,
+    blocked: ownerNeedsPlan,
+  });
+  const [licenseFull, setLicenseFull] = createSignal(false);
+  createEffect(
+    () => (ownerNeedsPlan() ? props.license : undefined),
+    (calls) => {
+      let current = true;
+      setLicenseFull(false);
+      calls?.getState().then(
+        (state) => {
+          if (current) setLicenseFull(filledLicense(state) !== null);
+        },
+        () => undefined,
+      );
+      return () => {
+        current = false;
+      };
+    },
+  );
+  const fullText = () => {
+    const count = memberLimit() ?? DEFAULT_TEAM_MEMBER_LIMIT;
+    if (props.server.planRaisesMemberLimit !== true) return t("server.invite.full", { count });
+    return props.server.role === "owner"
+      ? t("server.invite.planFull", { count })
+      : t("server.invite.planFullAskOwner", { count });
+  };
   createEffect(
     () => inviteBlocked() && canManage(),
     (full) => {
@@ -281,10 +331,10 @@ export function createServerMembersSection(
     const calls = props.license;
     if (!calls || (props.server.role !== "owner" && props.server.licenseRaisesMemberLimit !== true)) return null;
     const state = await calls.getState().catch(() => null);
-    const license = state?.license;
-    if (!state || !license || !isOpenBillingStatus(license.status) || state.used < license.users) return null;
+    const full = state && filledLicense(state);
+    if (!full) return null;
     if (email && state.users.some((user) => normalizeEmailAddress(user.email) === email)) return null;
-    return { license, used: state.used };
+    return full;
   }
 
   async function createInvite(licenseChecked = false): Promise<void> {
@@ -340,6 +390,7 @@ export function createServerMembersSection(
   }
 
   function accessDescription() {
+    if (thisComputer()) return t("server.settings.thisComputerPublication");
     if (!local()) return published() ? t("server.settings.remoteOnline") : t("server.settings.remoteOffline");
     if (published()) return t("server.settings.reachable");
     if (props.hostStatus?.message === sourceText("status.host.removed")) return t("status.host.removed");
@@ -456,7 +507,7 @@ export function createServerMembersSection(
               checked={published()}
               disabled={!local() || Boolean(busy())}
               onChange={(value) => void setPublished(value)}
-              label={local() ? t("server.settings.publish") : t("server.settings.published")}
+              label={publishLabel()}
               description={accessDescription()}
             />
           </ItemGroup>
@@ -654,9 +705,30 @@ export function createServerMembersSection(
               </Text>
             </Show>
             <Show when={inviteBlocked()}>
-              <Text variant="caption" tone="muted" class="server-settings-invite-hint">
-                {t("server.invite.full", { count: memberLimit() ?? DEFAULT_TEAM_MEMBER_LIMIT })}
-              </Text>
+              <div class="server-settings-invite-full">
+                <div class="server-settings-invite-full-text">
+                  <Text variant="caption" tone="muted">
+                    {fullText()}
+                  </Text>
+                  <Show when={licenseFull()}>
+                    <Text variant="caption" tone="muted">
+                      {t("server.invite.planFullLicense")}
+                    </Text>
+                  </Show>
+                </div>
+                <Show when={planUpgrade.available()}>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      desktopAnalytics.track("limit_reached", { kind: "members", action: "manage_clicked" });
+                      planUpgrade.open();
+                    }}
+                  >
+                    {t("billing.action.changePlan")}
+                  </Button>
+                </Show>
+              </div>
             </Show>
             <Show
               when={
@@ -852,6 +924,7 @@ export function createServerMembersSection(
         <RoleDialog />
         <RevokeInviteDialog />
         <LicenseUserDialog />
+        <planUpgrade.Dialog />
       </>
     );
   }

@@ -269,9 +269,11 @@ Do not post a sign-in link, code or access token in the issue.
 
 1. In the OpenBot Chrome extension, open **Settings** and turn on **Share browser tabs**.
    Agents can see open tab titles and addresses without query parameters.
-2. Ask the agent to use the open tab. Check the site and the agent before you select **Allow once**.
-   Select **Deny** if you do not recognize the request.
-3. To stop sharing, turn off **Share browser tabs**. To remove an earlier site approval, open
+2. To let the agent use a tab that you have open, send the message from the OpenBot side panel in
+   Chrome. In the OpenBot app, ask the agent to open the site in your Chrome: it opens a new tab there.
+3. Check the site and the agent before you select **Allow once**. Select **Deny** if you do not
+   recognize the request.
+4. To stop sharing, turn off **Share browser tabs**. To remove an earlier site approval, open
    **Shared tabs** and remove the site.
 
 ## OpenBot shows setup again or your agents are missing
@@ -474,8 +476,8 @@ remove `~/.codex` or `~/.claude` unless you intentionally want to manage CLI log
 
 Quit OpenBot. On macOS remove `OpenBot.app` from Applications; on Windows use the installer's
 uninstaller; on Linux delete the AppImage, `~/.local/share/applications/openbot.desktop`,
-`~/.local/share/icons/hicolor/256x256/apps/openbot.png`, `~/.local/share/icons/openbot.png`, and
-`/etc/apparmor.d/openbot` if you installed the profile. If
+`~/.local/share/icons/hicolor/256x256/apps/openbot.png`, `~/.local/share/icons/openbot.png`, the
+`~/.local/share/openbot` folder, and `/etc/apparmor.d/openbot` if you installed the profile. If
 you also want to remove local OpenBot data, follow the reset steps above. Agent CLIs and their data
 are independent and are not removed with OpenBot.
 

@@ -7,14 +7,35 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { TextDecoder as NodeTextDecoder } from "node:util";
-import type { AgentEvent, ClientAgentSummary } from "@openbot/contracts/ipc";
+import {
+  type AgentEvent,
+  type ClientAgentSummary,
+  isQueuedMessageReceipt,
+  type QueuedMessageReceipt,
+  type SendMessageInput,
+} from "@openbot/contracts/ipc";
 import { isDynamicRecord, isString } from "@openbot/contracts/runtime-values";
 import { SIGNAL_PROTOCOL_VERSION, SIGNAL_TEAM_RELAY_CAPABILITY } from "@openbot/contracts/signal-protocol/messages";
 import { TEAM_API_ROUTES } from "@openbot/contracts/team-api-routes";
 import { AGENT_TASKS_ROUTES } from "@openbot/contracts/team-protocol/agent-tasks-v1";
-import { readTeamHostCompatibility, TEAM_WEB_CLIENT_PROTOCOL } from "@openbot/contracts/team-protocol/current";
+import {
+  CAPABILITIES_REQUIRED_CODE,
+  CAPABILITY_SESSION_CAPABILITY,
+} from "@openbot/contracts/team-protocol/capability-session-v1";
+import {
+  CONDITIONAL_READ_CAPABILITY,
+  CONDITIONAL_READ_NOT_MODIFIED,
+} from "@openbot/contracts/team-protocol/conditional-read-v1";
+import {
+  encodeTeamCapabilitiesV10,
+  expandTeamCapabilitiesV10,
+  readTeamHostCompatibility,
+  TEAM_WEB_CLIENT_PROTOCOL,
+} from "@openbot/contracts/team-protocol/current";
+import { FRAME_DEFLATE_CAPABILITY } from "@openbot/contracts/team-protocol/frame-deflate-v1";
 import {
   decodeTeamProtocolV2RpcFrame,
+  encodeTeamProtocolV2Frame,
   TEAM_PROTOCOL_V2_CHANNELS,
 } from "@openbot/contracts/team-protocol/webrtc-framing";
 import { sourceText } from "@openbot/i18n/source";
@@ -532,13 +553,77 @@ const resumeLinks = new Map<string, HostLink>();
 const tickets = new Map<string, TicketClaims>();
 
 class HostBridge extends TeamWebRtcBridge {
-  override readonly send = (peerId: string, channel: Channel, data: string | ArrayBuffer) => {
+  override readonly send = (peerId: string, channel: Channel, data: string | ArrayBuffer, deflate = false) => {
     const link = links.get(peerId);
-    if (link?.open) return Effect.sync(() => link.send(channel, data));
+    if (link?.open) return Effect.sync(() => link.send(channel, data, deflate));
     return Effect.fail(new RemoteWorkflowError({ cause: new Error("The data channel is closed.") }));
   };
 
   override readonly disconnectPeer = (peerId: string) => Effect.sync(() => links.get(peerId)?.close());
+}
+
+interface PhoneRequest {
+  method: string;
+  path: string;
+  bytes: number;
+  declared: string[] | null;
+  asksForChange: boolean;
+}
+
+interface HostWire {
+  requests: PhoneRequest[];
+  statuses: number[];
+  compressedAnswers: number;
+}
+
+const newHostWire = (): HostWire => ({ requests: [], statuses: [], compressedAnswers: 0 });
+const hostWire = newHostWire();
+const hostModel = { releasedBeforeWireSavings: false, forgetsListOnce: false };
+const LATER_CAPABILITIES: ReadonlySet<string> = new Set([
+  CAPABILITY_SESSION_CAPABILITY,
+  CONDITIONAL_READ_CAPABILITY,
+  FRAME_DEFLATE_CAPABILITY,
+]);
+
+function recordPhoneRequest(data: string): string | null {
+  const frame = JSON.parse(data);
+  if (!isDynamicRecord(frame) || frame.type !== "request" || !isString(frame.requestId)) return null;
+  if (!isDynamicRecord(frame.payload)) return null;
+  const { method, path, capabilities, absent, ifRevision } = frame.payload;
+  if (!isString(method) || !isString(path)) return null;
+  hostWire.requests.push({
+    method,
+    path,
+    bytes: Buffer.byteLength(data),
+    declared: Array.isArray(capabilities)
+      ? expandTeamCapabilitiesV10({
+          capabilities: capabilities.filter(isString),
+          absent: Array.isArray(absent) ? absent.filter(isString) : [],
+        })
+      : null,
+    asksForChange: ifRevision !== undefined,
+  });
+  return Array.isArray(capabilities) ? null : frame.requestId;
+}
+
+function withoutLaterCapabilities(data: string): string {
+  return JSON.stringify(
+    JSON.parse(data, (_key, value) => {
+      if (!isDynamicRecord(value) || !isString(value.appVersion)) return value;
+      if (!Array.isArray(value.capabilities) || !Array.isArray(value.absent)) return value;
+      const served = expandTeamCapabilitiesV10({
+        capabilities: value.capabilities.filter(isString),
+        absent: value.absent.filter(isString),
+      });
+      return { ...value, ...encodeTeamCapabilitiesV10(served.filter((name) => !LATER_CAPABILITIES.has(name))) };
+    }),
+  );
+}
+
+function recordHostAnswer(data: string): void {
+  const frame = JSON.parse(data);
+  if (isDynamicRecord(frame) && isDynamicRecord(frame.result) && typeof frame.result.status === "number")
+    hostWire.statuses.push(frame.result.status);
 }
 
 const hostBridge = new HostBridge();
@@ -692,6 +777,26 @@ class HostLink {
         return;
       }
     }
+    if (channel === "rpc" && isString(data)) {
+      const unlisted = recordPhoneRequest(data);
+      if (unlisted && hostModel.forgetsListOnce) {
+        hostModel.forgetsListOnce = false;
+        this.send(
+          "rpc",
+          encodeTeamProtocolV2Frame({
+            version: 2,
+            type: "response",
+            requestId: unlisted,
+            error: {
+              code: CAPABILITIES_REQUIRED_CODE,
+              message: "The client must send its capabilities again.",
+              retryable: false,
+            },
+          }),
+        );
+        return;
+      }
+    }
     if (!this.ready) this.queued.push({ channel, data });
     else hostBridge.emit("data", this.peerId, channel, data);
   }
@@ -701,10 +806,14 @@ class HostLink {
     for (const data of this.held.splice(0)) this.receive("rpc", data);
   }
 
-  send(channel: Channel, data: string | ArrayBuffer): void {
+  send(channel: Channel, data: string | ArrayBuffer, deflate = false): void {
     const target = this.channels.get(channel);
     if (target?.readyState !== "open") return;
-    for (const frame of encodeTeamWebRtcPayload(data, HOST_MESSAGE_BYTES)) {
+    const json = isString(data) && (channel === "rpc" || channel === "events");
+    if (channel === "rpc" && isString(data)) recordHostAnswer(data);
+    if (json && deflate) hostWire.compressedAnswers++;
+    const content = json && hostModel.releasedBeforeWireSavings ? withoutLaterCapabilities(data) : data;
+    for (const frame of encodeTeamWebRtcPayload(content, HOST_MESSAGE_BYTES, undefined, { deflate })) {
       if (isString(frame)) target.send(frame);
       else target.send(frame);
     }
@@ -904,6 +1013,31 @@ function isDecoderModule(value: unknown): value is {
   StrictUtf8Decoder: new (label?: string, options?: { fatal?: boolean }) => { decode(input?: Uint8Array): string };
 } {
   return isDynamicRecord(value) && typeof value.StrictUtf8Decoder === "function";
+}
+
+interface PhoneOutbox {
+  load(): Promise<void>;
+  subscribe(listener: () => void): () => void;
+  snapshot(): { messages: readonly { state: string }[] };
+  setOnline(serverIds: ReadonlySet<string>): void;
+  add(
+    target: { kind: "agent"; serverId: string; agentId: string },
+    input: { text: string; replyToMessageId: null; files: readonly never[] },
+  ): unknown;
+}
+
+type CreatePhoneOutbox = new (options: {
+  storage: null;
+  randomId: () => string;
+  describeError: (error: unknown) => string;
+  deliver: (
+    message: { text: string; clientMessageId: string },
+    delivery: { beforeStore: (repeatSafe: boolean) => Promise<void> },
+  ) => Promise<{ messageId: string }>;
+}) => PhoneOutbox;
+
+function isOutboxModule(value: unknown): value is { OutboxStore: CreatePhoneOutbox } {
+  return isDynamicRecord(value) && typeof value.OutboxStore === "function";
 }
 
 function isAgentList(value: unknown): value is ClientAgentSummary[] {
@@ -1406,6 +1540,79 @@ try {
     return { agentCount: await loadAgents(), reply: await streamReply("after-resume", 12) };
   });
 
+  await step("Confirm a delivered message by itself when a failed connection lost its answer", async () => {
+    const outboxModule = await import(join(MOBILE, "features", "chat", "model", "outbox-store.ts"));
+    if (!isOutboxModule(outboxModule)) throw new Error("outbox-store.ts has no OutboxStore.");
+    const { sendMessage } = service;
+    const receipts = new Map<string, QueuedMessageReceipt>();
+    let deliveries = 0;
+    const storeOnce = Effect.fn(function* (input: SendMessageInput) {
+      deliveries += 1;
+      const key = input.clientMessageId ?? "";
+      const receipt = receipts.get(key) ?? {
+        messageId: randomUUID(),
+        deliveries: [{ id: randomUUID(), recipientAgentId: agentId, status: "queued", position: 1 }],
+      };
+      receipts.set(key, receipt);
+      yield* Effect.sync(changed);
+      return receipt;
+    });
+    Object.assign(service, { sendMessage: storeOnce });
+    const states: string[] = [];
+    const store = new outboxModule.OutboxStore({
+      storage: null,
+      randomId: randomUUID,
+      describeError: (error) => (error instanceof Error ? error.message : String(error)),
+      deliver: async (message, delivery) => {
+        await delivery.beforeStore(true);
+        const receipt = await transport.client.request(
+          "POST",
+          TEAM_API_ROUTES.agent.messages(agentId),
+          (value) => {
+            assert.ok(isQueuedMessageReceipt(value), "The host did not answer with a message receipt.");
+            return value;
+          },
+          {
+            text: message.text,
+            attachmentDraftIds: [],
+            replyToMessageId: null,
+            timezone: "UTC",
+            clientMessageId: message.clientMessageId,
+          },
+        );
+        return { messageId: receipt.messageId };
+      },
+    });
+    store.subscribe(() => {
+      const state = store.snapshot().messages[0]?.state;
+      if (state && states.at(-1) !== state) states.push(state);
+      changed();
+    });
+    try {
+      await store.load();
+      store.setOnline(new Set([serverId]));
+      const previous = phoneConnection;
+      const link = [...links.values()].at(-1);
+      assert.ok(previous && link);
+      link.send = () => undefined;
+      store.add({ kind: "agent", serverId, agentId }, { text: "Synthetic message", replyToMessageId: null, files: [] });
+      await until(() => receipts.size === 1);
+      store.setOnline(new Set());
+      transport.setActive(false);
+      previous.failed = true;
+      transport.setActive(true);
+      store.setOnline(new Set([serverId]));
+      assert.equal((await transport.client.connect(serverId, hostPublicKey)).kept, false);
+      await until(() => ["sent", "failed"].includes(states.at(-1) ?? ""));
+      assert.deepEqual(states, ["waiting", "sending", "waiting", "sending", "sent"]);
+      assert.equal(receipts.size, 1, "The repeat used another client message ID.");
+      return { states, deliveries, storedMessages: receipts.size };
+    } finally {
+      Object.assign(service, { sendMessage });
+      store.setOnline(new Set());
+    }
+  });
+
   await step("Send the offer before candidates that arrive during local setup", async () => {
     assert.ok(counts.candidates > 0);
     assert.equal(counts.earlyCandidates, 0);
@@ -1570,6 +1777,119 @@ try {
     const results = await reads;
     for (const result of results) if (result.status === "rejected") throw result.reason;
     return { taskLists: results.length, branchLists: results.length };
+  });
+
+  const watchWire = async (run: () => Promise<unknown>) => {
+    Object.assign(hostWire, newHostWire());
+    await run();
+    const requests = hostWire.requests.map(({ declared, ...request }) => ({ ...request, listed: declared !== null }));
+    return {
+      requests,
+      declared: hostWire.requests.flatMap((request) => request.declared ?? []),
+      statuses: [...hostWire.statuses],
+      compressedAnswers: hostWire.compressedAnswers,
+      bytes: requests.reduce((sum, request) => sum + request.bytes, 0),
+    };
+  };
+  const readAgents = () => transport.client.request("GET", TEAM_API_ROUTES.agents.all, agentsOf);
+  const reconnect = async (how: "new page" | "drop") => {
+    const offlineAt = phoneLog.updates.length;
+    if (how === "new page") transport.client.newPage();
+    else {
+      for (const link of [...links.values()]) link.close();
+      await until(() => phoneLog.updates.slice(offlineAt).some((update) => update.state === "offline"));
+    }
+    assert.equal((await transport.client.connect(serverId, hostPublicKey)).kept, false);
+  };
+
+  await step("Send the capability lists once for each connection and read an unchanged list once", async () => {
+    const results = [];
+    for (const how of ["new page", "drop"] as const) {
+      const agents: ClientAgentSummary[][] = [];
+      const wire = await watchWire(async () => {
+        await reconnect(how);
+        assert.deepEqual(await compatibility(), verified);
+        for (let index = 0; index < 10; index++) agents.push(await readAgents());
+      });
+      const reads = wire.requests.filter((request) => request.path === TEAM_API_ROUTES.agents.all);
+      assert.equal(reads.length, 10);
+      assert.ok(wire.requests.filter((request) => request.listed).length <= 2, "The lists went more than twice.");
+      assert.ok(reads.slice(1).every((request) => !request.listed && request.bytes < 400));
+      assert.ok(reads.slice(1).every((request) => request.asksForChange));
+      assert.equal(wire.statuses.filter((status) => status === CONDITIONAL_READ_NOT_MODIFIED).length, 9);
+      assert.ok(agents.every((list) => list.some((agent) => agent.id === agentId)));
+      for (const list of agents) assert.deepEqual(list, agents[0]);
+      assert.ok(!wire.declared.includes(FRAME_DEFLATE_CAPABILITY), "The phone asked for compressed frames.");
+      assert.equal(wire.compressedAnswers, 0, "The host compressed a frame for the phone runtime.");
+      results.push({ how, requestBytes: wire.bytes, readBytes: reads.map((request) => request.bytes) });
+    }
+    return results;
+  });
+
+  await step("Read a changed agent list after unchanged answers", async () => {
+    const before = await readAgents();
+    const added = await runCauseEffect(
+      agentStore.createAgent({
+        name: "Second native fixture",
+        description: "Synthetic agent for a changed list",
+        avatarSeed: "mobile-native-second",
+        avatarHue: null,
+      }),
+    );
+    const after = await readAgents();
+    assert.ok(!before.some((agent) => agent.id === added.id));
+    assert.ok(
+      after.some((agent) => agent.id === added.id),
+      "The phone kept an old agent list.",
+    );
+    return { before: before.length, after: after.length };
+  });
+
+  await step("Send the lists again when the host forgot them", async () => {
+    await loadTasks();
+    hostModel.forgetsListOnce = true;
+    const wire = await watchWire(async () => {
+      await loadTasks();
+      await loadAgents();
+    });
+    assert.equal(hostModel.forgetsListOnce, false, "The host did not refuse a request.");
+    assert.deepEqual(
+      wire.requests.map((request) => request.listed),
+      [false, true, false, false],
+    );
+    assert.equal(wire.requests[0]?.path, wire.requests[1]?.path);
+    return { requests: wire.requests };
+  });
+
+  await step("Send requests before the phone knows what the host supports", async () => {
+    const wire = await watchWire(async () => {
+      await reconnect("new page");
+      await Promise.all([loadAgents(), loadTasks(), loadAgents()]);
+      await loadAgents();
+    });
+    assert.equal(wire.requests.at(-1)?.path, TEAM_API_ROUTES.agents.all);
+    assert.ok(wire.statuses.every((status) => status < 400));
+    return { requests: wire.requests };
+  });
+
+  await step("Send the lists on each request to a host without the feature", async () => {
+    hostModel.releasedBeforeWireSavings = true;
+    try {
+      const wire = await watchWire(async () => {
+        await reconnect("new page");
+        const { support } = await compatibility();
+        assert.ok(!support.capabilities.some((name) => LATER_CAPABILITIES.has(name)));
+        for (let index = 0; index < 10; index++) await loadAgents();
+        await loadTasks();
+      });
+      assert.ok(wire.requests.length >= 12 && wire.requests.every((request) => request.listed));
+      assert.equal(wire.compressedAnswers, 0);
+      return { requests: wire.requests.length, requestBytes: wire.bytes };
+    } finally {
+      hostModel.releasedBeforeWireSavings = false;
+      await reconnect("new page");
+      assert.deepEqual(await compatibility(), verified);
+    }
   });
 
   await step("Time ten new connections, returns and replacements through the first read", async () => {

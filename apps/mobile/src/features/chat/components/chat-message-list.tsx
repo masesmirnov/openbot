@@ -12,7 +12,7 @@ import {
   type BrowserTakeoverRequest,
   type TurnRetryOffer,
 } from "@openbot/contracts/ipc";
-import { markdownInlinePlainText, markdownPlainText } from "@openbot/contracts/markdown-preview-text";
+import { markdownCopyText, markdownInlinePlainText, markdownPlainText } from "@openbot/contracts/markdown-preview-text";
 import { type MeetAction, meetLine } from "@openbot/team-client/meet-transcript";
 import * as Crypto from "expo-crypto";
 import { router, useIsFocused } from "expo-router";
@@ -111,6 +111,7 @@ import type { QuestionPromptController } from "@/features/chat/components/use-qu
 import { approvalTitle } from "@/features/chat/model/approval-text";
 import { chatListView } from "@/features/chat/model/chat-list-view";
 import {
+  answersAbovePlacedFiles,
   type ChatBubbleMessage,
   type ChatMarkerGroup,
   type ChatMessage,
@@ -120,6 +121,7 @@ import {
   indexChatMessages,
   stoppedReplyFailed,
 } from "@/features/chat/model/chat-messages";
+import { decodeHtmlEntities } from "@/features/chat/model/html-entities";
 import type { TurnStepsSummary } from "@/features/chat/model/turn-thinking";
 import { ChatCustomWidgetCard } from "@/features/custom-widgets/components/chat-custom-widget-card";
 import { readableOn } from "@/features/onboarding/model/onboarding-colors";
@@ -149,10 +151,10 @@ import { haptics } from "@/shared/lib/haptics";
 import { useLoopingMotionPreference, useReducedMotion } from "@/shared/lib/motion";
 import { useText } from "@/shared/lib/text";
 import { END_X, lineDirectionStyle, MIRROR_IN_RTL } from "@/shared/lib/text-direction";
-import { CirclePause, CircleX, CornerUpRight, GitFork, MessageCircleX, TriangleAlert } from "@/shared/ui/icons";
+import { CirclePause, CircleX, Clock, CornerUpRight, GitFork, MessageCircleX, TriangleAlert } from "@/shared/ui/icons";
 import { attachmentGroups, isStackImage } from "../model/attachment-groups";
 import { type BubbleTone, bubbleTone } from "../model/bubble-tone";
-import { preloadChatMarkdown } from "../model/chat-markdown-parser";
+import { parseFinishedChatMarkdown, preloadChatMarkdown } from "../model/chat-markdown-parser";
 import { mentionDraft } from "../model/chat-mentions";
 import type { ChatTarget } from "../model/chat-target";
 import {
@@ -422,6 +424,7 @@ interface ChatMessageListProps {
   markUnreadMessageIds?: ReadonlySet<string>;
   onTogglePin?: (message: ChatBubbleMessage, pinned: boolean) => Promise<void>;
   pinnedMessageIds?: ReadonlySet<string>;
+  stillWorkingMessageIds?: ReadonlySet<string>;
   unreadLineMessageIds?: ReadonlySet<string> | null;
   sendChannels?: readonly { id: string; name: string }[];
   onSendToChannel?: (message: ChatBubbleMessage, channelId: string) => void;
@@ -697,6 +700,7 @@ const MessageRow = memo(function MessageRow({
   playbackPaused,
   revealed,
   pinned,
+  stillWorking,
   branchable,
   canAnswer,
   shared,
@@ -710,6 +714,7 @@ const MessageRow = memo(function MessageRow({
   playbackPaused: boolean;
   revealed: boolean;
   pinned: boolean;
+  stillWorking: boolean;
   branchable: boolean;
   canAnswer: boolean;
   source?: ChatMessage;
@@ -731,6 +736,7 @@ const MessageRow = memo(function MessageRow({
         {
           messageId: bubble.id,
           copyText: () => messageCopyText(bubble),
+          sourceText: () => messageSourceText(bubble).trim(),
           createdAt: bubble.createdAt,
           onSelectText: selectable ? () => shared.actions.selectText(bubble) : undefined,
           readAloudId: bubble.id,
@@ -739,6 +745,7 @@ const MessageRow = memo(function MessageRow({
         ? {
             messageId: bubble.id,
             copyText: () => messageCopyText(bubble),
+            sourceText: () => messageSourceText(bubble).trim(),
             createdAt: bubble.createdAt,
             reactions: bubble.reactions,
             onReact: shared.canReact ? (emoji) => shared.actions.react(bubble, emoji) : undefined,
@@ -1307,6 +1314,7 @@ const MessageRow = memo(function MessageRow({
       {message.author === "agent" && replyStopped(message) ? (
         <ReplyStoppedNotice reason={message.failureReason} onKeepWorking={canAnswer ? shared.keepWorking : undefined} />
       ) : null}
+      {stillWorking ? <ChatAgentNotice icon={Clock} tone="muted" text={t("mobile.chat.reply.stillWorking")} /> : null}
       {outbox ? <ChatOutboxStatus status={outbox} /> : null}
       {messageActions.open && shared.screenReaderEnabled ? (
         <ChatMessageActionsButton align={message.author === "user" ? "end" : "start"} onOpen={messageActions.open} />
@@ -1321,6 +1329,7 @@ interface RowContextValue {
   canSend: boolean;
   keepWorkingRowId: string | null;
   pinnedIds: ReadonlySet<string>;
+  stillWorkingIds: ReadonlySet<string>;
   branchPoints: ReadonlySet<string>;
   animationActive: boolean;
   playbackActive: boolean;
@@ -1468,6 +1477,7 @@ interface ChatRowBodyProps {
   playbackPaused: boolean;
   revealed: boolean;
   pinned: boolean;
+  stillWorking: boolean;
   branchable: boolean;
   canAnswer: boolean;
   shared: MessageRowShared;
@@ -1496,6 +1506,7 @@ const ChatRowBody = memo(function ChatRowBody({
   playbackPaused,
   revealed,
   pinned,
+  stillWorking,
   branchable,
   canAnswer,
   shared,
@@ -1520,6 +1531,7 @@ const ChatRowBody = memo(function ChatRowBody({
         playbackPaused={playbackPaused}
         revealed={revealed}
         pinned={pinned}
+        stillWorking={stillWorking}
         branchable={branchable}
         canAnswer={canAnswer}
         shared={shared}
@@ -1589,6 +1601,7 @@ function ChatRow({ item, index }: { item: VisibleMessage; index: number }) {
       playbackPaused={revealed && row.playbackPaused}
       revealed={revealed}
       pinned={row.pinnedIds.has(message.id)}
+      stillWorking={row.stillWorkingIds.has(message.id)}
       branchable={row.branchPoints.has(message.id)}
       canAnswer={(message.kind === "question" && row.canSend) || message.id === row.keepWorkingRowId}
       shared={row.shared}
@@ -1720,10 +1733,18 @@ const LIST_FOOTER = <ChatListFooter />;
 const LIST_STYLE = { flex: 1 } as const;
 const CONCEALED = { opacity: 0 } as const;
 
-function messageCopyText(message: ChatBubbleMessage): string {
+function messageSourceText(message: ChatBubbleMessage): string {
   const attachmentNames = new Map((message.attachments ?? []).map((attachment) => [attachment.id, attachment.name]));
   return expandAttachmentReferences(expandChatTagReferences(withChatPageTitles(message.body)), (reference) =>
     attachmentNames.get(reference.attachmentId),
+  );
+}
+
+function messageCopyText(message: ChatBubbleMessage): string {
+  return markdownCopyText(
+    messageSourceText(message),
+    (body) => parseFinishedChatMarkdown(body, true, message.author === "agent"),
+    decodeHtmlEntities,
   ).trim();
 }
 
@@ -2133,6 +2154,7 @@ export const ChatMessageList = memo(function ChatMessageList({
   markUnreadMessageIds,
   onTogglePin,
   pinnedMessageIds = NO_IDS,
+  stillWorkingMessageIds = NO_IDS,
   unreadLineMessageIds = null,
   sendChannels = NO_CHANNELS,
   onSendToChannel,
@@ -2720,8 +2742,10 @@ export const ChatMessageList = memo(function ChatMessageList({
     [unreadLineColor, unreadLineAnimated],
   );
   const highlight = useMemo(() => ({ color: highlightColor, shown: highlightShown }), [highlightColor, highlightShown]);
+  const placedFiles = useMemo(() => answersAbovePlacedFiles(messages), [messages]);
   const lastMessage = messages.findLast(
     (message) =>
+      !placedFiles.has(message.id) &&
       message.kind !== "skill" &&
       message.kind !== "skill-suggestion" &&
       message.kind !== "site" &&
@@ -2745,6 +2769,7 @@ export const ChatMessageList = memo(function ChatMessageList({
       canSend,
       keepWorkingRowId,
       pinnedIds: shownPinnedIds,
+      stillWorkingIds: stillWorkingMessageIds,
       branchPoints: shownBranchPoints,
       animationActive,
       playbackActive,
@@ -2776,6 +2801,7 @@ export const ChatMessageList = memo(function ChatMessageList({
       canSend,
       keepWorkingRowId,
       shownPinnedIds,
+      stillWorkingMessageIds,
       shownBranchPoints,
       animationActive,
       playbackActive,

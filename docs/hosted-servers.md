@@ -402,6 +402,13 @@ self-hosted host that has a plan.
   keep their seats. A new join or a reactivation waits for a free seat.
 - The host list (`GET /v2/remote/hosts/`) gives `memberLimit` for each host. The desktop, web and
   mobile member screens show it. They use 3 when an older Worker sends no limit.
+- `planRaisesMemberLimit` of the host list is `true` only when a larger plan raises the limit of the
+  plan: the plan of a hosted server sets the limit, is `active` and renews, and is not a configured server. It is
+  `false` on Pro, with a custom limit, and when the license has fewer users than the plan. A full server
+  then names the plan, and the owner gets **Change plan** in the desktop app and the web client when
+  Billing offers a larger plan. When the license has as many users as the plan, the owner needs both, so
+  the section also says that a new person adds a license user. An older Worker does not send the field, and the clients keep the
+  "Remove a member" text.
 - After each subscription sync, the Worker sends `account-servers-changed` to each active member,
   so their devices read the host list, and the new limit, again.
 - A host that is not on an account keeps 3 in its own store (`src/main/team-store.ts`). It has no plan.
@@ -611,6 +618,22 @@ host-managed update path. A container has no request units. A container of `dock
 the same `HostedUpdateAdapter` with folders that the host mounts in `/var/lib/openbot-update`; see
 [Updates from the app](docker.md#updates-from-the-app).
 
+`trigger` also installs again each package of the installed release's `packages.txt` that is missing
+when apt has a candidate for it (#28344). Without this, a server whose root user removed `xvfb`
+stopped with status 127 at each start, and only a newer release installed it again. When no package
+is missing, or apt has no candidate for a missing one, `trigger` does no apt work. It does not
+install `optional-packages.txt`. A failed install logs a line and the start continues. `trigger`
+writes `/run/openbot-package-repair.failed` before the install and removes it only after a success.
+While that file is less than 60 minutes old, `trigger` does not try again, so a package that apt
+cannot install, or an apt that systemd stopped at the time limit, does not block each restart. A
+reboot tries again. While boat restores the disk, `trigger` does not check the packages, so a resume
+stays fast; a server that cannot start without the package gets it at its first start after the
+restore. `trigger` also does no apt work while another package install holds a dpkg or apt lock, and
+writes no file for it: `needrestart` restarts `openbot.service` from an apt hook, and that apt keeps
+its lock until the restart ends. `trigger` sets `HOME=/root`, because systemd gives a root step of a
+unit with `User=` the home of the service user, and dpkg runs commands from `~/.dpkg.cfg`. Because
+`apt-get update` and the install can take minutes, `openbot.service` has `TimeoutStartSec=15min`.
+
 The Linux build contains `scripts/hosting/` (without the TypeScript files) in `resources/hosting`.
 On a server, root runs `openbot-hosted-update`:
 
@@ -714,7 +737,11 @@ start stops the loop again. These start OpenBot again:
 
 When OpenBot is not running or runs its safe mode, `openbot` commands that need the control socket
 say that the start loop stopped it, and name `openbot logs`, `sudo openbot update` and
-`sudo openbot restart`. The safe mode has no control socket.
+`sudo openbot restart`. The safe mode has no control socket. While systemd waits to start a
+stopped OpenBot again (`SubState=auto-restart`), these commands say that OpenBot stopped and that the
+service starts it again in a few seconds, and name `openbot logs` for when the message comes again.
+Before #30964 they said "OpenBot is not running. Start it with: sudo openbot start", which did not
+help.
 
 A Docker container has no systemd and no `openbot-update.timer`. There the safe mode ends after one
 hour with exit 78, and the restart policy starts the container again, with the backoff of Docker.
@@ -788,7 +815,7 @@ daemon). `openbot-hosted-keyring` (root) prevents this:
   current files pass, the guard changes nothing. It never stops the start of OpenBot
   (`ExecStartPre=-+`).
 - `start` waits 15 s at most for an hourly check that runs. Then it changes nothing, so the start
-  stays in the 90 s start time-out of `openbot.service`.
+  stays in the start time-out of `openbot.service`.
 - `move-from-boat.sh export` runs `start` after it stops OpenBot, so the archive has the restored
   keyring, not a damaged one. When a keyring file is missing, `export` continues only when the copy
   exists, and it archives only when the guard restored the file.
@@ -841,7 +868,7 @@ To end that session, the owner deletes the server in Billing. A new `REMOTE_TICK
 each claim, so a VM that has no working session cannot sign in after the change; delete that server.
 
 A start that cannot reach the account server does not use the claim. The start retry signs in
-again with backoff (30 s to 10 min) and then publishes the host.
+again with backoff (10 s to 1 min, with ±25 % jitter) and then publishes the host.
 
 ## Watchdog
 
@@ -937,6 +964,11 @@ The unit (`openbot.service`):
   | --- | --- |
   | `main` | `cpu.weight` 100, `io.weight` 100, `memory.low` 15% of `MemoryMax` (at least 1 GiB) |
   | `agents` | `cpu.weight` 20, `io.weight` 20, `memory.max` `MemoryMax` minus the `memory.low` of `main` (at least half of `MemoryMax`), `memory.swap.max` the swap minus the `memory.low` of `main` (at least half of the swap) |
+
+  A background loop of the launcher (`follow_memory_limits`) reads the `memory.max` of the unit
+  every 60 s. When it changed, for example after `systemctl set-property openbot.service
+  MemoryMax=...`, the loop writes the three memory values again with the same formula, so the
+  agents do not keep the limit of the old `MemoryMax`. When a write fails, the next round tries again.
 
   The weights act only when the two children want more than the machine has. An idle server gives
   a build all of the CPU. At the `memory.max` of the agents, the kernel moves memory of the agents

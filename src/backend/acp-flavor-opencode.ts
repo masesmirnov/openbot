@@ -28,6 +28,7 @@ import {
 } from "./agent/provider-diagnostics";
 import { refusedSessionFailure } from "./agent/thread-items";
 import { isRecord, type ThreadItem } from "./protocol";
+import { endsWithToolCall, mayStartToolText, withoutLeftoverToolTags, withoutToolCallEnding } from "./text-tool-call";
 
 const logger = createOpenBotLogger("acp-client");
 
@@ -80,12 +81,6 @@ const OPENCODE_RETRY_CAUSES: ReadonlyMap<string, AcpRetryCause> = new Map([
   ["provider.transport", "unreachable"],
   ["provider.rate-limit", "rateLimited"],
 ]);
-
-const TEXT_TOOL_CALL_TAG = String.raw`(?:[\w.-]+:|[|｜]DSML[|｜])?(?:function_calls?|tool_calls?|invoke|execute)`;
-const TEXT_TOOL_CALL_ENDING = new RegExp(
-  String.raw`(?:^|\n)[ \t]*(?:<${TEXT_TOOL_CALL_TAG}\b[^>]*>[\s\S]*</${TEXT_TOOL_CALL_TAG}>|<｜tool▁calls▁begin｜>[\s\S]*<｜tool▁calls▁end｜>|\[Assistant tool call\]:[ \t]*[\w.-]+\([\s\S]*\))\s*$`,
-  "u",
-);
 
 const JSON_TOOL_CALL_OPENINGS = ["", "```", "```json"].flatMap((fence) =>
   ['{"function":', '{"name":', '{"arguments":'].map((key) => `${fence}${key}`),
@@ -150,6 +145,19 @@ function nextRetryTime(value: unknown): { nextRetryAt?: number } {
   return Number.isFinite(time) ? { nextRetryAt: time } : {};
 }
 
+const LIMIT_ERRORS: ReadonlySet<unknown> = new Set(["provider.quota", "provider.rate-limit"]);
+const SHORTEST_LIMIT_RESET_MS = 10 * 60_000;
+const LONGEST_LIMIT_RESET_MS = 32 * 24 * 60 * 60_000;
+
+function limitRetryAfter(errorType: unknown, retryAfterMs: unknown): { retryAfterMs?: number } {
+  return LIMIT_ERRORS.has(errorType) &&
+    typeof retryAfterMs === "number" &&
+    retryAfterMs >= SHORTEST_LIMIT_RESET_MS &&
+    retryAfterMs <= LONGEST_LIMIT_RESET_MS
+    ? { retryAfterMs }
+    : {};
+}
+
 function openCodeRetryUpdate(update: SessionUpdate, redact: (text: string) => string): AcpRetryUpdate | null {
   if (update.sessionUpdate !== "session_info_update" || !isRecord(update._meta)) return null;
   const retry = update._meta["opencode/retry"];
@@ -168,6 +176,7 @@ function openCodeRetryUpdate(update: SessionUpdate, redact: (text: string) => st
         detail: shownFailureDetail(redact(message)),
       }),
       ...nextRetryTime(retry.nextRetryAt),
+      ...limitRetryAfter(type, retry.error.retryAfterMs),
     };
   return { attempt, cause: cause === "serverError" && OPENCODE_OUT_OF_MEMORY.test(message) ? "outOfMemory" : cause };
 }
@@ -207,6 +216,12 @@ function isOpenCodeStorageFailure(error: unknown, pattern = OPENCODE_STORAGE_FAI
   return typeof data.details === "string" && pattern.test(data.details);
 }
 
+const OPENCODE_CONNECTION_CLOSED = /\bwebsocket_connection_limit_reached\b|\bNo response\.create frame\b/u;
+
+function isOpenCodeConnectionClosed(error: unknown, detail: string): boolean {
+  return error instanceof RequestError && error.code === -32603 && OPENCODE_CONNECTION_CLOSED.test(detail);
+}
+
 function isOpenCodeEventTooLarge(error: unknown): boolean {
   return (
     error instanceof RequestError &&
@@ -242,10 +257,36 @@ const OPENCODE_STATUS_PREFIX = /^Provider request failed with HTTP \d{3}: /u;
 
 const NO_REFUSAL_REASON = /^(?:$|<|[{[]|Provider request failed with HTTP \d{3}\b)/u;
 
+function readableRefusalReason(text: string): string | null {
+  const reason = text.replace(/\s+/gu, " ").trim().replace(OPENCODE_STATUS_PREFIX, "");
+  return NO_REFUSAL_REASON.test(reason) ? null : reason;
+}
+
+const CHAT_ERROR_LIMIT = 300;
+
+const REFUSAL_REASON_ROOM = [
+  ["error.provider.opencodeRateLimited", 139],
+  ["error.provider.opencodeBilling", 71],
+  ["error.provider.opencodeModelUnavailable", 200],
+  ["error.provider.opencodeProviderFailed", 155],
+] as const satisfies readonly (readonly [keyof SourceMessages, number])[];
+
+function openCodeShownFailure(error: unknown, message: string, redact: (text: string) => string): string | null {
+  if (!(error instanceof RequestError)) return null;
+  const advice = REFUSAL_REASON_ROOM.find(([key]) => sourceTextValues(message, key) !== null);
+  const reason = redact(error.message.replace(/^Internal error:\s*/u, ""));
+  if (!advice || Array.from(reason).length <= advice[1]) return null;
+  const readable = readableRefusalReason(reason);
+  if (readable === null) return null;
+  if (Array.from(readable).length <= advice[1]) return sourceText(advice[0], { detail: readable });
+  const reasonAlone = shownFailureDetail(readable, CHAT_ERROR_LIMIT);
+  return userErrorMessage(reasonAlone, message) === reasonAlone ? reasonAlone : null;
+}
+
 function endpointRefusal(provider: string, savedReason: string): string {
   const withoutReason = sourceText("error.provider.customEndpointAccessRefused", { provider });
-  const reason = savedReason.replace(/\s+/gu, " ").trim().replace(OPENCODE_STATUS_PREFIX, "");
-  if (NO_REFUSAL_REASON.test(reason)) return withoutReason;
+  const reason = readableRefusalReason(savedReason);
+  if (reason === null) return withoutReason;
   const withReason = sourceText("error.provider.customEndpointRefusalReason", {
     provider,
     detail: shownFailureDetail(reason, ENDPOINT_REFUSAL_ROOM - provider.length),
@@ -300,7 +341,7 @@ function isReasoningEffortRefusal(error: unknown): boolean {
   if (!(error instanceof RequestError) || error.code !== -32603) return false;
   return (
     /\b(?:reasoning|thinking)[_ .]?effort\b/iu.test(error.message) &&
-    /\b(?:does not support|doesn't support|not supported|unsupported|unrecognized|unknown|unexpected|invalid|not allowed|not permitted|must be|should be|expected)\b/iu.test(
+    /\b(?:does not support|doesn't support|not supported|unsupported|unrecognized|unknown|unexpected|invalid|not allowed|not permitted|must be|should be|expected|supported only|only supported)\b/iu.test(
       error.message,
     )
   );
@@ -332,6 +373,23 @@ const OPENCODE_REQUEST_FAILURES = [
     /\b(?:cannot|unable to|could not) connect\b|\bfetch failed\b|\bfailed to fetch\b|\bgetaddrinfo\b|\b(?:ENOTFOUND|EAI_AGAIN|ECONNREFUSED|ECONNRESET|ETIMEDOUT)\b|\bsocket hang up\b/iu,
   ],
 ] as const satisfies readonly (readonly [keyof SourceMessages, RegExp])[];
+
+const FREE_LIMIT_LONGEST_RESET_MS = 7 * 86_400_000;
+const FREE_LIMIT_MINUTES_SHOWN_BELOW = 120;
+
+function openCodeFreeLimitText(retryAfterMs: unknown): string {
+  if (
+    typeof retryAfterMs !== "number" ||
+    !Number.isFinite(retryAfterMs) ||
+    retryAfterMs <= 0 ||
+    retryAfterMs > FREE_LIMIT_LONGEST_RESET_MS
+  )
+    return sourceText("error.provider.opencodeFreeLimit");
+  const minutes = Math.ceil(retryAfterMs / 60_000);
+  return minutes < FREE_LIMIT_MINUTES_SHOWN_BELOW
+    ? sourceText("error.provider.opencodeFreeLimitResetMinutes", { count: minutes })
+    : sourceText("error.provider.opencodeFreeLimitResetHours", { count: Math.ceil(minutes / 60) });
+}
 
 const FULL_CONTEXT_MIN_ROOM = 512;
 
@@ -433,7 +491,7 @@ function openCodeRequestFailure(
     return sourceText("error.provider.opencodeToolFormatRefused");
   }
   if (isRecord(error.data) && error.data.errorName === "provider.free-limit")
-    return sourceText("error.provider.opencodeFreeLimit");
+    return openCodeFreeLimitText(error.data.retryAfterMs);
   if (/\bapi key has expired\b[\s\S]*\bopencode console\b/iu.test(detail))
     return sourceText("error.provider.opencodeKeyExpired");
   if (isUsageLimitDiagnostic(reason)) return redact(reason);
@@ -573,6 +631,10 @@ function isOpenCodeEffortGone(error: unknown): boolean {
   );
 }
 
+const OPENCODE_CALL_NAMES_SESSION_SINCE = "2.0.0";
+const OPENCODE_REPLY_COUNTS_WHOLE_TURN_SINCE = "2.0.0";
+const OPENCODE_DEFAULT_CONTEXT_WINDOW = 200_000;
+
 export const OPENCODE_ACP_FLAVOR: AcpFlavor = {
   sessionEffortGone: isOpenCodeEffortGone,
   toolPlan: (name, update) =>
@@ -623,14 +685,25 @@ export const OPENCODE_ACP_FLAVOR: AcpFlavor = {
       logger.warn("OpenCode could not write its session storage.", { detail: redact(detail) });
       return sourceText("error.provider.opencodeStorageFailure");
     }
+    if (!endpoint && isOpenCodeConnectionClosed(error, detail)) {
+      logger.warn("The model provider closed the OpenCode connection before it answered.", { detail: redact(detail) });
+      return sourceText("error.provider.opencodeConnectionClosed", {
+        detail: shownFailureDetail(detail.replace(/^RequestError:\s*Internal error:\s*/u, "")),
+      });
+    }
     if (endpoint && isReasoningEffortRefusal(error)) {
       logger.warn("A custom endpoint refused the reasoning effort.", { detail });
       return sourceText("error.provider.customEndpointEffortRefused", { provider: endpoint.name });
     }
     return openCodeRequestFailure(error, detail, redact, log, endpoint, contextUse, refusal, offersLowerEffort);
   },
+  shownFailure: openCodeShownFailure,
   failureCause: (error, _answer, endpoint) => openCodeFailureCause(error, endpoint),
   planLimit: isOpenCodePlanLimit,
+  limitRetryAfter: (error) =>
+    error instanceof RequestError && isRecord(error.data)
+      ? limitRetryAfter(error.data.errorName, error.data.retryAfterMs)
+      : {},
   continuesAfterWork: (error) =>
     error instanceof RequestError && isRecord(error.data) && error.data.errorName === "output-limit",
   refusedRequest: isGenericOpenCodeRefusal,
@@ -640,11 +713,17 @@ export const OPENCODE_ACP_FLAVOR: AcpFlavor = {
     isOpenCodeServerLost(error) ? sourceText("error.provider.opencodeLocalServiceBlocked") : null,
   emptyAnswerFailure: ({ reasoned }) =>
     sourceText(reasoned ? "error.provider.opencodeReasoningWithoutAnswer" : "error.provider.opencodeNoAnswer"),
-  textToolCallFailure: (answer) =>
-    TEXT_TOOL_CALL_ENDING.test(answer) || isJsonToolCall(answer)
-      ? sourceText("error.provider.opencodeToolCallsAsText")
-      : null,
-  answerToolCall: { mayStart: mayStartJsonToolCall, whole: isJsonToolCall },
+  textToolCallFailure: (answer, ranTool) => {
+    const reply = withoutLeftoverToolTags(answer);
+    const failed = reply.trim() ? endsWithToolCall(reply) || isJsonToolCall(reply) : answer.trim() !== "" && !ranTool;
+    return failed ? sourceText("error.provider.opencodeToolCallsAsText") : null;
+  },
+  withoutLeftoverToolTags,
+  withoutToolCallEnding,
+  answerToolCall: {
+    mayStart: (prefix) => mayStartJsonToolCall(prefix) || mayStartToolText(prefix),
+    whole: isJsonToolCall,
+  },
   stillStarting: isOpenCodeStarting,
   retryableSessionSetupFailure: (error, detail) => {
     if (OPENCODE_CREDENTIALS_REJECTED.test(detail)) return null;
@@ -682,6 +761,11 @@ export const OPENCODE_ACP_FLAVOR: AcpFlavor = {
   finishedCompaction: openCodeFinishedCompaction,
   messagePerId: true,
   mcpServersPerDirectory: true,
+  sessionProcessesBefore: OPENCODE_CALL_NAMES_SESSION_SINCE,
+  estimatedContext: {
+    agentBefore: OPENCODE_REPLY_COUNTS_WHOLE_TURN_SINCE,
+    windowTokens: OPENCODE_DEFAULT_CONTEXT_WINDOW,
+  },
   mcpConnectLimitMs: 30_000,
   mcpConnectsOneByOnePerUrl: { acrossFoldersBefore: "2.5.0" },
   openToolStallMs: 30 * 60_000,

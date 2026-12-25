@@ -9,6 +9,7 @@ import {
 import type { AvatarColor } from "./avatar-color";
 import { INPUT_LIMITS } from "./input-limits";
 import { isBoundedString } from "./ipc-bounded-values";
+import { decodedModelId } from "./model-id-encoding";
 import { type DynamicRecord, isBoolean, isDynamicRecord, isOneOf, isString } from "./runtime-values";
 
 export type AgentModelId = string;
@@ -85,6 +86,39 @@ export function isAgentModel(value: unknown): value is AgentModelId {
   );
 }
 
+const NON_CHAT_MODEL_WORDS: ReadonlySet<string> = new Set([
+  "asr",
+  "stt",
+  "tts",
+  "whisper",
+  "speech",
+  "transcribe",
+  "transcription",
+  "embed",
+  "embedding",
+  "embeddings",
+  "rerank",
+  "reranker",
+  "image",
+  "video",
+]);
+
+function lastPathPart(value: string): string {
+  return value.slice(value.lastIndexOf("/") + 1);
+}
+
+export function isKnownNonChatModel(modelId: string): boolean {
+  const name = lastPathPart(decodedModelId(lastPathPart(modelId)));
+  return name
+    .toLowerCase()
+    .split(/=[0-9a-f]{2}|[^a-z0-9]+/u)
+    .some((word) => NON_CHAT_MODEL_WORDS.has(word));
+}
+
+export function firstChatModel<Model extends { readonly id: string }>(models: readonly Model[]): Model | undefined {
+  return models.find((model) => !isKnownNonChatModel(model.id)) ?? models[0];
+}
+
 export function defaultProviderModel(provider: AgentProviderId): AgentModelId {
   return agentProviderDescriptor(provider).defaultModel;
 }
@@ -128,6 +162,7 @@ export interface AgentModelOption {
   defaultReasoningEffort: AgentReasoningEffort;
   supportedReasoningEfforts: AgentReasoningEffort[];
   reasoningEffortConfigurable?: boolean;
+  reasoningEffortsPending?: boolean;
   fastServiceTier?: string;
   ultrafastServiceTier?: string;
   listing?: AgentModelListing;

@@ -20,6 +20,7 @@ import {
   isWhatsAppReadOnlyList,
   isWhatsAppStatusReactionsList,
   isWhatsAppWorkingMessageList,
+  type MessagingInstallFinished,
   messagingPage,
   type WhatsAppEveryMessageList,
   type WhatsAppGroupList,
@@ -62,6 +63,10 @@ import {
   WHATSAPP_STATUS_REACTIONS_ROUTES,
 } from "@openbot/contracts/team-protocol/whatsapp-status-reactions-v1";
 import {
+  WHATSAPP_UNLINK_CAPABILITY,
+  WHATSAPP_UNLINK_ROUTES,
+} from "@openbot/contracts/team-protocol/whatsapp-unlink-v1";
+import {
   WHATSAPP_WORKING_MESSAGE_CAPABILITY,
   WHATSAPP_WORKING_MESSAGE_ROUTES,
 } from "@openbot/contracts/team-protocol/whatsapp-working-message-v1";
@@ -69,8 +74,13 @@ import { sourceText } from "@openbot/i18n/source";
 import { Effect } from "effect";
 import { runCauseEffect } from "../../backend/effect-boundary";
 import type { MessagingService } from "../../backend/messaging/messaging-service";
+import { parseDeepLink } from "../deep-link-router";
 import type { MessagingInstallAttempts } from "../messaging-install-attempts";
-import type { RelayedMessagingInstalls, RelayedPlatform } from "../relayed-messaging-installs";
+import {
+  completeMessagingInstall,
+  type RelayedMessagingInstalls,
+  type RelayedPlatform,
+} from "../relayed-messaging-installs";
 import type { ResponseDecoder } from "../remote-host-decoding";
 import type { RemoteRequestInit } from "../remote-server-client";
 import type { RemoteWorkflowError } from "../remote-service-effects";
@@ -81,6 +91,8 @@ import {
   parseAnswerWhatsAppRequestInput,
   parseConnectTelegramChatInput,
   parseConnectWhatsAppAgentInput,
+  parseDisconnectWhatsAppNumberInput,
+  parseFinishMessagingInstallInput,
   parseHostAddMessagingOrchestratorInput,
   parseHostMessagingConnectInput,
   parseHostMessagingPlatformInput,
@@ -107,9 +119,11 @@ interface MessagingIpcDependencies {
     MessagingService,
     | "slackOverview"
     | "connectSlackWorkspace"
+    | "completeSlackWorkspace"
     | "disconnectSlackWorkspace"
     | "discordOverview"
     | "connectDiscordGuild"
+    | "completeDiscordGuild"
     | "disconnectDiscordGuild"
     | "reconnect"
     | "setEnabled"
@@ -151,8 +165,9 @@ interface MessagingIpcDependencies {
       init?: RemoteRequestInit,
     ): Effect.Effect<T, RemoteWorkflowError>;
   };
-  installAttempts: Pick<MessagingInstallAttempts, "opened">;
-  relayedInstalls: Pick<RelayedMessagingInstalls, "remember">;
+  installAttempts: Pick<MessagingInstallAttempts, "opened" | "firstDelivery">;
+  relayedInstalls: RelayedMessagingInstalls;
+  reportInstallFinished: (finished: MessagingInstallFinished) => void;
   openExternal: (url: string) => Promise<void>;
 }
 
@@ -162,6 +177,9 @@ const decodePage = (value: unknown): { url: string | null; nonce: string | null 
 };
 
 const decodeEmpty = (): null => null;
+
+const INSTALL_NONCE_LIMIT = 128;
+const INSTALL_GRANT_LIMIT = 16_384;
 
 const decodeDiscordAccess = (value: unknown): DiscordAccess => {
   if (!isDiscordAccess(value)) throw new Error("Invalid Discord access response.");
@@ -208,6 +226,7 @@ export function messagingIpcHandlers({
   remoteServers,
   installAttempts,
   relayedInstalls,
+  reportInstallFinished,
   openExternal,
 }: MessagingIpcDependencies): Pick<IpcGroupHandlers, "messaging"> {
   function post<T>(serverId: string, path: string, decoder: ResponseDecoder<T>, body: TeamProtocolV2Json): Promise<T> {
@@ -255,6 +274,18 @@ export function messagingIpcHandlers({
     runCauseEffect(
       Effect.map(messaging.connectTelegramChat(place, true), (page) => messagingPage("telegram", page.url)),
     );
+  const finishInstall = async (link: string): Promise<boolean> => {
+    const install = parseDeepLink(link);
+    if (install?.kind !== "slack-workspace" && install?.kind !== "discord-guild") return false;
+    if (install.nonce.length > INSTALL_NONCE_LIMIT || install.grant.length > INSTALL_GRANT_LIMIT) return false;
+    const platform = install.kind === "slack-workspace" ? "slack" : "discord";
+    const accepted = await runCauseEffect(
+      completeMessagingInstall(messaging, relayedInstalls, platform, install.nonce, install.grant),
+    );
+    const attempt = accepted ? installAttempts.firstDelivery(platform, install.nonce) : null;
+    if (attempt) reportInstallFinished({ platform, serverId: attempt.serverId, accepted });
+    return accepted;
+  };
   const overview = (platform: ConnectorMessagingPlatform) =>
     platform === "slack"
       ? messaging.slackOverview()
@@ -278,6 +309,7 @@ export function messagingIpcHandlers({
       addSlackOrchestrator: payloadHandler(parseAddMessagingOrchestratorInput, (input) =>
         runCauseEffect(messaging.addOrchestrator("slack", input)),
       ),
+      finishMessagingInstall: payloadHandler(parseFinishMessagingInstallInput, ({ link }) => finishInstall(link)),
       getDiscordOverview: handler(() => messaging.discordOverview()),
       connectDiscordGuild: handler(() => connectWorkspace("discord")),
       disconnectDiscordGuild: payloadHandler(parseMessagingWorkspaceInput, ({ workspaceId }) =>
@@ -315,14 +347,16 @@ export function messagingIpcHandlers({
       addTelegramOrchestrator: payloadHandler(parseAddTelegramOrchestratorInput, (input) =>
         runCauseEffect(messaging.addTelegramOrchestrator(input)),
       ),
-      getWhatsAppOverview: handler(() => messaging.whatsappOverview()),
+      getWhatsAppOverview: handler(() => ({ ...messaging.whatsappOverview(), keepsOrchestrator: true })),
       startWhatsAppLink: payloadHandler(parseStartWhatsAppLinkInput, (input) =>
         runCauseEffect(messaging.startWhatsAppLink(input)),
       ),
       getWhatsAppLinkState: handler(() => messaging.whatsappLinkState()),
       cancelWhatsAppLink: handler(() => runCauseEffect(messaging.cancelWhatsAppLink())),
-      disconnectWhatsAppNumber: payloadHandler(parseMessagingWorkspaceInput, ({ workspaceId }) =>
-        runCauseEffect(messaging.disconnectWhatsAppNumber(workspaceId)),
+      disconnectWhatsAppNumber: payloadHandler(
+        parseDisconnectWhatsAppNumberInput,
+        ({ workspaceId, keepOrchestrator }) =>
+          runCauseEffect(messaging.disconnectWhatsAppNumber(workspaceId, keepOrchestrator)),
       ),
       reconnectWhatsAppNumber: payloadHandler(parseMessagingWorkspaceInput, ({ workspaceId }) =>
         runCauseEffect(Effect.asVoid(messaging.reconnect("whatsapp", workspaceId, true))),
@@ -475,7 +509,7 @@ export function messagingIpcHandlers({
           }),
       }),
       hostGetWhatsAppOverview: scopedQueryHandler({
-        local: () => messaging.whatsappOverview(),
+        local: () => ({ ...messaging.whatsappOverview(), keepsOrchestrator: true }),
         remote: async (serverId) => {
           const settings = await Promise.all([
             postWhatsApp(serverId, WHATSAPP_CONNECTOR_ROUTES.overview, decodeHostWhatsAppOverview),
@@ -495,7 +529,10 @@ export function messagingIpcHandlers({
               ? postWhatsApp(serverId, WHATSAPP_FAILURE_NOTICES_ROUTES.list, decodeHostWhatsAppFailureNotices)
               : null,
           ]);
-          return withWhatsAppSettings(...settings);
+          return {
+            ...withWhatsAppSettings(...settings),
+            keepsOrchestrator: remoteServers.supportsCapability(serverId, WHATSAPP_UNLINK_CAPABILITY),
+          };
         },
       }),
       hostStartWhatsAppLink: scopedHandler(parseStartWhatsAppLinkInput, {
@@ -513,9 +550,16 @@ export function messagingIpcHandlers({
           await postWhatsApp(serverId, WHATSAPP_CONNECTOR_ROUTES.linkCancel, decodeEmpty);
         },
       }),
-      hostDisconnectWhatsAppNumber: scopedHandler(parseMessagingWorkspaceInput, {
-        local: ({ workspaceId }) => runCauseEffect(messaging.disconnectWhatsAppNumber(workspaceId)),
-        remote: async ({ workspaceId }, serverId) => {
+      hostDisconnectWhatsAppNumber: scopedHandler(parseDisconnectWhatsAppNumberInput, {
+        local: ({ workspaceId, keepOrchestrator }) =>
+          runCauseEffect(messaging.disconnectWhatsAppNumber(workspaceId, keepOrchestrator)),
+        remote: async ({ workspaceId, keepOrchestrator }, serverId) => {
+          if (keepOrchestrator) {
+            if (!remoteServers.supportsCapability(serverId, WHATSAPP_UNLINK_CAPABILITY))
+              throw new Error(sourceText("error.team.connectorsUnsupported"));
+            await postWhatsApp(serverId, WHATSAPP_UNLINK_ROUTES.unlink, decodeEmpty, { workspaceId });
+            return;
+          }
           await postWhatsApp(serverId, WHATSAPP_CONNECTOR_ROUTES.disconnect, decodeEmpty, { workspaceId });
         },
       }),

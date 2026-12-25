@@ -80,6 +80,9 @@ export const messages = {
   "workflow.node.result.title": "Sonuç",
   "workflow.node.result.copy": "Sonucu kopyala",
   "workflow.node.result.empty": "Çıktı yok",
+  "workflow.node.startWait.retry": "{provider} başlamadı. OpenBot yeniden deneyecek: {time}.",
+  "workflow.node.startWait.notReady":
+    "{provider} hazır değil. Bu adım, {provider} hazır olduğunda başlar. Kontrol etmek için OpenBot'u çalıştıran bilgisayarda Sağlayıcılar sayfasını açın.",
   "workflow.node.result.inputShortened": "Girdi çok uzundu. Bu adım girdinin tamamını almadı.",
   "workflow.node.result.yes": "Evet",
   "workflow.node.result.no": "Hayır",
@@ -113,6 +116,7 @@ export const messages = {
   "workflow.agent.run": "Adımı çalıştır",
   "workflow.agent.task": "Görev",
   "workflow.agent.taskPlaceholder": "Ajana ne yapacağını söyleyin",
+  "workflow.agent.runInThread": "Ayrı bir dizide çalıştır",
   "workflow.agent.pill": "Ajan: {name}",
   "workflow.agent.choose": "Ajan seç",
   "workflow.agent.removed": "Ajan kaldırıldı",

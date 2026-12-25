@@ -64,6 +64,8 @@ type PendingMemoryMutation =
       expectedSelectionRevision: number;
     };
 
+const SELECTION_WRITE_TOOLS: ReadonlySet<string> = new Set(["set_memory_inclusion", "remember", "forget_memory"]);
+
 const STAGED_MEMORY_EFFECT =
   "Only if this turn completes. Until then, list_memories and search_memories show only saved memories, without this change. Do not repeat this same call because a read in this turn does not show it.";
 
@@ -256,6 +258,7 @@ export class AgentMemories {
     turnId: string,
   ): ConversationMemoryChange[] {
     if (base.epoch !== this.#epoch(agentId)) return [];
+    this.#memories.restoreMissingSelections(agentId);
     const read = new Map(base.memories.map((entry) => [entry.memory.id, entry]));
     const reviewed = (memoryId: string) => {
       const entry = read.get(memoryId);
@@ -349,11 +352,13 @@ export class AgentMemories {
     }
     if (params.tool === "list_memories") {
       const parsed = listMemoriesInput.safeParse(params.arguments);
-      if (!parsed.success) return openBotToolFailure("after must be a memory ID or null.");
+      if (!parsed.success)
+        return openBotToolFailure(`${z.prettifyError(parsed.error)}\nCorrect the arguments and retry.`);
       const result = memoryRecallResult(this.#memories.listPage(senderAgentId, parsed.data.after ?? null), redact);
       this.#emitRecallProgress(params, senderAgentId, result.count);
       return result.response;
     }
+    if (SELECTION_WRITE_TOOLS.has(params.tool)) this.#memories.restoreMissingSelections(senderAgentId);
     if (params.tool === "set_memory_inclusion") {
       const parsed = setMemoryInclusionInput.safeParse(params.arguments);
       if (!parsed.success) return openBotToolFailure("Provide 1 to 25 memory selections with their current revisions.");

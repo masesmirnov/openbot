@@ -354,6 +354,13 @@ export const messages = {
   "mobile.server.threads.actions": "Actions du fil",
   "mobile.server.threads.stop": "Arrêter le fil",
   "mobile.server.threads.close": "Archiver",
+  "mobile.server.threads.archiveFinished.title": "Archiver les fils terminés",
+  "mobile.server.threads.archiveFinished.day": "Plus de 1 jour",
+  "mobile.server.threads.archiveFinished.threeDays": "Plus de 3 jours",
+  "mobile.server.threads.archiveFinished.week": "Plus de 1 semaine",
+  "mobile.server.threads.archiveFinished.all": "Tous les fils terminés",
+  "mobile.server.threads.archiveFinished.done": { one: "{count} fil archivé", other: "{count} fils archivés" },
+  "mobile.server.threads.archiveFinished.undo": "Annuler",
   "mobile.server.threads.reopen": "Restaurer",
   "mobile.server.threads.queued": "Messages en attente dans ce fil",
   "mobile.server.threads.failedTitle": "Le fil a échoué",
@@ -430,6 +437,16 @@ export const messages = {
   "mobile.server.members.permanentLimit": "Révoquez un lien d’invitation permanent avant d’en créer un autre.",
   "mobile.server.members.full":
     "Ce serveur a atteint la limite de {limit} membres. Retirez un membre pour inviter une nouvelle personne.",
+  "mobile.server.members.planFull": {
+    one: "L’offre de ce serveur permet {count} membre, propriétaire compris. Pour inviter plus de personnes, changez d’offre dans OpenBot sur votre ordinateur.",
+    other:
+      "L’offre de ce serveur permet {count} membres, propriétaire compris. Pour inviter plus de personnes, changez d’offre dans OpenBot sur votre ordinateur.",
+  },
+  "mobile.server.members.planFullAskOwner": {
+    one: "L’offre de ce serveur permet {count} membre, propriétaire compris. Pour inviter plus de personnes, demandez au propriétaire de changer d’offre.",
+    other:
+      "L’offre de ce serveur permet {count} membres, propriétaire compris. Pour inviter plus de personnes, demandez au propriétaire de changer d’offre.",
+  },
   "mobile.server.members.inviteUsed": "Invitation acceptée. Le membre a rejoint ce serveur.",
   "mobile.server.members.inviteSent": "Invitation envoyée à {email}.",
   "mobile.server.members.permanentCreated":
@@ -466,6 +483,7 @@ export const messages = {
   "mobile.server.route.storage": "Stockage",
   "mobile.server.route.storageFiles": "Tous les fichiers",
   "mobile.server.storage.group.workspaces": "Espaces de travail des agents",
+  "mobile.server.storage.group.shared": "Dossier partagé",
   "mobile.server.storage.group.files": "Fichiers des discussions",
   "mobile.server.storage.group.chats": "Historique des discussions",
   "mobile.server.storage.group.downloads": "Téléchargements",
@@ -615,6 +633,10 @@ export const messages = {
   "mobile.server.settings.signalHomePlaceSaoPaulo": "São Paulo",
   "mobile.server.settings.voiceModelDescription":
     "Les agents de ce serveur utilisent ce modèle pour transcrire le son des vidéos sans sous-titres.",
+  "mobile.server.settings.voiceLanguageModelOnly":
+    "La langue que vous parlez. Ce modèle ne connaît que ces langues et ne détecte pas la langue lui-même.",
+  "mobile.server.settings.voiceLanguageAutomatic":
+    "La langue que vous parlez. « Automatique » la détecte à partir de l’enregistrement.",
   "mobile.server.settings.voiceModelLoading": "Chargement de la reconnaissance vocale…",
   "mobile.server.settings.voiceModelLoadFailed": "Impossible de charger le modèle de reconnaissance vocale du serveur.",
   "mobile.server.settings.voiceModelSaveFailed": "Impossible de changer le modèle de reconnaissance vocale. Réessayez.",
@@ -1230,6 +1252,8 @@ export const messages = {
   "mobile.server.connectors.whatsapp.disconnectEffect": "Personne ne peut plus joindre vos agents via {number}.",
   "mobile.server.connectors.whatsapp.removeEffectKept":
     "Les conversations et le WhatsApp Orchestrator restent dans OpenBot.",
+  "mobile.server.connectors.whatsapp.removeEffectKeptLast":
+    "Les conversations et le WhatsApp Orchestrator restent dans OpenBot. Vous pouvez supprimer l’agent si vous n’en avez plus besoin.",
   "mobile.server.connectors.whatsapp.removeEffectDeleted":
     "C’est le dernier numéro : le WhatsApp Orchestrator et ses conversations sont supprimés d’OpenBot.",
   "mobile.server.connectors.whatsapp.keep": "Rester associé",
@@ -1478,6 +1502,9 @@ export const messages = {
   "mobile.server.environment.loadFailed": "Impossible de charger les variables de {name}.",
   "mobile.server.environment.invalid": "Corrigez d’abord les noms.",
   "mobile.server.providers.disconnect": "Déconnecter",
+  "mobile.server.providers.deleteTitle": "Supprimer {name}",
+  "mobile.server.providers.deleteBody":
+    "Supprime la CLI qu'OpenBot a téléchargée pour {name} ({size}). Les comptes, les connexions et les agents restent.",
   "mobile.server.providers.disconnectTitle": "Déconnecter {name} ?",
   "mobile.server.providers.disconnectBody":
     "OpenBot déconnecte {provider} sur le serveur. Ses agents attendent que vous reconnectiez {provider}.",
@@ -1532,6 +1559,8 @@ export const messages = {
   "mobile.server.acpRegistry.updateFailedTitle": "Impossible de mettre à jour l’agent",
   "mobile.server.acpRegistry.removeFailedTitle": "Impossible de supprimer le runtime",
   "mobile.server.acpRegistry.cancelFailedTitle": "Impossible d’annuler l’installation",
+  "mobile.server.customProviders.tooManyModels":
+    "Un point de terminaison ne peut pas avoir plus de {max} modèles. Modifiez celui-ci et retirez les modèles dont vous n’avez pas besoin.",
   "mobile.server.customProviders.removeFailedTitle": "Impossible de supprimer le point de terminaison",
   "mobile.server.customProviders.unreadableUnnamed": "Point de terminaison sans nom",
   "mobile.server.customProviders.unreadable":
@@ -1564,7 +1593,7 @@ export const messages = {
   "mobile.server.mcp.stdioDescription": "Le serveur lance cette commande sur l’ordinateur du serveur.",
   "mobile.server.mcp.httpDescription": "Tous les fournisseurs peuvent utiliser un serveur MCP HTTP.",
   "mobile.server.mcp.providerLimit":
-    "Claude et Codex uniquement : les autres fournisseurs ne reçoivent pas un serveur qui a un dossier de travail.",
+    "Certains fournisseurs ne reçoivent pas ce serveur, car ils ne peuvent pas le démarrer dans un répertoire de travail.",
   "mobile.server.mcp.command": "Commande",
   "mobile.server.mcp.commandHint": "Le programme uniquement. Mettez chaque mot qui suit dans Arguments.",
   "mobile.server.mcp.arguments": "Arguments",

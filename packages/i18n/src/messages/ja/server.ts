@@ -502,6 +502,8 @@ export const messages = {
     "メンバーが使えるエージェントを選びます。メンバーには、全員と自分のロールのうち最も高いアクセス権が適用されます。オーナーと管理者はすべてのエージェントを使えます。",
   "server.settings.remoteOnline": "ホストはオンラインです。公開設定はオーナーが管理しています。",
   "server.settings.remoteOffline": "ホストはオフラインです。公開設定はオーナーが管理しています。",
+  "server.settings.thisComputerPublication":
+    "サインインしている間、OpenBot はこのコンピューター上のサーバーを公開します。",
   "server.settings.reachable": "オンラインでアクセスできます。招待されたユーザーのみがサインインできます。",
   "server.settings.notReachable": "オンラインでアクセスできません。既存のメンバーと招待はそのまま残ります。",
   "server.settings.notPublished": "オンラインでアクセスできません。",
@@ -639,6 +641,16 @@ export const messages = {
   "server.invite.full": {
     other: "このサーバーのメンバーは上限の {count} 人です。新しい人を招待するには、メンバーを削除してください。",
   },
+  "server.invite.planFull": {
+    other:
+      "このサーバーのプランのメンバー数は、オーナーを含めて {count} 人までです。さらに招待するには、「お支払い」でプランを変更してください。",
+  },
+  "server.invite.planFullAskOwner": {
+    other:
+      "このサーバーのプランのメンバー数は、オーナーを含めて {count} 人までです。さらに招待するには、オーナーにプランの変更を依頼してください。",
+  },
+  "server.invite.planFullLicense":
+    "ライセンスのユーザーに空きがないため、新しい人を招待するとライセンスにもユーザーが 1 人追加されます。",
   "server.invite.qrLabel": "招待の QR コード",
   "server.invite.qrDescription": "OpenBot Mobile でこのコードをスキャンすると、このサーバーに参加できます。",
   "server.invite.accepted": "招待が承諾されました",
@@ -782,6 +794,8 @@ export const messages = {
   "server.update.dialog.downloadPreparing": "ダウンロードを準備しています…",
   "server.update.dialog.downloadRunning": "{progress} · エージェントは作業を続けています。",
   "server.update.dialog.downloadDone": "ダウンロードしました。",
+  "server.update.dialog.downloadFailed":
+    "前回のダウンロードは失敗しました。もう一度失敗した場合は、ホストの管理者に連絡してください。",
   "server.update.dialog.restartStep": "{name} を再起動",
   "server.update.dialog.restartPending": "メンバーの接続が約 1 分間切れます。",
   "server.update.dialog.restartWaiting": "{reasons} の完了を待っています。",

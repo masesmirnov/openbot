@@ -1,9 +1,11 @@
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import {
+  canGiveWorkflowAnswer,
   isGitHubRepositoryName,
   isRoutineSchedule,
   isWorkflowGraph,
   lastJsonObject,
+  WORKFLOW_ANSWER_FIELD,
   WORKFLOW_BRANCHES,
   WORKFLOW_DISCORD_EVENTS,
   WORKFLOW_GITHUB_EVENTS,
@@ -743,6 +745,47 @@ function graphProblem({ graph, ids }: { graph: WorkflowGraph; ids: Record<string
   return `Edge ${found.edge.from} -> ${found.edge.to}: ${PROBLEM_TEXT[found.problem] ?? found.problem}.`;
 }
 
+const MANUAL_INPUT_HINT =
+  'A manual run gives its input as plain text. To test it, use a condition with a rule, like "The input is empty", or use a webhook trigger for typed fields.';
+
+const triggerTypeOf = (node: WorkflowNode) =>
+  typeof node.fields.trigger === "string" ? node.fields.trigger : "manual";
+
+const answerSpecOf = (node: WorkflowNode) => {
+  const spec = node.fields[WORKFLOW_ANSWER_FIELD];
+  return typeof spec === "string" ? spec.trim() : "";
+};
+
+function newUnusedTriggerAnswer(before: WorkflowGraph, graph: WorkflowGraph): WorkflowNode | undefined {
+  const earlier = new Map(before.nodes.map((node) => [node.id, node]));
+  return graph.nodes.find((node) => {
+    if (node.kind !== "trigger" || canGiveWorkflowAnswer(node) || !answerSpecOf(node)) return false;
+    const previous = earlier.get(node.id);
+    return !previous || canGiveWorkflowAnswer(previous) || answerSpecOf(previous) !== answerSpecOf(node);
+  });
+}
+
+function unusedTriggerAnswerText(node: WorkflowNode): string {
+  const type = triggerTypeOf(node);
+  const text = `a ${type} trigger has no answer fields. Only agent, llm and webhook trigger steps take an answer.`;
+  return type === "manual" ? `${text} ${MANUAL_INPUT_HINT}` : text;
+}
+
+function hasManualTriggerBefore(graph: WorkflowGraph, nodeId: string): boolean {
+  const nodes = new Map(graph.nodes.map((node) => [node.id, node]));
+  const seen = new Set([nodeId]);
+  const queue = [nodeId];
+  for (const id of queue)
+    for (const edge of graph.edges) {
+      if (edge.to !== id || edge.type !== "text" || seen.has(edge.from)) continue;
+      seen.add(edge.from);
+      const node = nodes.get(edge.from);
+      if (node?.kind === "trigger" && triggerTypeOf(node) === "manual") return true;
+      if (node?.kind === "condition" || node?.kind === "approval") queue.push(node.id);
+    }
+  return false;
+}
+
 function newAnswerProblems(
   before: WorkflowGraph,
   applied: { graph: WorkflowGraph; ids: Record<string, string> },
@@ -754,11 +797,18 @@ function newAnswerProblems(
       problem.code === "template" && !hasTypedAnswerSource(applied.graph, problem.nodeId)
         ? workflowLiteralTemplateText(problem)
         : workflowAnswerProblemText(problem);
-    return `Node ${nodeRef(applied.ids, problem.nodeId)}: ${text}`;
+    const hint =
+      problem.code === "field" && hasManualTriggerBefore(applied.graph, problem.nodeId) ? ` ${MANUAL_INPUT_HINT}` : "";
+    return `Node ${nodeRef(applied.ids, problem.nodeId)}: ${text}${hint}`;
   };
+  const unused = newUnusedTriggerAnswer(before, applied.graph);
   const refused = found.find((problem) => problem.code !== "template");
   return {
-    refusal: refused ? named(refused) : null,
+    refusal: unused
+      ? `Node ${nodeRef(applied.ids, unused.id)}: ${unusedTriggerAnswerText(unused)}`
+      : refused
+        ? named(refused)
+        : null,
     notes: found.filter((problem) => problem.code === "template").map(named),
   };
 }
@@ -803,6 +853,7 @@ function compactStep(step: WorkflowStep, nodes: ReadonlyMap<string, WorkflowNode
     ...stepLabel(node),
     status: step.status,
     ...(step.waiting ? { waitsInAgentQueue: true } : {}),
+    ...(step.startWait ? { providerDidNotStart: step.startWait } : {}),
     ...(step.branch ? { branch: step.branch } : {}),
     ...(step.error ? { error: step.error } : {}),
     ...stepOutput(step, node),

@@ -462,58 +462,58 @@
     }
   },
   "antigravity": {
-    "version": "1.5.4",
+    "version": "1.5.31",
     "license": "Proprietary",
     "licenseUrl": "https://antigravity.google/terms",
     "artifacts": {
       "darwin-arm64": {
-        "url": "https://github.com/google-antigravity/antigravity-cli/releases/download/1.5.4/agy_cli_mac_arm64.tar.gz",
-        "assetSha256": "196e677727a0542f040a92e4a192bef844bfb40bd56d8925ddfa389aaac65834",
-        "downloadBytes": 65394664,
-        "installedBytes": 209477856,
+        "url": "https://github.com/google-antigravity/antigravity-cli/releases/download/1.5.31/agy_cli_mac_arm64.tar.gz",
+        "assetSha256": "34752db78cee0e846f225385ed9d8d5db021a06c106758638b778fdccdd65d51",
+        "downloadBytes": 102184103,
+        "installedBytes": 285299280,
         "executable": "antigravity",
         "files": {
-          "bin/antigravity": "bfa89f0d8cbf1b6961395cc54ac5a75bc2776bc4f6a5e50dd91d3dd1ba076b03"
+          "bin/antigravity": "e130e3cffb6889ae5ecde7e156f88d1cad228d453c9ee1992970f64865998dd8"
         }
       },
       "darwin-x64": {
-        "url": "https://github.com/google-antigravity/antigravity-cli/releases/download/1.5.4/agy_cli_mac_x64.tar.gz",
-        "assetSha256": "214f8fbceacc0f79fa886501923c6a254ee0080343d3a829ea136e51f8b3e6d3",
-        "downloadBytes": 71090923,
-        "installedBytes": 218487520,
+        "url": "https://github.com/google-antigravity/antigravity-cli/releases/download/1.5.31/agy_cli_mac_x64.tar.gz",
+        "assetSha256": "a94d2c4f0c5938c9ff7dc729ff0dc19cb6fb29af49c0534f5c99f340a75f69b6",
+        "downloadBytes": 109273394,
+        "installedBytes": 299104256,
         "executable": "antigravity",
         "files": {
-          "bin/antigravity": "80abff019289adf481215c544da080d6d5a31d2ef1af4cea1e42fa9aeb673e22"
+          "bin/antigravity": "f843dc33fb736993c6edcc1ab230e86776fe68810cea71898010021887422d5e"
         }
       },
       "linux-x64": {
-        "url": "https://github.com/google-antigravity/antigravity-cli/releases/download/1.5.4/agy_cli_linux_x64.tar.gz",
-        "assetSha256": "96cccfec6f205db8fa4016531bda1567827f1d056095238735af6b8b55a7f7d6",
-        "downloadBytes": 73930009,
-        "installedBytes": 247460240,
+        "url": "https://github.com/google-antigravity/antigravity-cli/releases/download/1.5.31/agy_cli_linux_x64.tar.gz",
+        "assetSha256": "5aa8b7ef5fe9c5d008bfceeb9db6ad9519f5a4be4b32d15711e5991e9138d076",
+        "downloadBytes": 125675469,
+        "installedBytes": 352691176,
         "executable": "antigravity",
         "files": {
-          "bin/antigravity": "c77851d1fc99b45bb7fc1dc4cddf09f5b668418cc498f92a09c73cddbc696343"
+          "bin/antigravity": "e7d3e36a732ab4feca4021f6443ed154999314ae6674a250c7fee2c8acb05aec"
         }
       },
       "linux-arm64": {
-        "url": "https://github.com/google-antigravity/antigravity-cli/releases/download/1.5.4/agy_cli_linux_arm64.tar.gz",
-        "assetSha256": "aa8870d1b93b646ed52fd0862752b3ec8c5e91afd22d943eb2a9a0b0671fd939",
-        "downloadBytes": 70055573,
-        "installedBytes": 236147064,
+        "url": "https://github.com/google-antigravity/antigravity-cli/releases/download/1.5.31/agy_cli_linux_arm64.tar.gz",
+        "assetSha256": "821aa8ed33fc494b53f178b1a77b6fb9e9bbb4fd3f9e41ea32fb6ded19be4d08",
+        "downloadBytes": 115205542,
+        "installedBytes": 331633640,
         "executable": "antigravity",
         "files": {
-          "bin/antigravity": "874d86300e64ff6f378abd55bcb45cbc1f8749fa422629c10ddecbac683b7b97"
+          "bin/antigravity": "28e4cc78a83ae7bbdcf225524408e552697edd96e4f73c2aa79d3295670fcd58"
         }
       },
       "win32-x64": {
-        "url": "https://github.com/google-antigravity/antigravity-cli/releases/download/1.5.4/agy_cli_windows_x64.zip",
-        "assetSha256": "73b426d62f06c9d81926d406590831b1c5946e8156e34bfcab84f562e1e5e974",
-        "downloadBytes": 70308500,
-        "installedBytes": 225746584,
+        "url": "https://github.com/google-antigravity/antigravity-cli/releases/download/1.5.31/agy_cli_windows_x64.zip",
+        "assetSha256": "974bc5f3ec31b2680b51ac274e8d7bbcfdfb8b89646569b47ff388c92fb04461",
+        "downloadBytes": 104099572,
+        "installedBytes": 308200680,
         "executable": "antigravity.exe",
         "files": {
-          "bin/antigravity.exe": "df853652519e7a235271524776a31011d330d0ca50d568255a5072183fc7f057"
+          "bin/antigravity.exe": "398ebccb80f95b5f181b8217efaa871d32ef98b4675b1d1188327102325e9c8b"
         }
       }
     }
@@ -2078,73 +2078,73 @@
     }
   },
   "mistral": {
-    "version": "3.1.0",
+    "version": "3.2.9",
     "license": "Apache-2.0",
-    "licenseUrl": "https://github.com/mistralai/mistral-vibe/blob/v3.1.0/LICENSE",
+    "licenseUrl": "https://github.com/mistralai/mistral-vibe/blob/v3.2.9/LICENSE",
     "artifacts": {
       "darwin-arm64": {
-        "url": "https://github.com/mistralai/mistral-vibe/releases/download/v3.1.0/vibe-acp-darwin-aarch64-3.1.0.tar.gz",
-        "assetSha256": "c56ec63bd6bcd60591bee441cf31f3fe555da493275a1756b2f5152039f65ec4",
-        "downloadBytes": 69104346,
-        "installedBytes": 185000000,
+        "url": "https://github.com/mistralai/mistral-vibe/releases/download/v3.2.9/vibe-acp-darwin-aarch64-3.2.9.tar.gz",
+        "assetSha256": "320c50fbe4125096c4ae93344ade941997eddc25444cc6e7ebacb407c2ce76cc",
+        "downloadBytes": 105914964,
+        "installedBytes": 270000000,
         "executable": "vibe-acp",
         "files": {
-          "bin/vibe-acp": "b4082a8de6cf0a6a1248a5a1978896e9f7c18d4b2e36c664e72258ad706c857a",
-          "bin/_internal/base_library.zip": "591eb6a30c681cff56440bfe4f42272fabd8d928b9098f6d1b982a612650d49c",
+          "bin/vibe-acp": "e9484314ded3ec376939ec419e7429f2150558fe86dcea9c5e54aadab67c300f",
+          "bin/_internal/base_library.zip": "124bc7973c6014ba917d09f61dee4af08b52e9d47928836e13f2ff85bff4d6b0",
           "bin/_internal/Python.framework/Versions/3.12/Python": "523e4fc99e08c08c37bc536925db01bc2fff54a5205d62c0b2e75155526d6364",
-          "bin/_internal/mistral_vibe-3.1.0.dist-info/licenses/LICENSE": "3375b98d59c50073c1ea6667fda7df54d122f4e8c67d1ae2fb7afdfe311abf27"
+          "bin/_internal/mistral_vibe-3.2.9.dist-info/licenses/LICENSE": "3375b98d59c50073c1ea6667fda7df54d122f4e8c67d1ae2fb7afdfe311abf27"
         }
       },
       "darwin-x64": {
-        "url": "https://github.com/mistralai/mistral-vibe/releases/download/v3.1.0/vibe-acp-darwin-x86_64-3.1.0.tar.gz",
-        "assetSha256": "6a7e3399f344e43ad38851b56cbff522cde5af714fca1139c5d04d778ba2dea9",
-        "downloadBytes": 70891457,
-        "installedBytes": 186000000,
+        "url": "https://github.com/mistralai/mistral-vibe/releases/download/v3.2.9/vibe-acp-darwin-x86_64-3.2.9.tar.gz",
+        "assetSha256": "36c3d4155ed339ab6ca89a9865e054cadbf563d172f2fa9720925610f314c96a",
+        "downloadBytes": 111473520,
+        "installedBytes": 280000000,
         "executable": "vibe-acp",
         "files": {
-          "bin/vibe-acp": "a8535061d647b723ade952b424f7ed8c38d938f15f5277acdbbce2d220de2a5b",
-          "bin/_internal/base_library.zip": "be457ea991aab90c005bff004e7c2ed0d4c2625cb35b6ad3d370e99b516bdba7",
+          "bin/vibe-acp": "808c3f7efc8958ccd1c3ae26c4bf91a192280cea7a5a0d4f5936661dd6d9a604",
+          "bin/_internal/base_library.zip": "c148995f555d62053c47101e6cfb48448b15699fb0d4a7f37e1d5e3d2682fade",
           "bin/_internal/Python.framework/Versions/3.12/Python": "3ef9e1a1c7650daafc87bdc1d0ecd1e961be5aab1be387f40f0679be9d22d42c",
-          "bin/_internal/mistral_vibe-3.1.0.dist-info/licenses/LICENSE": "3375b98d59c50073c1ea6667fda7df54d122f4e8c67d1ae2fb7afdfe311abf27"
+          "bin/_internal/mistral_vibe-3.2.9.dist-info/licenses/LICENSE": "3375b98d59c50073c1ea6667fda7df54d122f4e8c67d1ae2fb7afdfe311abf27"
         }
       },
       "linux-x64": {
-        "url": "https://github.com/mistralai/mistral-vibe/releases/download/v3.1.0/vibe-acp-linux-x86_64-3.1.0.tar.gz",
-        "assetSha256": "31e03174516ddc1b8dc2a229a3085ba59a50f4b380753a510ebb204730da4def",
-        "downloadBytes": 117539856,
-        "installedBytes": 376000000,
+        "url": "https://github.com/mistralai/mistral-vibe/releases/download/v3.2.9/vibe-acp-linux-x86_64-3.2.9.tar.gz",
+        "assetSha256": "4374be51610b91e7d28aeb38df788fee382f32d4081da32c50e0db4a8013fad2",
+        "downloadBytes": 162364016,
+        "installedBytes": 500000000,
         "executable": "vibe-acp",
         "files": {
-          "bin/vibe-acp": "1f8df17f65ef0683efba39a9a2cd3b0c9e1d9a72582707e568994d5a5c41da05",
-          "bin/_internal/base_library.zip": "8bc684394d36c2aed21e7f71ed4a9149e2541ca1bbe2aa414f7f79a56b1749ce",
-          "bin/_internal/libpython3.12.so.1.0": "03a0af33071a152cb92274e07310c2988b4cd0ae548a416a490dfefa5661fbd6",
-          "bin/_internal/mistral_vibe-3.1.0.dist-info/licenses/LICENSE": "3375b98d59c50073c1ea6667fda7df54d122f4e8c67d1ae2fb7afdfe311abf27"
+          "bin/vibe-acp": "bebaf5d4c6c1e5876b4450816e177517a34dd2e6f7c39deb63a3244bb3d31cd4",
+          "bin/_internal/base_library.zip": "6a28787395a1cab1fdc553c43a6f416cbea1388abbb3443e967f42e5f1eb5892",
+          "bin/_internal/libpython3.12.so.1.0": "684fa19571f221f876ccc46fc3d8d6bd6675ed8289c8e47d53aa8e81afcdcb75",
+          "bin/_internal/mistral_vibe-3.2.9.dist-info/licenses/LICENSE": "3375b98d59c50073c1ea6667fda7df54d122f4e8c67d1ae2fb7afdfe311abf27"
         }
       },
       "linux-arm64": {
-        "url": "https://github.com/mistralai/mistral-vibe/releases/download/v3.1.0/vibe-acp-linux-aarch64-3.1.0.tar.gz",
-        "assetSha256": "96276b6d7cc49473e48a79f95c397a05dc7f8b1d5c459893562e0dd533112074",
-        "downloadBytes": 111005824,
-        "installedBytes": 365000000,
+        "url": "https://github.com/mistralai/mistral-vibe/releases/download/v3.2.9/vibe-acp-linux-aarch64-3.2.9.tar.gz",
+        "assetSha256": "1456683bccaed40f3a235fdd20e7ac5dee691ee2bd723902077f57184afe102f",
+        "downloadBytes": 154418634,
+        "installedBytes": 490000000,
         "executable": "vibe-acp",
         "files": {
-          "bin/vibe-acp": "63147aa865b30cd1fd4b0a38594d6b1fa4d5071cf9c1a9176912a28a6b906444",
-          "bin/_internal/base_library.zip": "ae7f738fb3034de2148fdd37c905f24c4c7e0942d19de5e0071cf20128e3349c",
-          "bin/_internal/libpython3.12.so.1.0": "557081cd2f74a3c820be3983d5d1ee1e1e317046886a5467af975ef5876fb4bf",
-          "bin/_internal/mistral_vibe-3.1.0.dist-info/licenses/LICENSE": "3375b98d59c50073c1ea6667fda7df54d122f4e8c67d1ae2fb7afdfe311abf27"
+          "bin/vibe-acp": "9db566b1d106e872661109719f4c34cf873fd4114fdeb44ba65a52d1dc5b8379",
+          "bin/_internal/base_library.zip": "15401d435b8b9a02a93a1a2b7c85aa9f4790dd8fc4d111beb4245fa5deab5af1",
+          "bin/_internal/libpython3.12.so.1.0": "454a6b82b8b1f0845fb9551a01428fd126902b38cac2d4cbb6c64e89374057e7",
+          "bin/_internal/mistral_vibe-3.2.9.dist-info/licenses/LICENSE": "3375b98d59c50073c1ea6667fda7df54d122f4e8c67d1ae2fb7afdfe311abf27"
         }
       },
       "win32-x64": {
-        "url": "https://github.com/mistralai/mistral-vibe/releases/download/v3.1.0/vibe-acp-windows-x86_64-3.1.0.zip",
-        "assetSha256": "2b65e70d0dc5cc0a5edba0ae836b225edf2068b6aebd321f047ccfae32275416",
-        "downloadBytes": 68844142,
-        "installedBytes": 165000000,
+        "url": "https://github.com/mistralai/mistral-vibe/releases/download/v3.2.9/vibe-acp-windows-x86_64-3.2.9.zip",
+        "assetSha256": "8ff71c1d1ba7a7eb688c1af46d179a942d75c54c30400b2e55933de0f28058d3",
+        "downloadBytes": 107669961,
+        "installedBytes": 261000000,
         "executable": "vibe-acp.exe",
         "files": {
-          "bin/vibe-acp.exe": "5f49f055a27f6338fb04e2177ddd11e758bbe5bb927f2758c2bc862f4c4c189a",
-          "bin/_internal/base_library.zip": "a8b0a9e18c7094a85b8fa49e396c230f1e827163e9ebf3838b297ec7620a197f",
+          "bin/vibe-acp.exe": "80db0af4485d6c7c5e030ac0596ada96334f9a9ac147f62ee48e83143c609b2a",
+          "bin/_internal/base_library.zip": "66490937f64c8131484593037776460f801701b47bd8da92cd6ad3675dcd4049",
           "bin/_internal/python312.dll": "9a0e3435aaa680d868150f87ab3e388ad2eebc22f87e036155c7b4eda8cd2120",
-          "bin/_internal/mistral_vibe-3.1.0.dist-info/licenses/LICENSE": "815ad2f988bc0e55678643ccd41ce6b17f879c7a5a78857e546af1bc26d0d401"
+          "bin/_internal/mistral_vibe-3.2.9.dist-info/licenses/LICENSE": "815ad2f988bc0e55678643ccd41ce6b17f879c7a5a78857e546af1bc26d0d401"
         }
       }
     }

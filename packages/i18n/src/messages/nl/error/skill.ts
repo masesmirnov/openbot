@@ -29,6 +29,8 @@ export const messages = {
   "error.skill.replaceModified": "Deze vaardigheid heeft lokale wijzigingen. Bevestig het vervangen om door te gaan.",
   "error.skill.removeModified": "Deze vaardigheid heeft lokale wijzigingen. Bevestig het verwijderen om ze te wissen.",
   "error.skill.notFound": "Vaardigheid niet gevonden.",
+  "error.skill.folderSkillToggle":
+    "OpenBot heeft deze vaardigheid niet geïnstalleerd en kan hem dus niet aan- of uitzetten. Bewerk of verwijder hem in {location}.",
   "error.skill.disableModified":
     "Deze vaardigheid heeft lokale wijzigingen. Sla beide kopieën bij de aanbieders op of breng ze in overeenstemming voordat je haar uitschakelt.",
   "error.skill.disableDifferentChanges":
@@ -40,6 +42,8 @@ export const messages = {
   "error.skill.chooseLocalAgent": "Kies eerst een lokale agent.",
   "error.skill.localLibraryUnavailable": "De lokale vaardighedenbibliotheek is niet beschikbaar.",
   "error.skill.lockInvalid": "Het record van de geïnstalleerde vaardigheid is ongeldig. Het is niet gewijzigd.",
+  "error.skill.recordDamaged":
+    "Het installatierecord van deze vaardigheid is beschadigd. Herstel de vaardigheid of verwijder deze.",
   "error.skill.installPathSymlink": "Installatiepaden van vaardigheden kunnen geen symbolische links bevatten.",
   "error.skill.duplicateSlug": "Twee vaardigheden heten “{slug}”. Geef er een een andere naam voordat je publiceert.",
   "error.skill.publishNeedsRepair": "{name} heeft lokale wijzigingen of moet worden hersteld voordat je publiceert.",
@@ -48,6 +52,8 @@ export const messages = {
   "error.skill.tooManySkills": "Een agent kan maximaal {limit} vaardigheden hebben.",
   "error.skill.ownSkillExists":
     "Deze agent heeft al een eigen vaardigheid met de naam {slug}. Vraag de agent om die vaardigheid te hernoemen of te verwijderen en voeg deze vaardigheid daarna opnieuw toe.",
+  "error.skill.ownCopyOlder":
+    "De eigen vaardigheid {slug} van deze agent is een oudere revisie van deze vaardigheid. Vervang de bestanden ervan door deze revisie en voeg de vaardigheid daarna opnieuw toe.",
   "error.skill.managedSlug":
     "OpenBot geeft elke agent een eigen vaardigheid {slug}. Geef deze vaardigheid een andere naam.",
   "error.skill.templateMarkdownTooLarge":

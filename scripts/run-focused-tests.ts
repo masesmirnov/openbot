@@ -4,6 +4,7 @@ import { join, matchesGlob, relative, resolve, sep } from "node:path";
 import {
   DOM_TESTS,
   EXCLUDED_TESTS,
+  FULL_RUN_INPUTS,
   INPUTS_OF_EVERY_TEST,
   NODE_TESTS,
   RENDERER_TESTS,
@@ -14,6 +15,7 @@ import { runCommand } from "./with-work-slot";
 
 const ROOT = realpathSync(resolve(import.meta.dirname, ".."));
 const BASE = "origin/main";
+const TEXT_CATALOGS = "packages/i18n/src/messages";
 const FLAGS_WITH_VALUE = new Set([
   "-t",
   "--testNamePattern",
@@ -37,6 +39,13 @@ const PATHS_READ_BY_FILE: Readonly<Record<string, readonly string[]>> = {
   "src/backend/browser-profile-migration.test.ts": ["src/backend/released-schemas/"],
   "src/backend/pre-registry-schema-migration.test.ts": ["src/backend/released-schemas/"],
 };
+
+const TESTS_OF_EVERY_PULL_REQUEST = [
+  "scripts/anti-slop-rules.test.ts",
+  "scripts/ui-foundation-check.test.ts",
+  "src/main/ipc-channel-coverage.test.ts",
+  "src/backend/agent-data/agent-database-version.test.ts",
+];
 
 const NOTICE_FOR_EVERY_TEST = [...INPUTS_OF_EVERY_TEST, "**/package.json"];
 
@@ -63,16 +72,40 @@ function selectTests(sources: SourceFiles, changed: ReadonlySet<string>): string
   return selected;
 }
 
-function changedSinceBase(sources: SourceFiles): Set<string> {
+function mergeBaseCommit(): string {
   const mergeBase = spawnSync("git", ["merge-base", BASE, "HEAD"], { cwd: ROOT, encoding: "utf8" });
   if (mergeBase.status !== 0) {
     throw new Error(`There is no common commit with ${BASE}. Run git fetch origin main.\n${mergeBase.stderr.trim()}`);
   }
+  return mergeBase.stdout.trim();
+}
+
+function changedSince(base: string, sources: SourceFiles): Set<string> {
   return new Set([
-    ...gitPaths(ROOT, "diff", "--no-renames", "--name-only", "-z", mergeBase.stdout.trim(), "HEAD"),
+    ...gitPaths(ROOT, "diff", "--no-renames", "--name-only", "-z", base, "HEAD"),
     ...gitPaths(ROOT, "diff", "--no-renames", "--name-only", "-z", "--cached"),
     ...sources.uncommitted,
   ]);
+}
+
+function catalogsWithOnlyNewTexts(base: string): Set<string> {
+  return new Set(
+    gitPaths(ROOT, "diff", "--no-renames", "--numstat", "-z", base, "--", TEXT_CATALOGS)
+      .map((entry) => entry.split("\t"))
+      .filter(([, removedLines]) => removedLines === "0")
+      .flatMap(([, , path]) => path ?? []),
+  );
+}
+
+function changedForTests(sources: SourceFiles): Set<string> {
+  const base = mergeBaseCommit();
+  const changed = changedSince(base, sources);
+  const onlyNewTexts = catalogsWithOnlyNewTexts(base);
+  if (onlyNewTexts.size === 0) return changed;
+  process.stdout.write(
+    `Not selecting tests for ${onlyNewTexts.size} text catalogs that only have new lines. CI runs the tests that import them.\n`,
+  );
+  return new Set([...changed].filter((path) => !onlyNewTexts.has(path)));
 }
 
 function namedSources(paths: readonly string[], sources: SourceFiles): Set<string> {
@@ -105,12 +138,35 @@ function matchesAny(path: string, globs: readonly string[]): boolean {
   return globs.some((glob) => matchesGlob(path, glob));
 }
 
+function runVitest(options: readonly string[], tests: readonly string[]): Promise<number> {
+  return runCommand("node", [
+    join(ROOT, "node_modules/vitest/vitest.mjs"),
+    "run",
+    ...options,
+    ...tests.map((test) => join(ROOT, test)),
+  ]);
+}
+
+function runPullRequestTests(options: readonly string[]): Promise<number> {
+  const changed = new Set(gitPaths(ROOT, "diff", "--no-renames", "--name-only", "-z", "HEAD^1", "HEAD"));
+  const fullRunInputs = [...changed].filter((path) => matchesAny(path, FULL_RUN_INPUTS));
+  if (fullRunInputs.length > 0) {
+    process.stdout.write(`Running every test file, because of ${fullRunInputs.join(", ")}.\n`);
+    return runVitest(options, []);
+  }
+  const selected = selectTests(readSourceFiles(ROOT), changed);
+  const tests = [...new Set([...selected, ...TESTS_OF_EVERY_PULL_REQUEST])];
+  process.stdout.write(`Running ${tests.length} test files.\n`);
+  return runVitest(options, tests);
+}
+
 async function main(): Promise<number> {
   const [mode, ...rest] = process.argv.slice(2);
+  if (mode === "pull-request") return runPullRequestTests(rest);
   if (mode !== "changed" && mode !== "related") throw new Error("Use test:changed or test:related.");
   const { paths, options } = splitArguments(rest);
   const sources = readSourceFiles(ROOT);
-  const changed = mode === "changed" ? changedSinceBase(sources) : namedSources(paths, sources);
+  const changed = mode === "changed" ? changedForTests(sources) : namedSources(paths, sources);
   const shared = [...changed].filter((path) => matchesAny(path, NOTICE_FOR_EVERY_TEST));
   if (shared.length > 0) {
     process.stderr.write(
@@ -125,14 +181,7 @@ async function main(): Promise<number> {
     return 0;
   }
   process.stdout.write(`Running ${tests.length} test files.\n`);
-  return runCommand("node", [
-    join(ROOT, "node_modules/vitest/vitest.mjs"),
-    "run",
-    "--maxWorkers=1",
-    "--passWithNoTests",
-    ...options,
-    ...tests.map((test) => join(ROOT, test)),
-  ]);
+  return runVitest(["--maxWorkers=1", "--passWithNoTests", ...options], tests);
 }
 
 function containsAny(test: string, parts: readonly string[]): boolean {

@@ -169,10 +169,6 @@ export async function whatsAppInbound(
   const mentionsOfMe = await ownMentions(mentioned, context);
   const namesMe = mentionsOfMe.size > 0;
   const repliesToPost = quotedId !== null && context.isOwnPost(quotedId);
-  const repliesToMe =
-    quotedId !== null &&
-    (repliesToPost ||
-      (contextInfo?.participant ? isMe(jidNormalizedUser(contextInfo.participant), context.me) : false));
   const text = textOf(shown);
   const trimmed = text.trim();
   const files = filesOf(shown, chatJid, id);
@@ -191,7 +187,13 @@ export async function whatsAppInbound(
   if (isSelfChat && isOtherOpenBotPost(text)) return historyOnly ? null : { type: "otherOpenBot", chatJid };
   const unreadable = !text && files.length === 0;
   if (unreadable && contentKinds(content).length === 0) return null;
-  context.chats.rememberKey(id, { fromMe: Boolean(key.fromMe), participant: key.participant ?? null, text });
+  context.chats.rememberKey(id, {
+    chatJid,
+    fromMe: Boolean(key.fromMe),
+    participant: key.participant ?? null,
+    text,
+    media: files.length > 0,
+  });
   if (files[0])
     context.chats.rememberMedia(
       files[0].id,
@@ -246,9 +248,11 @@ export async function whatsAppInbound(
     return null;
   }
   const replyTo =
-    quotedId && contextInfo?.quotedMessage && !repliesToMe
+    quotedId && contextInfo?.quotedMessage && !repliesToPost
       ? quoteOf(contextInfo, { rawChat, chatJid, quotedId, isGroup }, context)
-      : null;
+      : quotedId && contextInfo?.quotedMessage && repliesToPost && !isGroup
+        ? ownPostQuote(contextInfo.quotedMessage, quotedId, context)
+        : null;
   const inbound: InboundMessage = {
     dedupKey: `${chatJid}:${id}`,
     platformChannelId: chatJid,
@@ -263,6 +267,7 @@ export async function whatsAppInbound(
     mentionedUserIds: mentioned.filter((jid) => !mentionsOfMe.has(jid)).flatMap((jid) => userOf(jid) ?? []),
     files,
     ...(replyTo ? { replyTo } : {}),
+    ...(!isGroup && quotedId !== null ? { quotedMessageId: quotedId } : {}),
   };
   context.chats.rememberMessage(remembered);
   return { type: "message", message: inbound, chatJid, isGroup };
@@ -545,7 +550,9 @@ function quoteOf(
   if (!raw) return null;
   const business = businessMessage(raw);
   const quoted = business ?? raw;
-  const author = contextInfo.participant ? userOf(jidNormalizedUser(contextInfo.participant)) : null;
+  const authorJid = contextInfo.participant ? jidNormalizedUser(contextInfo.participant) : null;
+  const ownAuthor = authorJid !== null && isMe(authorJid, context.me);
+  const author = ownAuthor ? context.me.number : authorJid ? userOf(authorJid) : null;
   const stored = context.chats.media(`${where.chatJid}|${where.quotedId}`);
   const files = filesOf(openedContent(stored?.message) ?? quoted, where.chatJid, where.quotedId);
   if (files[0] && !stored)
@@ -553,7 +560,7 @@ function quoteOf(
       key: {
         remoteJid: where.rawChat,
         id: where.quotedId,
-        fromMe: false,
+        fromMe: ownAuthor,
         ...(where.isGroup && contextInfo.participant ? { participant: contextInfo.participant } : {}),
       },
       message: business ? mediaOf(business) : quoted,
@@ -566,6 +573,20 @@ function quoteOf(
     sentAt: new Date(context.now).toISOString(),
     messageId: where.quotedId,
     files,
+  };
+}
+
+function ownPostQuote(quotedMessage: proto.IMessage, quotedId: string, context: WhatsAppInboundContext) {
+  const quoted = normalizeMessageContent(quotedMessage);
+  const text = quoted ? textOf(businessMessage(quoted) ?? quoted) : "";
+  if (!text) return null;
+  return {
+    authorName: "OpenBot",
+    text,
+    mentionedUserIds: [],
+    sentAt: new Date(context.now).toISOString(),
+    messageId: quotedId,
+    ownPost: true,
   };
 }
 

@@ -179,6 +179,9 @@ export const messages = {
   "error.provider.cliTimedOut": "{provider} 未能及时响应。电脑可能正忙。OpenBot 会再试一次。",
   "error.provider.cliTimedOutRefresh": "{provider} 未能及时响应。电脑可能正忙。请刷新服务商后重试。",
   "error.provider.stoppedBeforeStart": "{provider} 在此消息开始前停止了。请重新发送此消息。",
+  "error.provider.acpNotReadyBeforeStart": "{provider} 尚未就绪，因此此消息没有开始。请稍等片刻，然后重新发送此消息。",
+  "error.provider.taskStartFailed": "{provider} 无法开始此任务。请重试，或在服务商中重启 {provider}。",
+  "error.provider.taskTurnEnded": "{provider} 在完成此任务前停止了。请重试。",
   "error.provider.sessionStartTimedOut":
     "{provider} 未能及时打开新对话，因此此消息没有开始。请在运行 OpenBot 的电脑上打开服务商，选择 {provider}，点击重启，然后重试。",
   "error.provider.sessionResumeTimedOut":
@@ -218,7 +221,9 @@ export const messages = {
   "error.provider.noMainlandChinaSignIn": "{provider} 没有中国大陆的登录方式。",
   "error.provider.cliNewVersionNotStarted": "新版本未能启动。",
   "error.provider.cliBusyReconnect": "{provider} CLI 正在处理一轮。请等它完成，然后重新连接。",
-  "error.provider.cliBusySignOut": "{provider} CLI 正在处理一轮对话。请等待其完成，然后断开连接。",
+  "error.provider.signOutBusyAgents":
+    "以下智能体仍在使用 {provider}：{agents}。请停止它们的工作或等待其完成，然后断开连接。智能体无法断开它正在使用的服务商。",
+  "error.provider.signOutBusyBackground": "OpenBot 仍在使用 {provider} 执行后台工作。请稍候，然后断开连接。",
   "error.provider.opencodeCredentialsRejected":
     "模型服务商拒绝了该 API 密钥。请在“设置”中修正 OpenCode 的密钥，或用 `opencode auth login` 修正该服务商的密钥。然后重试，或选择其他模型。\n{detail}",
   "error.provider.opencodeAuthRequired":
@@ -241,6 +246,8 @@ export const messages = {
     "端点“{provider}”需要 API 密钥。请在“服务器设置 → 服务商”中添加密钥，然后重试。",
   "error.provider.customEndpointEffortRefused":
     "端点“{provider}”拒绝了此模型的推理强度。请在“服务器设置 → 服务商”中编辑“{provider}”。在“推理强度”中只保留此模型接受的强度，或选择“不推理”。然后重试。",
+  "error.provider.customEndpointEffortNeeded":
+    "此模型需要以下推理强度之一：{levels}。请在“服务器设置 → 服务商”中编辑“{provider}”。在“推理强度”中只选择这些强度。然后重试。",
   "error.provider.customEndpointNotFound":
     "OpenBot 找不到端点“{provider}”的地址 {host}。请在“服务器设置 → 服务商”中检查它的基础 URL。如果地址正确，请检查运行 OpenBot 的电脑的网络连接。然后重试。\n{detail}",
   "error.provider.customEndpointRefused":
@@ -280,10 +287,22 @@ export const messages = {
     "模型服务器的内存不足以处理此聊天。请开始新的聊天，或以更小的上下文长度加载模型，并在 OpenBot 中该模型提供方的设置里填写相同的窗口。",
   "error.provider.opencodeContextTooSmall":
     "此聊天超出了模型的上下文窗口。请在 Ollama 或 LM Studio 中以更大的上下文长度加载模型，并在 OpenBot 中该模型提供方的设置里填写相同的窗口。或者选择更大的模型。",
+  "error.provider.customEndpointContextTooSmall":
+    "此聊天超出了模型的上下文窗口。请在 OpenBot 中该模型提供方的设置里填写模型的真实上下文窗口，或者选择窗口更大的模型。",
   "error.provider.opencodeTokensPerMinuteTooSmall":
     "模型服务商的套餐每分钟只接受 {limit} 个 token。此消息需要 {requested} 个 token，因为它还包含智能体的指令和工具。等待或缩短消息都无法解决。请改用其他模型，或在服务商账号中选择更大的套餐。",
   "error.provider.opencodeFreeLimit":
     "OpenCode 免费模型已达到使用上限。所有免费模型共用这一上限。要继续，请在 OpenCode 设置中粘贴 OpenCode Go 密钥，或选择其他提供商的模型。",
+  "error.provider.opencodeFreeLimitResetMinutes": {
+    one: "OpenCode 免费模型已达到使用上限。所有免费模型共用这一上限，且该上限不与任何账户绑定。约 {count} 分钟后重置。要立即继续，请在 OpenCode 设置中粘贴 OpenCode Go 密钥，或选择其他提供商的模型。",
+    other:
+      "OpenCode 免费模型已达到使用上限。所有免费模型共用这一上限，且该上限不与任何账户绑定。约 {count} 分钟后重置。要立即继续，请在 OpenCode 设置中粘贴 OpenCode Go 密钥，或选择其他提供商的模型。",
+  },
+  "error.provider.opencodeFreeLimitResetHours": {
+    one: "OpenCode 免费模型已达到使用上限。所有免费模型共用这一上限，且该上限不与任何账户绑定。约 {count} 小时后重置。要立即继续，请在 OpenCode 设置中粘贴 OpenCode Go 密钥，或选择其他提供商的模型。",
+    other:
+      "OpenCode 免费模型已达到使用上限。所有免费模型共用这一上限，且该上限不与任何账户绑定。约 {count} 小时后重置。要立即继续，请在 OpenCode 设置中粘贴 OpenCode Go 密钥，或选择其他提供商的模型。",
+  },
   "error.provider.opencodeProviderFailed":
     "模型服务商自身出现故障，与你的连接无关。请稍后重试或选择其他模型。\n{detail}",
   "error.provider.opencodeModelUnavailable": "你无法使用此模型。请为该助手改用其他模型。\n{detail}",
@@ -309,25 +328,35 @@ export const messages = {
     "模型服务商因其安全规则拦截了此消息。请换一种说法重新发送你的请求。如果后续消息也被拦截，请开始新的聊天或选择其他模型。",
   "error.provider.opencodeNetwork":
     "OpenCode 无法连接模型服务商。请检查运行 OpenBot 的电脑的网络连接，然后重试。\n{detail}",
+  "error.provider.opencodeConnectionClosed":
+    "模型服务商在回答前关闭了连接。在很长的对话中更常发生。请等待几分钟，然后重新发送消息。如果再次失败，请开始新对话，或在智能体设置中添加备用模型。\n{detail}",
   "error.provider.codexStateBusy": "ChatGPT 仍在为上一次启动准备本地历史记录。请等几分钟，然后重试。",
   "error.provider.codexWorkspaceMissing":
     "{provider} 不接受你选择的工作区。请重新登录，并选择你的个人账户或其他工作区。",
   "error.provider.codexThreadInUse":
     "另一个 Codex 应用（例如 Codex 桌面应用、Codex CLI 或 IDE 扩展）打开了此聊天。同一时间只有一个应用可以写入 Codex 聊天。请在该应用中关闭此聊天，然后重新发送消息。",
+  "error.provider.codexManagedPolicyRefused":
+    "你所在组织的 Codex 策略不允许此代理使用的访问权限。请让管理员更改策略，或为此代理选择其他提供商。",
   "error.provider.realtimeLimitZero":
     "由于 OpenBot 的实时 CPU 限制为 0，Linux 停止了该提供方。此限制来自你的系统。请安装并启动 rtkit（`rtkit-daemon`），运行 `systemctl --user restart xdg-desktop-portal`，然后重新启动 OpenBot。缺少 rtkit 时，仅重启 xdg-desktop-portal 没有作用。",
   "error.provider.cpuUnsupported": "这台电脑的处理器无法运行此服务商。请使用其他服务商。",
+  "error.provider.programRefused": "这台电脑的操作系统无法启动该服务商。请使用其他服务商。",
+  "error.provider.programRefusedUpdate": "这台电脑的操作系统无法启动 {provider} 的新版本。OpenBot 会继续使用当前版本。",
   "error.provider.largeMemoryPages":
     "此服务商无法在这个 Linux 内核上运行，因为该内核使用大于 4 KiB 的内存页（例如 Raspberry Pi 5 或 Asahi Linux）。请使用 4 KiB 页的内核，或使用其他服务商。",
   "error.provider.ipv6Missing":
     "此服务商需要 IPv6，但这台电脑上的 IPv6 已关闭。请开启 IPv6 后重试。在 WSL 中，请从 .wslconfig 中删除 ipv6.disable=1，然后运行 wsl --shutdown。",
   "error.provider.windowsBlocked": "Windows 安全设置（例如智能应用控制）阻止了此服务商启动。请使用其他服务商。",
+  "error.provider.windowsBlockedStart":
+    "运行 OpenBot 的电脑上的 Windows 或安全程序（例如智能应用控制或杀毒软件）可能阻止了 {provider} 启动。请重试。如果再次失败，请使用其他服务商。",
   "error.provider.windowsBlockedUpdate":
     "Windows 或此电脑上的安全程序（例如智能应用控制或杀毒软件）阻止了 {provider} 新版本的一个文件。OpenBot 会继续使用当前版本。",
   "error.provider.opencodeDatabaseNewer":
     "OpenCode 无法打开它的数据库，因为更新版本的 OpenCode 已更改了它。请将 OpenCode 更新到 2 或更高版本，然后重试。",
   "error.provider.grokDefaultModelNotAllowed":
     "Grok 未能启动，因为其配置中的 allowed_models 设置不包含它的默认模型。请将默认模型添加到 allowed_models，或删除 allowed_models，然后重试。",
+  "error.provider.hermesContextTooSmall":
+    "Hermes 未能启动，因为其默认模型的上下文窗口小于 Hermes 所需的 64,000 个 token。请在 Ollama、LM Studio 或其他本地服务器中以更大的上下文长度加载模型。或者在 Hermes 中选择其他默认模型。然后重试。",
   "error.provider.opencodeNoAnswer": "OpenCode 模型结束了这一轮，但没有给出回答。请重试，或选择其他模型。",
   "error.provider.opencodeSubagentNoAnswer": "子助手结束时没有给出回答。请让智能体重新运行它。",
   "error.provider.opencodeReasoningWithoutAnswer":
@@ -438,6 +467,8 @@ export const messages = {
   "error.provider.kimiMissing": "Kimi 尚未下载。请在 OpenBot 中下载后继续。",
   "error.provider.kimiOutdated": "Kimi CLI {version} 版本过低。OpenBot 需要 1.52.0 或更高版本。",
   "error.provider.kimiNotStarted": "Kimi 无法启动。请在终端中运行 `kimi --version`。",
+  "error.provider.kimiNeedsGit":
+    "Kimi 未能启动，因为它需要 Git for Windows。请在运行 OpenBot 的电脑上从 gitforwindows.org 安装 Git for Windows，然后重试。",
   "error.provider.kimiVersionUnreadable": "无法读取 Kimi CLI 版本。",
   "error.provider.kimiSignIn": "请使用 Kimi Code 登录以使用 Kimi。",
   "error.provider.kimiAccessDenied": "Kimi 拒绝访问（HTTP 403）。请检查你的套餐是否包含 Kimi Code 和所选模型。",
@@ -483,14 +514,22 @@ export const messages = {
     "该 Anthropic API 密钥没有 API 额度。Claude 套餐不支付使用 API 密钥的请求。请在 Anthropic Console 中充值，或在设置中登录 Claude，并在智能体的模型菜单中选择 Claude 账号。",
   "error.provider.claudeAccountNoCredit":
     "你的 Claude 账户额度余额不足。部分请求（例如快速模式）即使在 Claude 套餐仍有用量时也会使用用量额度。请在你的 Claude 账户中添加用量额度，或在智能体的模型菜单中选择其他模型。",
+  "error.provider.claudeSpendLimitReached":
+    "你的 Claude 组织为你的 Claude 账户设置了支出上限，你已达到该上限。请让你的 Claude 组织管理员提高上限。如需现在继续，你可以在智能体的模型菜单中选择其他服务商或其他 Claude 账户的模型。",
   "error.provider.claudeEnvTokenRefused":
     "Claude 拒绝了 CLAUDE_CODE_OAUTH_TOKEN 中的登录令牌。重新登录不会替换它。请在运行 OpenBot 的电脑的环境或 Claude Code 设置中删除或替换该变量，然后重启 OpenBot。",
   "error.provider.claudeEnvTokenRefusedSetting":
     "Claude 拒绝了 Claude 设置“环境”部分中 CLAUDE_CODE_OAUTH_TOKEN 的登录令牌。重新登录不会替换它。请在那里删除或替换该变量，然后重新发送消息。",
+  "error.provider.codexWorkspaceNoCredit":
+    "你的 ChatGPT 工作区的额度已用完。这是 ChatGPT 额度，不是 OpenBot 额度。请在你的 ChatGPT 账户中为工作区添加额度，或在智能体的模型菜单中选择其他模型。",
+  "error.provider.codexWorkspaceMemberNoCredit":
+    "你的 ChatGPT 工作区的额度已用完。这是 ChatGPT 额度，不是 OpenBot 额度。请让 ChatGPT 工作区的所有者添加额度，或在智能体的模型菜单中选择其他模型。",
   "error.provider.claudeExternalApiKeyRefused":
     "Claude Code 正在使用一个无效的 Anthropic API 密钥，而不是你的 Claude 套餐。请从 Claude Code 设置或环境变量中移除该密钥，然后重启 OpenBot。",
   "error.provider.claudeCustomEndpointBilling":
     "Claude Code 将请求发送到 {host}，而不是 Anthropic：Claude Code 设置或环境变量中指定了这个 API 地址。{host} 因账户余额拒绝了请求，不是你的 Claude 套餐的问题。请为你的 {host} 账户充值，或在智能体的模型菜单中选择其他模型。\n{detail}",
+  "error.provider.claudeCustomEndpointAccountBilling":
+    "这个智能体的 Claude 账户使用 {host}，{host} 因余额拒绝了请求。请在那里充值，或在模型菜单中选择其他 Claude 账户。可在 服务商 > Claude 中添加账户。\n{detail}",
   "error.provider.claudeServiceBlocked":
     "Claude 服务拦截了这个请求。这通常是 Claude 方面的短暂问题，不是你的账号问题。请过几分钟再发送一次消息。",
   "error.provider.foreignReasoning":
@@ -586,6 +625,10 @@ export const messages = {
   "error.provider.acpSignInFailedReason": "登录没有完成：{reason}",
   "error.provider.acpSignInNetwork":
     "登录时无法连接到提供方的服务器。请检查运行 OpenBot 的电脑的网络连接和 DNS 设置，然后重试。",
+  "error.provider.cursorBrowserOpenFailed":
+    "Cursor 无法在你的浏览器中打开登录页面。请选择“用代码登录”，从 OpenBot 打开该页面，或使用 Cursor API 密钥连接。",
+  "error.provider.cursorSignInUnfinished":
+    "Cursor 登录未完成。请重试。如果再次失败，请确认 VPN 或杀毒软件没有在这台电脑上阻止 Cursor。",
   "error.provider.acpSignOutFailed": "退出登录未完成。",
   "error.provider.acpSignOutFailedReason": "退出登录未完成：{reason}",
   "error.provider.acpSignInMethodMissing": "该服务商在这台电脑上不提供此登录方式。请更新服务商，然后重试。",
@@ -636,6 +679,8 @@ export const messages = {
   "error.provider.customAgentCheckStopped": "该助手在响应之前就停止了。",
   "error.provider.customAgentProtocolVersion": "该助手使用 ACP 版本 {version}。OpenBot 使用版本 1。",
   "error.provider.customAgentCheckFailed": "该助手没有以 ACP 助手的方式响应。",
+  "error.provider.customAgentRequestRefused":
+    "{agent} 未接受 OpenBot 的会话请求。请更新 {agent}，或在“自定义智能体”中更改它的命令。",
   "error.provider.customAgentRemoveBusy": "请等当前轮次和队列完成后，再移除此自定义助手。",
   "error.provider.customAgentNone": "没有已保存的自定义助手。",
   "error.provider.customAgentMissing": "该自定义助手目前未保存。请选择其他模型。",
@@ -645,6 +690,10 @@ export const messages = {
   "error.provider.customAgentNoSecureStorage": "这台电脑没有安全存储，因此无法保存环境变量的值。请移除它们后重试。",
   "error.provider.customAgentNotSaved": "该自定义助手尚未保存。请刷新列表后重试。",
   "error.provider.customAgentWorkspaceOnly": "{reason}。“仅工作区”阻止了此操作。请尝试“完全访问”。",
+  "error.provider.qoderSessionFolder":
+    "“仅限工作区”阻止了 Qoder 保存此聊天。请打开“助手的设置”>“文件夹”>“添加文件夹…”，仅选择或输入“~/{home}/projects/{folder}”。仅当你信任 Qoder 时，才尝试“完全访问”。",
+  "error.provider.qoderSessionBlocked":
+    "“仅限工作区”阻止了 Qoder 保存此聊天。请打开“助手的设置”>“文件夹”>“添加文件夹…”，仅选择或输入“~/{home}/projects”中此项目的文件夹。仅当你信任 Qoder 时，才尝试“完全访问”。",
   "error.provider.customAgentModelsNotListed": "{agent} 未列出其模型。{reason}",
   "error.provider.customAgentTooMany": "最多可以保存 {count} 个自定义助手。",
   "error.provider.customAgentEnvValueMissing": "输入 {name} 的值。",
@@ -668,6 +717,12 @@ export const messages = {
     "此 {provider} 账户已在列表中（{account}），但需要重新登录。请在服务器设置 → 服务商中为该账户选择“再次登录”。",
   "error.provider.accountNeedsSignInFromBrowser":
     "Google 使用了已在列表中的 {provider} 账户（{account}）登录，但该账户需要重新登录。请为该账户选择“再次登录”。要添加其他账户，请选择“用验证码添加账号”，然后在 Google 页面上选择账户。",
+  "error.provider.claudeAccountAlreadyAdded":
+    "此 Claude 账户已连接。要添加其他 Claude 账户，请先在浏览器中退出 Claude 网站，然后重新添加该账户。",
+  "error.provider.codexWorkspaceAlreadyAdded":
+    "{provider} 工作区“{workspace}”已连接。要添加其他工作区，请再次点击“添加账户”，并在登录页面选择另一个工作区。如果页面没有让你选择工作区，请先在浏览器中退出 chatgpt.com。",
+  "error.provider.codexAccountAlreadyAdded":
+    "此 {provider} 账户已连接。要添加其他工作区，请再次点击“添加账户”，并在登录页面选择另一个工作区。如果页面没有让你选择工作区，请先在浏览器中退出 chatgpt.com。",
   "error.provider.accountDefault": "无法移除第一个 {provider} 账户。",
   "error.provider.accountUsesKey":
     "此 {provider} 账号使用已保存的 API 密钥，没有登录。请在服务器设置 → 服务商中更改密钥。",
@@ -705,6 +760,10 @@ export const messages = {
   "error.provider.acpSettingsConflict": "OpenBot 应用设置时，{provider} 更改了此对话。请重试。",
   "error.provider.acpSessionStale": "{provider} 无法加载此对话的最新版本。请重新发送你的消息。",
   "error.provider.acpModelNotOffered": "{provider} 目前不提供 {model}。请为此智能体选择其他模型，然后重试。",
+  "error.provider.acpModelNotFound":
+    "{provider} 找不到模型 {model}。请为此智能体选择其他模型，然后重新发送消息。\n{detail}",
+  "error.provider.acpModelNotFoundUnnamed":
+    "{provider} 找不到此智能体的模型。请为此智能体选择其他模型，然后重新发送消息。\n{detail}",
   "error.provider.piStopped": "Pi 没有运行。请连接 Pi 后重试。",
   "error.provider.piStartTimeout": "{provider} 启动时间过长。请重新启动 {provider} 后重试。",
   "error.provider.piSessionMissing": "这台电脑上没有 Pi 会话文件。",
@@ -713,10 +772,14 @@ export const messages = {
   "error.provider.piExtensionFailed": "Pi 无法加载某个扩展，因此已停止。请移除或更新该扩展，然后重试。{detail}",
   "error.provider.piWorkspaceOnlyBlocked": "“仅工作区”阻止了 Pi 使用的文件，因此 Pi 已停止。请尝试“完全访问”。",
   "error.provider.piThreadStopped": "Pi 在完成本轮之前意外停止。发送一条消息以继续。",
+  "error.provider.piSummaryRefused":
+    "模型无法总结这个聊天，所以聊天没有改变。请在助手的设置中选择其他模型，或开始新聊天。",
   "error.provider.piModelInvalid": "请选择包含提供商信息的 Pi 模型。",
   "error.provider.piNetwork": "OpenBot 无法连接模型服务商。请检查运行 OpenBot 的电脑的网络连接后重试。\n{detail}",
   "error.provider.piToolInvalid": "该工具返回了无效的结果。",
   "error.provider.piSignIn": "请在主机电脑上的 Pi 中使用 /login。登录完成后关闭 Pi。",
+  "error.provider.piSetup":
+    "Pi 还没有模型。打开“服务商”（在服务器上为“服务器选项 > 提供商”），打开“自建服务商”，点击“新增”，并将“运行于”设为 Pi。在服务器上，由所有者或管理员在桌面应用或网页应用中完成该操作。你也可以在主机电脑上的 Pi 中使用 /login。登录完成后关闭 Pi。",
   "error.provider.museBusy": "Muse Code 会话正忙，请稍候。",
   "error.provider.museStopped": "Muse Code 客户端没有运行。",
   "error.provider.museUnexpectedProvider": "Muse Code 返回了意外的模型服务商。",
@@ -731,6 +794,8 @@ export const messages = {
   "error.provider.museRequestUnsupported": "Muse Code 服务器请求不受支持。",
   "error.provider.museConnectionFailed": "Muse Code 连接失败。请恢复该对话，以找回它已保存的历史。",
   "error.provider.museChatStopped": "Muse Code 在这次回复中停止了。请重新发送你的消息。",
+  "error.provider.museSessionInUse":
+    "Muse Code 仍在保持之前启动时打开的这个聊天，所以现在无法继续。请等一分钟后重新发送消息。如果仍然不行，请在运行这个智能体的电脑上重启 OpenBot。",
   "error.provider.museUnknownSession": "找不到这个 Muse Code 会话。",
   "error.provider.museInvalidToolResult": "OpenBot 工具结果无效。",
   "error.provider.museMcpRequired": "Muse Code 需要支持会话级别的 MCP 服务器。",

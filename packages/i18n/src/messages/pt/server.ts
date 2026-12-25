@@ -513,6 +513,8 @@ export const messages = {
     "Escolha os agentes que os membros podem usar. Um membro tem o maior acesso entre Todos e suas funções. Proprietários e administradores podem usar todos os agentes.",
   "server.settings.remoteOnline": "O anfitrião está online. A publicação é controlada pelo dono dele.",
   "server.settings.remoteOffline": "O anfitrião está offline. A publicação é controlada pelo dono dele.",
+  "server.settings.thisComputerPublication":
+    "O OpenBot publica os servidores deste computador enquanto você estiver conectado.",
   "server.settings.reachable": "Acessível online. Só as pessoas convidadas podem entrar.",
   "server.settings.notReachable": "Inacessível online. Os membros e os convites existentes continuam.",
   "server.settings.notPublished": "Não acessível online.",
@@ -658,6 +660,18 @@ export const messages = {
     one: "Este servidor atingiu o máximo de {count} membro. Remova um membro para convidar uma nova pessoa.",
     other: "Este servidor atingiu o máximo de {count} membros. Remova um membro para convidar uma nova pessoa.",
   },
+  "server.invite.planFull": {
+    one: "O plano deste servidor permite {count} membro, incluindo o dono. Para convidar mais pessoas, altere o plano em Faturamento.",
+    other:
+      "O plano deste servidor permite {count} membros, incluindo o dono. Para convidar mais pessoas, altere o plano em Faturamento.",
+  },
+  "server.invite.planFullAskOwner": {
+    one: "O plano deste servidor permite {count} membro, incluindo o dono. Para convidar mais pessoas, peça ao dono para alterar o plano.",
+    other:
+      "O plano deste servidor permite {count} membros, incluindo o dono. Para convidar mais pessoas, peça ao dono para alterar o plano.",
+  },
+  "server.invite.planFullLicense":
+    "Sua licença não tem usuário livre, então uma nova pessoa também adiciona 1 usuário à sua licença.",
   "server.invite.qrLabel": "QR code do convite",
   "server.invite.qrDescription": "Escaneie este código no OpenBot Mobile para entrar neste servidor.",
   "server.invite.accepted": "Convite aceito",
@@ -802,6 +816,8 @@ export const messages = {
   "server.update.dialog.downloadPreparing": "Preparando o download…",
   "server.update.dialog.downloadRunning": "{progress} · Os agentes continuam trabalhando.",
   "server.update.dialog.downloadDone": "Baixada.",
+  "server.update.dialog.downloadFailed":
+    "O último download falhou. Se falhar de novo, fale com o administrador do anfitrião.",
   "server.update.dialog.restartStep": "Reiniciar {name}",
   "server.update.dialog.restartPending": "Os membros perdem a conexão por cerca de um minuto.",
   "server.update.dialog.restartWaiting": "Aguardando a conclusão de {reasons}.",

@@ -59,6 +59,7 @@ export const messages = {
   },
   "error.import.onlyFullPaths":
     "Wszystkie nazwy plików w eksporcie to pełne ścieżki komputera, więc nie można nic zaimportować. Utwórz eksport ponownie za pomocą agenta eksportu OpenBot.",
+  "error.import.transferChannelThreadsLeftOut": "Wątki kanału {name} nie są przenoszone, tylko jego główny czat.",
   "error.import.transferFoldersLeftOut":
     "Foldery takie jak node_modules, .venv i .git są pomijane w plikach obszaru roboczego.",
   "error.import.empty": "Eksport jest pusty.",
@@ -90,8 +91,12 @@ export const messages = {
   "error.import.transferModelMissing":
     "{name}: model „{model}” nie jest tu jeszcze dostępny, więc agent używa modelu domyślnego. Wybierz model ponownie, gdy jego dostawca będzie gotowy.",
   "error.import.transferSettingSkipped": "Nie zaimportowano: {name}. {reason}",
+  "error.import.transferRoutineModelMissing":
+    "{name}: model „{model}” rutyny „{routine}” nie jest tu jeszcze dostępny, więc rutyna używa modelu agenta.",
   "error.import.transferRunsSkipped": "{name}: nie zaimportowano historii uruchomień rutyny „{routine}”.",
   "error.import.transferSharedSkillsSkipped": "Nie udało się odczytać wspólnych umiejętności, więc nie ma ich w pliku.",
+  "error.import.transferThreadModelMissing":
+    "{name}: model „{model}” wątku „{thread}” nie jest tu jeszcze dostępny, więc wątek używa modelu agenta.",
   "error.import.transferSharedSkillsNotAdded": "Nie udało się dodać do tego serwera wspólnych umiejętności z pliku.",
   "error.import.transferMemberPreferencesSkipped": {
     one: "Nie udało się zapisać wyborów {count} członka.",

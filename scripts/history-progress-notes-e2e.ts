@@ -154,7 +154,7 @@ try {
     assert.ok(JSON.stringify(response).length <= (tool === "history_read" ? 16_000 : 8_000));
     const value = JSON.parse(item.text);
     assert.ok(isDynamicRecord(value) && Array.isArray(value.messages));
-    return { messages: value.messages.filter(isDynamicRecord), cursor: value.nextCursor };
+    return { messages: value.messages.filter(isDynamicRecord), cursor: value.nextCursor, next: String(value.next) };
   };
   const ids = async (tool: Tool, args: Args) => (await result(tool, args)).messages.map((entry) => entry.messageId);
 
@@ -315,6 +315,15 @@ try {
     every,
     Array.from({ length: 60 }, (_, turn) => `busy-${59 - turn}:narration:3`),
   );
+
+  save([...messages, ...busy(1_100, 0)], null);
+  assert.deepEqual(await ids("search all chats", { query: "mailbox" }), ["warning"]);
+  save([...messages, ...busy(2_100, 0)], null);
+  const tooFar = await result("search all chats", { query: "mailbox" });
+  assert.deepEqual(tooFar.messages, []);
+  assert.match(tooFar.next, /not finished/);
+  assert.ok(typeof tooFar.cursor === "string");
+  assert.deepEqual(await ids("history_search", { query: "mailbox", cursor: tooFar.cursor }), ["warning"]);
 
   await mkdir(out, { recursive: true });
   await writeFile(

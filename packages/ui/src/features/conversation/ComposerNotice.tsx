@@ -46,6 +46,7 @@ export function ComposerNotice(props: {
           role="alert"
           onKeyDown={(event) => {
             if (event.key !== "Escape" || event.defaultPrevented) return;
+            if (!(event.target instanceof Node) || !event.currentTarget.contains(event.target)) return;
             event.preventDefault();
             dismiss()();
           }}

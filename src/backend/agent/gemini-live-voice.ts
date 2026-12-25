@@ -8,13 +8,14 @@ import {
   type GeminiLiveEvent,
   type GeminiLiveLine,
   type GeminiLiveSession,
+  type GeminiLiveStart,
 } from "@openbot/contracts/ipc";
 import { speechTextFromMarkdown } from "@openbot/contracts/speech-text";
 import { sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger } from "@openbot/logging";
 import { Effect, Option, Result, Schema } from "effect";
 import { readLimitedBody } from "../limited-body";
-import type { LiveVoiceOwner, LiveVoiceRelayed, LiveVoiceReply } from "./live-voice";
+import { isReadInFull, type LiveVoiceOwner, type LiveVoiceRelayed, type LiveVoiceReply } from "./live-voice";
 import { openBotVoicePersonality } from "./openbot-personality";
 import { onlyAnnouncesNextStep } from "./plan-continuation";
 
@@ -29,7 +30,6 @@ const VOICE_NAME_LIMIT = 80;
 const HEARD_LINE_LIMIT = 20;
 const ANSWER_LIMIT = 100_000;
 const ASK_TOOL = "ask_agent";
-const RELAY_VERBATIM_BYTES = 600;
 const LONG_ANSWER_MARK = "[long answer]";
 const EMPTY_REQUEST = "The request is empty.";
 const TURN_END_DETECTION = {
@@ -40,8 +40,8 @@ const TURN_END_REFUSAL =
 const SUMMARY_RULES =
   "its most important facts in 150 words or fewer, in the language of the answer. " +
   "Use only facts from the answer, and never add or change one. " +
-  "Use plain sentences without links, lists, formatting or code. " +
-  "End with one sentence that says that the full answer is in the chat. ";
+  "Use plain sentences without links, lists, formatting or code. ";
+const CHAT_REMINDER = "End with one sentence that says that the full answer is in the chat.";
 const RELAY_INSTRUCTIONS =
   "You relay requests. For every user request, call ask_agent exactly once with the user's complete request " +
   "in the user's own words, as you heard them. Do not shorten or summarize it, and add no question of your own. " +
@@ -51,6 +51,7 @@ const RELAY_INSTRUCTIONS =
   "The result is the agent's answer, and you say it aloud. " +
   `If the first line of the result is ${LONG_ANSWER_MARK}, the answer is too long for the voice: say ` +
   SUMMARY_RULES +
+  "Then do what the second line of the result says. " +
   "If the result has no such first line, say the complete result word for word and nothing else: " +
   "do not shorten it, and do not change its form. " +
   `Only when the complete result is ${GEMINI_LIVE_ANSWERED_MARK}, the result of another call has this answer: say nothing for it.`;
@@ -83,12 +84,14 @@ export type GeminiLiveFetch = (input: string, init: RequestInit) => Promise<Resp
 
 export interface GeminiLiveVoiceHooks {
   agent(agentId: string): AgentSummary;
+  requireThread(agentId: string, taskId: string): void;
   apiKey(): string | null;
   send(
     agentId: string,
     relayed: LiveVoiceRelayed,
     sender: LiveVoiceOwner["sender"],
     privileged: boolean,
+    taskId: string | null,
   ): Effect.Effect<string, { readonly cause: unknown }>;
   reply(agentId: string, deliveryId: string): LiveVoiceReply | null;
   earlierTurns(deliveryId: string): readonly string[];
@@ -103,6 +106,7 @@ export interface GeminiLiveVoiceHooks {
 interface GeminiSession {
   readonly id: string;
   readonly agentId: string;
+  readonly taskId: string | null;
   readonly owner: LiveVoiceOwner | null;
   readonly calls: Set<string>;
   readonly turnAnswers: Set<string>;
@@ -174,11 +178,16 @@ export class GeminiLiveVoice {
 
   readonly start = Effect.fn("GeminiLiveVoice.start")(function* (
     this: GeminiLiveVoice,
-    agentId: string,
+    input: GeminiLiveStart,
     owner: LiveVoiceOwner | null = null,
   ) {
+    const taskId = input.taskId ?? null;
     const agent = yield* Effect.try({
-      try: () => this.#hooks.agent(agentId),
+      try: () => {
+        const found = this.#hooks.agent(input.agentId);
+        if (taskId !== null) this.#hooks.requireThread(found.id, taskId);
+        return found;
+      },
       catch: (cause) => new GeminiLiveVoiceFailed({ cause }),
     });
     const key = this.#hooks.apiKey();
@@ -209,6 +218,7 @@ export class GeminiLiveVoice {
     const session: GeminiSession = {
       id: randomUUID(),
       agentId: agent.id,
+      taskId,
       owner,
       calls: new Set(),
       turnAnswers: new Set(),
@@ -251,6 +261,7 @@ export class GeminiLiveVoice {
         { shown: said || request, request, heard },
         session.owner?.sender,
         session.owner?.privileged ?? true,
+        session.taskId,
       )
       .pipe(Effect.result);
     if (Result.isFailure(sent)) {
@@ -437,7 +448,6 @@ function requestAnswers(
 }
 
 function toolText(reply: LiveVoiceReply): string {
-  if (reply.success && Buffer.byteLength(reply.text) > RELAY_VERBATIM_BYTES)
-    return `${LONG_ANSWER_MARK}\n${reply.text}`;
+  if (reply.success && !isReadInFull(reply.text)) return `${LONG_ANSWER_MARK}\n${CHAT_REMINDER}\n${reply.text}`;
   return (reply.success && speechTextFromMarkdown(reply.text)) || reply.text;
 }

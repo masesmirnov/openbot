@@ -523,9 +523,10 @@ export const messages = {
   "mobile.settings.voice.interruptions.footer":
     "在语音对话中，在智能体回复时说话即可停止回复，智能体会听你说。如果只是发出短暂的声音，回复会继续。使用耳机时可用，或在手机能消除回声时使用扬声器。",
   "mobile.settings.voice.languages.title": "首选语言",
-  "mobile.settings.voice.languages.rowFooter": "最擅长这些语言的模型会作为推荐，显示在模型页面顶部。",
+  "mobile.settings.voice.languages.rowFooter":
+    "最擅长这些语言的模型会作为推荐，显示在模型页面顶部。GPT Live Voice 也会按这些语言来听。",
   "mobile.settings.voice.languages.rowFooterDictation":
-    "最擅长这些语言的模型会作为推荐，显示在模型页面顶部。要设置你说的语言，请使用“听写语言”。",
+    "最擅长这些语言的模型会作为推荐，显示在模型页面顶部。要设置你说的语言，请使用“听写语言”。GPT Live Voice 也会按这些语言来听。",
   "mobile.settings.voice.languages.search": "搜索语言",
   "mobile.settings.voice.languages.chosen": "你的语言",
   "mobile.settings.voice.languages.all": "所有语言",
@@ -662,7 +663,7 @@ export const messages = {
   "mobile.settings.agents.agentLabel": "{agent}的{setting}",
   "mobile.settings.agents.steer": "助手工作时的消息处理方式",
   "mobile.settings.agents.steerFooter":
-    "新消息会并入助手当前的工作，而不是进入队列。不支持此功能的助手会让消息在队列中等待。",
+    "新消息会并入助手当前的工作，而不是进入队列。不支持此功能的助手会让消息在队列中等待。助手处理另一个助手的请求时，你的消息会在队列中等待。",
   "mobile.settings.agents.planCardFooter": "长任务开始前，助手会先显示计划。",
   "mobile.settings.agents.commitSection": "Git 提交",
   "mobile.settings.agents.commitCoAuthor": "在提交中署名 OpenBot",

@@ -124,6 +124,9 @@ export const messages = defineMessages("provider", {
   "provider.picker.customCounts": "{endpoints} · {agents}",
   "provider.picker.agentModel": "Agent model",
   "provider.picker.model": "Model",
+  "provider.picker.threadModel": "Thread model",
+  "provider.picker.threadOnly": "Only this thread",
+  "provider.picker.sameAsAgent": "Same as agent",
   "provider.picker.title": "Choose agent model",
   "provider.picker.providers": "Model providers",
   "provider.picker.downloading": "Downloading {percent}",
@@ -468,7 +471,7 @@ export const messages = defineMessages("provider", {
   "provider.settings.deleteOn":
     "Turns {name} off and deletes the CLI that OpenBot downloaded. Accounts, sign-ins and agents stay.",
   "provider.settings.deleteOff":
-    "Deletes the CLI that OpenBot downloaded for {name} ({size}). Accounts, sign-ins and agents stay.",
+    "Deletes the CLI that OpenBot downloaded ({size}). Accounts, sign-ins and agents stay.",
   "provider.settings.removeDownloadFailed": "Could not remove the download.",
   "provider.settings.endpoints": "Endpoints",
   "provider.settings.noEndpoints": "No endpoints.",

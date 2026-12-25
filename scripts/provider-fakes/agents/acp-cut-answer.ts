@@ -15,6 +15,7 @@ const exitMode = process.env.FAKE_EXIT ?? "exit";
 const steer = process.env.FAKE_STEER;
 const continuesWell = process.env.FAKE_CONTINUES === "1";
 const restart = process.env.FAKE_RESTART;
+const version = process.env.FAKE_VERSION;
 const modelId = process.env.FAKE_MODEL ?? "opencode/big-pickle";
 const models = { currentModelId: modelId, availableModels: [{ modelId, name: "Fake Model" }] };
 const cuts = () => (existsSync(log) ? readFileSync(log, "utf8").split('"event":"cut"').length - 1 : 0);
@@ -33,8 +34,10 @@ function end() {
 serveFakeAcpAgent({
   initialize: (request, peer) => {
     if (restart === "hang" && cuts() > 0) return;
+    logEntry({ event: "start", pid: process.pid });
     peer.reply(request, {
       protocolVersion: 1,
+      ...(version ? { agentInfo: { name: "OpenCode", version } } : {}),
       agentCapabilities: loadsSessions
         ? {
             loadSession: true,

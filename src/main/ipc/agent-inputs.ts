@@ -6,6 +6,7 @@ import {
   type AgentMemoryArchiveInput,
   type AgentMemorySelectionChange,
   type AgentTaskInput,
+  type ArchiveAgentTasksInput,
   agentThreadTitle,
   type BranchAgentTaskInput,
   type CancelAgentWaitInput,
@@ -17,6 +18,7 @@ import {
   type CreateChannelMemoryInput,
   type CreateChannelRoutineInput,
   type CreateRoutineInput,
+  copyRoutineModel,
   type DeleteAgentMemoryInput,
   type DeleteChannelMemoryInput,
   type DeleteChannelMessageInput,
@@ -30,6 +32,7 @@ import {
   type ImportAttachmentsInput,
   type InterruptTurnInput,
   isAgentAccess,
+  isAgentBackupModelChoice,
   isAgentBackupModels,
   isAgentModel,
   isAgentModelChoice,
@@ -47,6 +50,7 @@ import {
   isReasoningEffort,
   isRoutineEndTime,
   isRoutineSchedule,
+  isSetThreadModelInput,
   isSpeechVoice,
   type ListArchivedAgentTasksInput,
   type ListChannelRoutineRunsInput,
@@ -87,6 +91,7 @@ import {
   type SetChannelImageInput,
   type SetMessagePinnedInput,
   type SetMessageReactionInput,
+  type SetThreadModelInput,
   type SidebarLayoutAction,
   SPREADSHEET_CELL_LIMITS,
   SPREADSHEET_PREVIEW_LIMITS,
@@ -111,6 +116,7 @@ import {
 import { isBoolean, isNumber, isOneOf, isString } from "@openbot/contracts/runtime-values";
 import { AGENT_ACTIVE_QUEUES_LIMIT } from "@openbot/contracts/team-protocol/agent-active-queues-v1";
 import { agentFirstRequest } from "@openbot/contracts/team-protocol/agent-first-request-v1";
+import { AGENT_THREADS_ARCHIVE_LIMIT } from "@openbot/contracts/team-protocol/agent-threads-archive-v1";
 import { approvalAnswerScope } from "@openbot/contracts/team-protocol/approval-request-scope-v1";
 import { decodeQueueEditRequest } from "@openbot/contracts/team-protocol/queue-edit-v1";
 import { sourceText } from "@openbot/i18n/source";
@@ -682,11 +688,23 @@ export function parseStartAgentTask(value: unknown): StartAgentTaskInput {
   const { agentId, text, attachmentDraftIds, clientMessageId } = parseSendMessage(value);
   if (!text.trim() && !attachmentDraftIds?.length)
     throw new Error(sourceText("error.agent.messageOrAttachmentRequired"));
+  const model = isObject(value) ? value.model : undefined;
+  if (model !== undefined && !isAgentBackupModelChoice(model)) throw new Error("Invalid thread model.");
   return {
     agentId,
     text,
     ...(attachmentDraftIds ? { attachmentDraftIds } : {}),
     ...(clientMessageId ? { clientMessageId } : {}),
+    ...(model ? { model: copyRoutineModel(model) } : {}),
+  };
+}
+
+export function parseSetThreadModel(value: unknown): SetThreadModelInput {
+  if (!isSetThreadModelInput(value)) throw new Error("Invalid thread model.");
+  return {
+    agentId: value.agentId,
+    taskId: value.taskId,
+    model: value.model ? copyRoutineModel(value.model) : null,
   };
 }
 
@@ -718,6 +736,15 @@ export function parseListArchivedAgentTasks(value: unknown): ListArchivedAgentTa
   return {
     agentId: requireString(value.agentId, "agentId", INPUT_LIMITS.identifier),
     before: value.before === null ? null : { updatedAt: value.before.updatedAt, threadId: value.before.threadId },
+  };
+}
+
+export function parseArchiveAgentTasks(value: unknown): ArchiveAgentTasksInput {
+  if (!isObject(value) || !Array.isArray(value.taskIds) || value.taskIds.length > AGENT_THREADS_ARCHIVE_LIMIT)
+    throw new Error("Invalid task request.");
+  return {
+    agentId: requireString(value.agentId, "agentId", INPUT_LIMITS.identifier),
+    taskIds: value.taskIds.map((taskId) => requireString(taskId, "taskId", INPUT_LIMITS.identifier)),
   };
 }
 
@@ -930,6 +957,9 @@ export function parseUpdateAgent(value: unknown): UpdateAgentInput {
         ...(providerAccountId === undefined ? {} : { providerAccountId }),
         ...(reasoningEffort === undefined ? {} : { reasoningEffort }),
       })),
+      ...(value.backupModels.switchAtPercentLeft === undefined
+        ? {}
+        : { switchAtPercentLeft: value.backupModels.switchAtPercentLeft }),
     };
   }
   if (value.leaveUsageLimit !== undefined) {

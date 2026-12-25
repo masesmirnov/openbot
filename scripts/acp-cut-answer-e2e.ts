@@ -33,6 +33,7 @@ interface CaseOptions {
   quit?: boolean;
   queued?: boolean;
   staysAlive?: boolean;
+  sharedProcessEnds?: boolean;
 }
 
 interface CaseResult {
@@ -51,6 +52,8 @@ interface CaseResult {
   channel?: { task: string; assignments: string[] };
   next: string;
 }
+
+const OWN_PROCESS = { FAKE_VERSION: "1.19.6" };
 
 const CASES: Record<string, CaseOptions> = {
   partial: { message: "CUT-PARTIAL please" },
@@ -103,6 +106,29 @@ const CASES: Record<string, CaseOptions> = {
   "teammate-tools": { message: "CUT-TOOLS please", kind: "teammate" },
   channel: { message: "CUT-PARTIAL please", kind: "channel" },
   "channel-tools": { message: "CUT-TOOLS please", kind: "channel" },
+  "own-process": { message: "CUT-PARTIAL please", env: OWN_PROCESS },
+  "own-process-held-errors": { message: "CUT-PARTIAL please", env: { ...OWN_PROCESS, FAKE_EXIT: "held-errors" } },
+  "own-process-tools": { message: "CUT-TOOLS please", env: OWN_PROCESS },
+  "own-process-twice": { message: "CUT-PARTIAL please", env: { ...OWN_PROCESS, FAKE_CUTS: "2" } },
+  "own-process-four": {
+    message: "CUT-PARTIAL please",
+    env: { ...OWN_PROCESS, FAKE_CUTS: "9", FAKE_CONTINUES: "1" },
+    agents: 4,
+  },
+  "own-process-closed-output": { message: "CUT-PARTIAL please", env: OWN_PROCESS, staysAlive: true },
+  "own-process-queued": { message: "CUT-PARTIAL please", env: OWN_PROCESS, queued: true },
+  "own-process-read-steer": {
+    message: "CUT-PARTIAL please",
+    queued: true,
+    env: { ...OWN_PROCESS, FAKE_STEER: "read" },
+  },
+  "own-process-routine": { message: "CUT-PARTIAL please", env: OWN_PROCESS, kind: "routine" },
+  "own-process-shared-ends": {
+    message: "HOLD-PARTIAL please",
+    env: { ...OWN_PROCESS, FAKE_CUTS: "0" },
+    sharedProcessEnds: true,
+  },
+  "own-process-shared-ends-silent": { message: "HOLD-SILENT please", env: OWN_PROCESS, sharedProcessEnds: true },
 };
 
 async function runCase(name: string, options: CaseOptions): Promise<CaseResult> {
@@ -170,7 +196,7 @@ async function runCase(name: string, options: CaseOptions): Promise<CaseResult> 
       await new Promise((done) => setTimeout(done, 50));
     }
   };
-  const records = () => readJsonl<{ event: string; text?: string }>(log).catch(() => []);
+  const records = () => readJsonl<{ event: string; pid: number; text?: string }>(log).catch(() => []);
   const idle = (agentId: string) =>
     mailbox
       .listQueue(agentId)
@@ -280,7 +306,15 @@ async function runCase(name: string, options: CaseOptions): Promise<CaseResult> 
         await runCauseEffect(agents.sendMessage({ agentId: first, text: SECOND_MESSAGE }));
       }
     }
-    await waitFor("the cut", async () => (await records()).some((record) => record.event === "cut"));
+    if (options.sharedProcessEnds) {
+      await waitFor("the answer to start", async () => (await records()).some(({ text }) => text?.includes("HOLD-")));
+      await new Promise((done) => setTimeout(done, 300));
+      const started = await records();
+      const answering = new Set(started.filter(({ event }) => event === "prompt").map(({ pid }) => pid));
+      const shared = started.find(({ event, pid }) => event === "start" && !answering.has(pid))?.pid;
+      assert.ok(shared, "A process with no chat runs.");
+      process.kill(shared, "SIGKILL");
+    } else await waitFor("the cut", async () => (await records()).some((record) => record.event === "cut"));
     if (options.stop) {
       await new Promise((done) => setTimeout(done, options.noRestart ? 2_500 : 300));
       const turnId = mailbox.listQueue(first).deliveries.find((delivery) => delivery.status === "running")?.turnId;
@@ -388,19 +422,20 @@ if (only) {
 const continued = { statuses: ["completed"], errors: [], prompts: 2, continuations: 1, notices: 1, partialShown: 1 };
 const refused = { statuses: ["failed"], errors: [SEND_AGAIN], prompts: 1, continuations: 0, notices: 0 };
 const failedRun = { errors: [], prompts: 1, continuations: 0, notices: 0 };
+const together = {
+  statuses: ["completed", "completed", "completed", "completed"],
+  errors: [],
+  prompts: 8,
+  continuations: 4,
+  notices: 4,
+  partialShown: 4,
+};
 const EXPECTED: Record<string, Partial<CaseResult>> = {
   partial: { ...continued, next: "completed" },
   tools: { ...refused, partialShown: 0, next: "completed" },
   "tools-held-errors": { ...refused, partialShown: 0, next: "completed" },
   twice: { ...refused, prompts: 2, continuations: 1, notices: 1, next: "completed" },
-  four: {
-    statuses: ["completed", "completed", "completed", "completed"],
-    errors: [],
-    prompts: 8,
-    continuations: 4,
-    notices: 4,
-    partialShown: 4,
-  },
+  four: together,
   "held-errors": { ...continued, next: "completed" },
   "closed-output": { ...refused, partialShown: 1 },
   stop: { statuses: ["interrupted"], errors: [], prompts: 1, continuations: 0, notices: 0, partialShown: 1 },
@@ -468,6 +503,17 @@ const EXPECTED: Record<string, Partial<CaseResult>> = {
     channel: { task: "failed", assignments: ["failed"] },
     next: "completed",
   },
+  "own-process": { ...continued, next: "completed" },
+  "own-process-held-errors": { ...continued, next: "completed" },
+  "own-process-tools": { ...refused, partialShown: 0, next: "completed" },
+  "own-process-twice": { ...refused, prompts: 2, continuations: 1, notices: 1, next: "completed" },
+  "own-process-four": together,
+  "own-process-closed-output": { ...refused, partialShown: 1 },
+  "own-process-queued": { statuses: ["failed"], errors: [CUT_OFF], prompts: 2, continuations: 0, notices: 0 },
+  "own-process-read-steer": { statuses: ["completed"], errors: [], continuations: 1, notices: 1, secondPrompts: 0 },
+  "own-process-routine": failedRun,
+  "own-process-shared-ends": { ...continued, next: "completed" },
+  "own-process-shared-ends-silent": { ...refused, partialShown: 0, next: "completed" },
 };
 const results: Record<string, CaseResult | string> = {};
 const failures: string[] = [];

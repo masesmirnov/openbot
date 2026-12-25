@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
-import { mkdirSync, writeFileSync } from "node:fs";
-import { mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { AGENT_PROVIDERS, type AgentEvent } from "@openbot/contracts/ipc";
@@ -13,9 +13,11 @@ import { PROVIDER_ACCOUNT_CODE_ROUTES } from "@openbot/contracts/team-protocol/p
 import { PROVIDER_ACCOUNTS_ROUTES } from "@openbot/contracts/team-protocol/provider-accounts-v1";
 import { TEAM_PROTOCOL_V10 } from "@openbot/contracts/team-protocol/v10";
 import { TRANSLATED_LOCALES } from "@openbot/i18n";
-import { localizeSourceText, sourceText } from "@openbot/i18n/source";
+import { sourceText } from "@openbot/i18n/source";
+import { localizeSourceText } from "@openbot/i18n/source-languages";
 import { plugin } from "bun";
 import { Effect } from "effect";
+import type { StoredProviderAccount } from "../src/backend/agent/provider-account-store";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
 import type { TeamApiBrowser } from "../src/main/team-api/dependencies";
 
@@ -90,12 +92,16 @@ const home = process.env.CODEX_HOME;
 const signInFile = join(home, "auth.json");
 const expiredFile = join(home, "expired");
 if (process.argv.includes("logout")) {
+  if (fs.existsSync(join(home, "logout-fails"))) process.exit(1);
   fs.rmSync(signInFile, { force: true });
   process.exit(0);
 }
-const signIn = () => {
+const saveLogin = () => {
   fs.writeFileSync(signInFile, JSON.stringify({ email: fs.readFileSync(${JSON.stringify(nextLogin)}, "utf8") }));
   fs.rmSync(expiredFile, { force: true });
+};
+const signIn = () => {
+  saveLogin();
   process.exit(0);
 };
 const account = () => {
@@ -112,7 +118,14 @@ const answer = (message) => {
   const result = (value) => write({ id: message.id, result: value });
   switch (message.method) {
     case "initialize": return result({});
-    case "account/read": return result({ account: account(), requiresOpenaiAuth: true });
+    case "account/login/start": {
+      saveLogin();
+      result({ type: "chatgpt", loginId: "login", authUrl: "https://auth.openai.com/oauth/authorize" });
+      return write({ method: "account/login/completed", params: { loginId: "login", success: true, error: null } });
+    }
+    case "account/read":
+      fs.appendFileSync(join(home, "account-reads"), ".");
+      return result({ account: account(), requiresOpenaiAuth: true });
     case "account/rateLimits/read": return result({ rateLimits: { limitId: "codex", primary: null, secondary: null }, rateLimitsByLimitId: null });
     case "model/list": return result({ data: [{ model: "gpt-6-luna", displayName: "GPT-6 Luna" }] });
     case "plugin/list": return result({ marketplaces: [] });
@@ -358,9 +371,26 @@ async function checkAccountsLater(): Promise<void> {
   await runCauseEffect(agents.restartProvider("codex"));
 }
 
+const accountReads = async (account: StoredProviderAccount) =>
+  (await readFile(join(accountStore.home(account), "account-reads"), "utf8").catch(() => "")).length;
+
+async function checkedLater(...accounts: StoredProviderAccount[]): Promise<void> {
+  const before = await Promise.all(accounts.map(accountReads));
+  await checkAccountsLater();
+  await Promise.all(
+    accounts.map((account, index) =>
+      waitFor(
+        "a later account check",
+        async () => (await accountReads(account)) > (before[index] ?? 0) && row(account.id)?.state !== "checking",
+      ),
+    ),
+  );
+}
+
 const needsSignIn = (account: string) =>
   sourceText("error.provider.accountNeedsSignIn", { provider: "ChatGPT", account });
-const alreadyConnected = sourceText("error.provider.accountAlreadyAdded", { provider: "ChatGPT" });
+const shared = (account: string) => sourceText("status.provider.codexAccountShared", { provider: "ChatGPT", account });
+const alreadyConnected = sourceText("error.provider.codexAccountAlreadyAdded", { provider: "ChatGPT" });
 
 try {
   await runCauseEffect(agents.initialize());
@@ -455,9 +485,49 @@ try {
   const other = rows().at(-1);
   const otherAccount = accountStore.list("codex").find((account) => account.id === other?.id);
   assert.ok(other && otherAccount);
+  await runCauseEffect(store.updateAgent({ agentId: agent.id, providerAccountId: other.id }));
+  const earlierDelivery = await send(agent.id, "Work before a refused sign-in.");
+  await waitFor(
+    "a turn before a refused sign-in",
+    () => mailbox.getDelivery(earlierDelivery)?.delivery.status === "completed",
+  );
+
+  const logoutFails = join(accountStore.home(otherAccount), "logout-fails");
+  await writeFile(logoutFails, "");
+  assert.equal(await signInOnHostPage(EXPIRED_LOGIN, other.id), needsSignIn("Work"));
+  assert.ok(existsSync(join(accountStore.home(otherAccount), "auth.json")));
+  await checkedLater(expired, otherAccount);
+  assert.equal(row(other.id)?.state, "signed-out");
+  assert.equal(row(other.id)?.message, needsSignIn("Work"));
+  await rm(logoutFails);
+  pass("A later check does not connect the refused row when the sign-out failed", row(other.id));
+
   assert.equal(await signInOnHostPage(EXPIRED_LOGIN, other.id), needsSignIn("Work"));
   assert.equal(row(other.id)?.email, OTHER_LOGIN);
   pass("Sign in again on one row does not take the login of another row", row(other.id));
+
+  const refused = { ...row(other.id) };
+  assert.equal(refused.state, "signed-out");
+  assert.equal(refused.message, needsSignIn("Work"));
+  assert.ok(!existsSync(join(accountStore.home(otherAccount), "auth.json")), "the refused login stays in its folder");
+  const refusedDelivery = await send(agent.id, "Work after a refused sign-in.");
+  await waitFor(
+    "a turn after a refused sign-in",
+    () => !["queued", "starting", "running"].includes(mailbox.getDelivery(refusedDelivery)?.delivery.status ?? ""),
+  );
+  assert.notEqual(mailbox.getDelivery(refusedDelivery)?.delivery.status, "completed");
+  assert.deepEqual(row(other.id), refused);
+  await runCauseEffect(store.updateAgent({ agentId: agent.id, providerAccountId: expired.id }));
+  pass("An agent on the row does not work with the refused login, and the row keeps its text", refused);
+
+  await checkedLater(expired, otherAccount);
+  assert.deepEqual(row(other.id), refused);
+  pass("A later check does not connect the refused row, and the row keeps its text", row(other.id));
+
+  assert.equal(await signInOnHostPage(OTHER_LOGIN, other.id), null);
+  assert.equal(row(other.id)?.state, "connected");
+  assert.equal(row(other.id)?.message, null);
+  pass("The refused row connects with a login that no other row has", row(other.id));
 
   await writeFile(join(accountStore.home(otherAccount), "auth.json"), JSON.stringify({ email: EXPIRED_LOGIN }));
   await checkAccountsLater();
@@ -481,6 +551,63 @@ try {
   await waitFor("a turn on the renewed account", () => mailbox.getDelivery(delivery)?.delivery.status === "completed");
   pass("Sign in again connects the same row, and its agent works on it", row(expired.id));
 
+  await checkedLater(expired, otherAccount);
+  assert.equal(row(other.id)?.state, "signed-out");
+  assert.equal(row(other.id)?.message, alreadyConnected);
+  assert.equal(row(expired.id)?.state, "connected");
+  assert.equal(row("default")?.message, null);
+  pass("A later check keeps one connected row for the login", rows());
+
+  const listed = rows().map((account) => account.id);
+  await runCauseEffect(agents.signOutProvider("codex"));
+  assert.equal(row("default")?.state, "signed-out");
+  assert.equal(row("default")?.message, null);
+  await writeFile(nextLogin, EXPIRED_LOGIN);
+  await runCauseEffect(agents.connectProvider("codex", async () => undefined));
+  await waitFor("the first account to connect", () => row("default")?.state === "connected");
+  assert.equal(row("default")?.email, EXPIRED_LOGIN);
+  assert.equal(row("default")?.message, shared("Work"));
+  assert.ok(existsSync(join(codexHome, "auth.json")), "the terminal lost its sign-in");
+  assert.deepEqual(
+    rows().map((account) => account.id),
+    listed,
+  );
+  assert.equal(row(expired.id)?.state, "connected");
+  assert.equal(store.get(agent.id)?.providerAccountId, expired.id);
+  pass("The first account keeps a login that another row has, and names that row", row("default"));
+
+  await runCauseEffect(agents.renameProviderAccount("codex", expired.id, EXPIRED_LOGIN));
+  assert.equal(row("default")?.message, shared("#2"));
+  await runCauseEffect(agents.renameProviderAccount("codex", expired.id, "Work"));
+  pass("The status does not name an email address", shared("#2"));
+
+  await writeFile(join(codexHome, "auth.json"), JSON.stringify({ email: OWN_LOGIN }));
+  await checkAccountsLater();
+  await waitFor("the different login", () => row("default")?.email === OWN_LOGIN);
+  await waitFor("the other row", () => row(expired.id)?.state === "connected");
+  assert.equal(row("default")?.message, null);
+  pass("The status goes away when the first account has a different login", row("default"));
+
+  await writeFile(join(codexHome, "auth.json"), JSON.stringify({ email: EXPIRED_LOGIN }));
+  await checkAccountsLater();
+  await waitFor("the status after a terminal sign-in", () => row("default")?.message === shared("Work"));
+  assert.equal(row("default")?.state, "connected");
+  pass("The status shows after a sign-in in a terminal, when OpenBot reads the account again", row("default"));
+
+  await writeFile(join(accountStore.home(expired), "expired"), "");
+  await checkedLater(expired);
+  assert.equal(row(expired.id)?.state, "signed-out");
+  assert.equal(row("default")?.message, null);
+  assert.equal(await signInOnHostPage(EXPIRED_LOGIN, expired.id), null);
+  assert.equal(row(expired.id)?.state, "connected");
+  assert.equal(row("default")?.message, shared("Work"));
+  pass("A row that shares the login of the first account can sign in again with it", rows());
+
+  assert.equal(row(other.id)?.email, EXPIRED_LOGIN);
+  assert.equal(await signInOnHostPage(EXPIRED_LOGIN, other.id), alreadyConnected);
+  assert.equal(row(other.id)?.state, "signed-out");
+  pass("A third row cannot take a login that the first account and another row have", rows());
+
   const languages: Record<string, string> = {};
   for (const locale of TRANSLATED_LOCALES) {
     const { messages: desktop } = await import(`../packages/i18n/src/messages/${locale}/provider.ts`);
@@ -498,6 +625,10 @@ try {
       assert.ok(locale === "en" || text !== source, `${locale}: ${key} is not translated`);
       languages[`${locale} ${key}`] = text;
     }
+    const status = localizeSourceText(shared("#2"), locale);
+    for (const part of [action, "#2", "chatgpt.com"]) assert.ok(status.includes(part), `${locale}: ${status}`);
+    assert.ok(locale === "en" || status !== shared("#2"), `${locale}: the shared account status is not translated`);
+    languages[`${locale} status`] = status;
   }
   pass("Each language names the button that the desktop, the web client and the phone show", languages);
   report.passed = true;

@@ -383,6 +383,32 @@ try {
       report.failures.push(`${label}: the new session did not get the completed step.`);
   }
 
+  for (const [name, status, expectedErrors, lastAnswer, runs] of [
+    ["ONCE", "completed", [], "Done.", 2],
+    ["STEP", "completed", [], "Done.", 2],
+    ["STOPPED", "completed", [], "Done.", 2],
+    ["RETRIED", "completed", [], "Done.", 2],
+    ["AGAIN", "failed", [NO_ANSWER], null, 2],
+    ["BUSY", "failed", [NO_ANSWER], null, 1],
+    ["ANSWERED", "completed", [], "Done.", 1],
+    ["STEPSTOPPED", "completed", [NO_ANSWER_AFTER_STEPS], null, 1],
+  ] as const) {
+    const text = `FULL-SESSION-${name}`;
+    const label = `a full session with no model error (${name})`;
+    const result = await runCase(text);
+    const sent = promptEntries().filter((entry) => entry.text.includes(text));
+    if (result.status !== status)
+      report.failures.push(`${label}: the message ended as ${result.status}, not ${status}.`);
+    if (JSON.stringify(result.errors) !== JSON.stringify(expectedErrors))
+      report.failures.push(`${label}: errors ${JSON.stringify(result.errors)}.`);
+    if (result.lastAnswer !== lastAnswer)
+      report.failures.push(`${label}: the last answer is ${JSON.stringify(result.lastAnswer)}.`);
+    if (sent.length !== runs || new Set(sent.map((entry) => entry.sessionFile)).size !== runs)
+      report.failures.push(`${label}: it ran in ${JSON.stringify(sent.map((entry) => entry.sessionFile))}.`);
+    if (name === "STEP" && !/\(completed\)/u.test(sent[1]?.text ?? ""))
+      report.failures.push(`${label}: the new session did not get the completed step.`);
+  }
+
   const guarded = await runCauseEffect(
     agents.createAgent({
       name: "Guarded",
@@ -416,6 +442,56 @@ try {
     "failed",
     sourceText("error.provider.modelServiceRefusedReason", { reason: "This model is not available in your region" }),
   );
+  const wrapped = (raw?: string) =>
+    `400: ${JSON.stringify({ message: "Provider returned error", code: 400, metadata: { ...(raw ? { raw } : {}), provider_name: "Decart" } })}`;
+  const grammarLimit = "bad request: guided_decoding.structural_tag grammar is over 65536 bytes";
+  const refusedText = sourceText("error.provider.modelServiceRefused");
+  for (const refusal of [
+    wrapped(grammarLimit),
+    `400 Provider returned error\n${grammarLimit}`,
+    wrapped(),
+    "400 Provider returned error",
+    "400 status code (no body)",
+    "400",
+  ])
+    await guardedCase(
+      `an unexplained refusal: ${refusal}`,
+      `REFUSAL-400 ${Buffer.from(refusal).toString("base64url")}`,
+      "failed",
+      refusedText,
+    );
+  for (const reason of [
+    "Your organization must be verified to use this model. Click on Verify Organization.",
+    "You're out of extra usage. Add more at claude.ai/settings/usage and keep going.",
+    "Invalid schema for function 'mcp__crm__create': schema must be an object",
+    "guided_decoding.structural_tag has an invalid schema for mcp__crm__create",
+    "Incorrect API key provided.",
+    "User location is not supported for the API use.",
+    "Content Exists Risk",
+    "image exceeds 5 MB maximum",
+    "content-blocked",
+  ])
+    for (const refusal of [
+      `400: ${reason}`,
+      wrapped(reason),
+      `${wrapped(JSON.stringify({ error: reason }))}\n${reason}`,
+    ])
+      await guardedCase(
+        `an explained refusal: ${refusal}`,
+        `REFUSAL-400 ${Buffer.from(refusal).toString("base64url")}`,
+        "failed",
+        refusal,
+      );
+  for (const refusal of [
+    '400: {"message":"Provider returned error","code":400,"metadata":{"previous_errors":[{"message":"Key expired"}]}}',
+    '400: {"message":"Provider returned error","param":"tools[3]"}',
+  ])
+    await guardedCase(
+      `a refusal with another detail: ${refusal}`,
+      `REFUSAL-400 ${Buffer.from(refusal).toString("base64url")}`,
+      "failed",
+      refusal,
+    );
   const side = await runCauseEffect(agents.startTask({ agentId: guarded.id, text: "First side message." }));
   await waitFor("the side thread to answer", () =>
     agents.readTask(guarded.id, side.id).messages.some((message) => message.text === "Done."),
@@ -441,12 +517,13 @@ try {
   const refusedCases = [
     { name: "Refused", text: "OTHER-REFUSAL with a backup", status: "completed", ran: [MODEL, BACKUP_MODEL] },
     { name: "Blocked", text: "GUARDRAIL-TRIGGER with a backup", status: "failed", ran: [MODEL] },
+    { name: "Content", text: "CONTENT-BLOCK with a backup", status: "completed", ran: [MODEL, BACKUP_MODEL] },
   ];
   for (const { name, text, status, ran } of refusedCases) {
     const refused = await runCauseEffect(
       agents.createAgent({
         name,
-        description: "Checks a 403 with an automatic backup model.",
+        description: "Checks a refused request with an automatic backup model.",
         avatarSeed: name.toLowerCase(),
         avatarHue: null,
         initialMessage: `First message of ${name}.`,
@@ -477,7 +554,7 @@ try {
     };
     report.failover[name] = result;
     if (JSON.stringify(result) !== JSON.stringify({ status, model: ran.at(-1), ran }))
-      report.failures.push(`a 403 with a backup (${name}): ${JSON.stringify(result)}.`);
+      report.failures.push(`a refused request with a backup (${name}): ${JSON.stringify(result)}.`);
   }
 
   await runCauseEffect(agents.stop());
@@ -489,7 +566,7 @@ try {
   );
   reopened.close();
   for (const [label, notices] of Object.entries(report.failureNotices)) {
-    const expected = label === "afterRestart" ? [...expectedNotices, tooLarge] : expectedNotices;
+    const expected = label === "afterRestart" ? [...expectedNotices, tooLarge, NO_ANSWER, NO_ANSWER] : expectedNotices;
     if (JSON.stringify(notices) !== JSON.stringify(expected))
       report.failures.push(`failure notices (${label}): ${JSON.stringify(notices)}, not ${JSON.stringify(expected)}.`);
   }

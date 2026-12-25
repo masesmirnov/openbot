@@ -45,6 +45,7 @@ export const messages = {
   },
   "error.import.onlyFullPaths":
     "ชื่อไฟล์ทั้งหมดในไฟล์ส่งออกเป็นพาธแบบเต็มของคอมพิวเตอร์ จึงนำเข้าอะไรไม่ได้ ส่งออกใหม่อีกครั้งด้วยเอเจนต์ส่งออกของ OpenBot",
+  "error.import.transferChannelThreadsLeftOut": "ไม่ย้ายเธรดของ {name} ย้ายเฉพาะแชทหลัก",
   "error.import.transferFoldersLeftOut": "ไม่รวมโฟลเดอร์อย่าง node_modules, .venv และ .git ในไฟล์เวิร์กสเปซ",
   "error.import.empty": "ไฟล์ส่งออกว่างเปล่า",
   "error.import.remoteZipTooLarge": "หากต้องการนำเข้าไปยังเซิร์ฟเวอร์ที่เข้าร่วม ไฟล์ส่งออกต้องเป็น .zip ที่เล็กกว่า 100 MB",
@@ -82,8 +83,12 @@ export const messages = {
   "error.import.transferChannelInstructionsCut":
     "{name}: ไฟล์มีเฉพาะ {limit} อักขระแรกของคำสั่งช่อง เนื่องจากช่องใหม่มีได้ {limit} อักขระ",
   "error.import.transferSettingSkipped": "ไม่ได้นำเข้า {name} {reason}",
+  "error.import.transferRoutineModelMissing":
+    "{name}: โมเดล “{model}” ของงานประจำ “{routine}” ยังใช้ที่นี่ไม่ได้ งานประจำจึงใช้โมเดลของเอเจนต์",
   "error.import.transferRunsSkipped": "{name}: ไม่ได้นำเข้าประวัติการทำงานของงานประจำ “{routine}”",
   "error.import.transferSharedSkillsSkipped": "อ่านสกิลที่แชร์ไม่สำเร็จ จึงไม่มีอยู่ในไฟล์",
+  "error.import.transferThreadModelMissing":
+    "{name}: โมเดล “{model}” ของเธรด “{thread}” ยังใช้ที่นี่ไม่ได้ เธรดจึงใช้โมเดลของเอเจนต์",
   "error.import.transferSharedSkillsNotAdded": "เพิ่มสกิลที่แชร์ในไฟล์ลงในเซิร์ฟเวอร์นี้ไม่สำเร็จ",
   "error.import.transferMemberPreferencesSkipped": {
     other: "บันทึกตัวเลือกของสมาชิก {count} คนไม่สำเร็จ",

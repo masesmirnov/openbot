@@ -77,6 +77,9 @@ export const messages = {
   "workflow.node.result.title": "結果",
   "workflow.node.result.copy": "結果をコピー",
   "workflow.node.result.empty": "出力なし",
+  "workflow.node.startWait.retry": "{provider} が起動しませんでした。OpenBot は {time} に再試行します。",
+  "workflow.node.startWait.notReady":
+    "{provider} の準備ができていません。このステップは {provider} の準備ができると始まります。確認するには、OpenBot を実行しているコンピューターでプロバイダーを開いてください。",
   "workflow.node.result.inputShortened": "入力が長すぎました。このステップは入力の一部しか受け取っていません。",
   "workflow.node.result.yes": "はい",
   "workflow.node.result.no": "いいえ",
@@ -110,6 +113,7 @@ export const messages = {
   "workflow.agent.run": "ステップを実行",
   "workflow.agent.task": "タスク",
   "workflow.agent.taskPlaceholder": "エージェントにやってほしいことを伝えてください",
+  "workflow.agent.runInThread": "別のスレッドで実行",
   "workflow.agent.pill": "エージェント: {name}",
   "workflow.agent.choose": "エージェントを選択",
   "workflow.agent.removed": "エージェントは削除済み",

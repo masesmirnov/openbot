@@ -8,7 +8,7 @@ import {
   StreamableHTTPClientTransport as ModernHttpTransport,
 } from "@modelcontextprotocol/client";
 import { getDefaultEnvironment } from "@modelcontextprotocol/client/stdio";
-import { UnauthorizedError } from "@modelcontextprotocol/sdk/client/auth.js";
+import { extractWWWAuthenticateParams, UnauthorizedError } from "@modelcontextprotocol/sdk/client/auth.js";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport, StreamableHTTPError } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import {
@@ -62,6 +62,7 @@ import {
   usableMcpServer,
 } from "./mcp-provider-shapes";
 import { redactMcpSecrets, redactMcpValues } from "./mcp-redaction";
+import { forgetLearnedServers } from "./mcp-stdio-lists";
 import { withMicrosoftGraphMcpFetch } from "./microsoft-graph-mcp";
 import { UNTRUSTED_CERTIFICATE_CODES } from "./tls-certificate-errors";
 
@@ -119,6 +120,7 @@ export const inspectMcpServer = Effect.fnUntraced(function* (
   onRefusedAccount?: (token: string) => void,
 ) {
   clearMcpCommandCache();
+  forgetLearnedServers();
   return yield* Effect.acquireUseRelease(
     Effect.sync(() => (config.transport === "http" ? (oauth?.signIn(config.url) ?? null) : null)),
     (signIn) =>
@@ -262,7 +264,7 @@ export interface McpToolSessionOwner {
   readonly owner: string;
 }
 
-function toolSessionFingerprint(server: ResolvedMcpServer): string {
+export function mcpServerFingerprint(server: ResolvedMcpServer): string {
   return createHash("sha256")
     .update(JSON.stringify([server.config, server.url, server.authorization, server.proxied]))
     .digest("base64url");
@@ -348,7 +350,7 @@ export class McpToolSessions {
 
   #open(key: string, server: ResolvedMcpServer): Effect.Effect<KeptMcpToolSession, McpProbeFailure> {
     return Effect.gen({ self: this }, function* () {
-      const fingerprint = toolSessionFingerprint(server);
+      const fingerprint = mcpServerFingerprint(server);
       const current = this.#kept.get(key);
       if (current?.fingerprint === fingerprint) {
         current.active += 1;
@@ -464,6 +466,11 @@ interface McpChallenge {
   url: string;
 }
 
+interface McpSignInAnswer {
+  scope?: string | undefined;
+  refusedToken?: string | undefined;
+}
+
 const probeMcpServerEffect = Effect.fnUntraced(function* (
   server: UsableMcpServer,
   timeoutMs: number,
@@ -476,13 +483,17 @@ const probeMcpServerEffect = Effect.fnUntraced(function* (
   if (server.reason === "command_not_found" && isPaperDesktopServer(config))
     return { toolCount: 0, error: sourceText("error.backend.mcpPaperDesktopMissing"), tools: [], needs: null };
   if (server.error !== undefined) return { toolCount: 0, error: boundedError(server.error), tools: [], needs: null };
-  const seen: { challenge: McpChallenge | null } = { challenge: null };
+  const seen: { challenge: McpChallenge | null; answer: McpSignInAnswer | null } = { challenge: null, answer: null };
   const record = (next: McpChallenge) => {
     seen.challenge = next;
+  };
+  const recordAnswer = (next: McpSignInAnswer) => {
+    seen.answer = next;
   };
   const failure = (error: unknown, signedIn = false): McpProbeOutcome => {
     const accountRefused = refusesSignedInAccount(error, server, signIn, seen.challenge, signedIn);
     if (accountRefused && signedIn && seen.challenge?.refusedToken) onRefusedAccount?.(seen.challenge.refusedToken);
+    if (signedIn && seen.answer?.refusedToken) onRefusedAccount?.(seen.answer.refusedToken);
     const described = describeProbeFailure(error, config, signIn, seen.challenge, signInPlace, accountRefused);
     const needs = signIn || accountRefused ? null : probeNeed(config, seen.challenge);
     const refusedUnsigned = seen.challenge?.status === 401 && !server.authorization;
@@ -501,17 +512,26 @@ const probeMcpServerEffect = Effect.fnUntraced(function* (
     needs: null,
   });
   const afterSignIn = Effect.fnUntraced(function* (active: McpSignIn) {
+    const scopeBefore = seen.answer?.scope;
     seen.challenge = null;
+    seen.answer = null;
+    const recordNewAnswer = ({ refusedToken, scope }: McpSignInAnswer) =>
+      recordAnswer(scope === undefined || scope === scopeBefore ? { refusedToken, scope } : { scope });
     const retry = yield* Effect.result(
       active
         .complete()
-        .pipe(toMcpProbeFailure, Effect.andThen(connectAndCountEffect(server, timeoutMs, active, record))),
+        .pipe(
+          toMcpProbeFailure,
+          Effect.andThen(connectAndCountEffect(server, timeoutMs, active, record, undefined, recordNewAnswer)),
+        ),
     );
     return Result.isFailure(retry) ? failure(retry.failure.cause, true) : found(retry.success);
   });
   const startedAt = Date.now();
   const firstTimeoutMs = signIn ? timeoutMs + MCP_TOKEN_TIMEOUT_MS : timeoutMs;
-  const first = yield* Effect.result(connectAndCountEffect(server, firstTimeoutMs, signIn, record));
+  const first = yield* Effect.result(
+    connectAndCountEffect(server, firstTimeoutMs, signIn, record, undefined, recordAnswer),
+  );
   if (Result.isSuccess(first)) {
     if (!signIn) return found(first.success);
     const begun = yield* Effect.result(signIn.begin());
@@ -582,6 +602,8 @@ function describeProbeFailure(
   const otherAddress = signIn?.otherAddress();
   if (otherAddress) return sourceText("error.backend.mcpSignInOtherAddress", { url: otherAddress });
   if (signIn?.signInServerMissing()) return BEARER_KEY;
+  if (error instanceof McpInitializeUnreadable && signIn?.metadataInvalid() && !hasMcpCredentialHeader(config))
+    return sourceText("error.backend.mcpSignInMetadataInvalid");
   if (signIn && isRegistrationRefusal(error, signIn))
     return signIn.registrationUnsupported() ? REGISTRATION_UNAVAILABLE : REGISTRATION_REFUSED;
   if (accountRefused) return sourceText("error.backend.mcpSignInAccountRefused");
@@ -655,10 +677,11 @@ const connectAndCountEffect = Effect.fnUntraced(function* (
   signIn: McpSignIn | null,
   onChallenge: (challenge: McpChallenge) => void,
   checkTool?: McpToolRule,
+  onAnswer?: (answer: McpSignInAnswer) => void,
 ) {
   return yield* countOverEffect(timeoutMs, () => {
     const client = new Client(PROBE_CLIENT_INFO, { capabilities: {} });
-    const transport = createTransport(server, signIn, onChallenge);
+    const transport = createTransport(server, signIn, onChallenge, onAnswer);
     const lister: ProbeClient = {
       listTools: (params, options) => client.request({ method: "tools/list", params }, LISTED_TOOLS_PAGE, options),
       close: () => client.close(),
@@ -931,6 +954,19 @@ export const findUnsupportedMcpTool = Effect.fn("McpProbe.findUnsupportedTool")(
   return Result.isSuccess(listed) ? listed.success.unsupported : undefined;
 });
 
+export const isSilentMcpServer = Effect.fn("McpProbe.isSilentServer")(function* (
+  server: ResolvedMcpServer,
+  timeoutMs: number,
+) {
+  const listed = yield* Effect.result(connectAndCountEffect(server, timeoutMs, null, () => {}));
+  if (Result.isSuccess(listed)) return false;
+  const { cause } = listed.failure;
+  if (server.config.id === GITHUB_CONNECTOR_MCP_SERVER_ID && isGitHubToolServerUnreachable(cause)) return true;
+  return cause instanceof McpTimeout || CONNECT_TIMEOUT_CODES.has(networkFailureCode(cause) ?? "");
+});
+
+const CONNECT_TIMEOUT_CODES = new Set(["UND_ERR_CONNECT_TIMEOUT", "ETIMEDOUT"]);
+
 const countToolsEffect = Effect.fnUntraced(function* (client: ProbeClient, checkTool?: McpToolRule) {
   const seen = new Set<string>();
   const names: string[] = [];
@@ -968,6 +1004,7 @@ function createTransport(
   server: ResolvedMcpServer,
   signIn: McpSignIn | null,
   onChallenge: (challenge: McpChallenge) => void,
+  onAnswer?: (answer: McpSignInAnswer) => void,
 ): Transport {
   const { config } = server;
   const authProvider = signIn?.provider;
@@ -975,7 +1012,7 @@ function createTransport(
     const headers = authProvider
       ? Object.fromEntries(config.headers.map(({ key, value }) => [key, value]))
       : mcpHandoffHeaders(server);
-    const transportFetch = challengeRecordingFetch(onChallenge, config, signIn);
+    const transportFetch = challengeRecordingFetch(onChallenge, config, signIn, onAnswer);
     return new StreamableHTTPClientTransport(new URL(authProvider ? config.url : handoffUrl(server)), {
       fetch: transportFetch,
       ...(authProvider ? { authProvider } : {}),
@@ -1001,6 +1038,7 @@ function challengeRecordingFetch(
   onChallenge: (challenge: McpChallenge) => void,
   config: McpServerConfig,
   signIn: McpSignIn | null,
+  onAnswer?: (answer: McpSignInAnswer) => void,
 ): FetchLike {
   const resource = config.url;
   const request = signIn
@@ -1010,25 +1048,22 @@ function challengeRecordingFetch(
   const send = signIn ? signIn.watchRegistration(run) : botProtectionRefusingFetch(run);
   return async (input, init) => {
     const response = await send(input, init);
-    if (
-      signIn &&
-      (response.status !== 403 ||
-        init?.method !== "POST" ||
-        hasMcpCredentialHeader(config) ||
-        normalizeResource(String(input)) !== normalizeResource(resource))
-    )
-      return response;
+    const signInCall =
+      signIn !== null &&
+      init?.method === "POST" &&
+      !hasMcpCredentialHeader(config) &&
+      normalizeResource(String(input)) === normalizeResource(resource);
+    const sentToken = signInCall ? bearerToken(init?.headers) : undefined;
+    if (signInCall) onAnswer?.(signInAnswer(response, sentToken));
+    if (signIn && (response.status !== 403 || !signInCall)) return response;
     if (response.status === 401 || response.status === 403) {
       const challenge = response.headers.get("www-authenticate") ?? "";
       const bearer = /(?:^|,)\s*bearer\b/iu.test(challenge);
       const scope = response.status === 403 ? insufficientScopeChallenge(challenge) : undefined;
       const insufficientScope = scope !== undefined;
-      const refusedToken = signIn
-        ? new Headers(init?.headers).get("authorization")?.match(/^Bearer (\S+)$/iu)?.[1]
-        : undefined;
-      if (signIn && (insufficientScope || !refusedToken)) return response;
+      if (signIn && (insufficientScope || !sentToken)) return response;
       onChallenge({
-        ...(refusedToken ? { refusedToken } : {}),
+        ...(sentToken ? { refusedToken: sentToken } : {}),
         status: response.status,
         bearer: (response.status === 401 && bearer) || insufficientScope,
         insufficientScope,
@@ -1047,6 +1082,16 @@ function challengeRecordingFetch(
     }
     return response;
   };
+}
+
+function bearerToken(headers: RequestInit["headers"]): string | undefined {
+  return new Headers(headers).get("authorization")?.match(/^Bearer (\S+)$/iu)?.[1];
+}
+
+function signInAnswer(response: Response, sentToken: string | undefined): McpSignInAnswer {
+  if (response.status !== 401) return {};
+  const { scope, error } = extractWWWAuthenticateParams(response);
+  return { scope, refusedToken: error === "insufficient_scope" ? undefined : sentToken };
 }
 
 function redirectsHereWithCookie(response: Response, requested: string | URL): boolean {
@@ -1221,6 +1266,9 @@ function describeMcpErrorText(error: unknown, config: McpServerConfig, host: str
   if (error instanceof UnauthorizedError) return sourceText("error.backend.mcpSignInNotAccepted");
   if (error instanceof McpBotProtection)
     return sourceText("error.backend.mcpServerBlocksNetwork", { host: error.host });
+  const unusableCaFile = error instanceof McpServerExit ? UNUSABLE_CA_FILE.exec(error.output)?.[1] : undefined;
+  if (unusableCaFile)
+    return sourceText("error.backend.mcpServerCaFileUnusable", { path: redactMcpSecrets(unusableCaFile, config) });
   if (error instanceof McpServerExit && isPackageDownloadFailure(error.output))
     return sourceText("error.backend.mcpServerDownloadFailed");
   if (error instanceof McpServerExit) return serverExitText(error, config);
@@ -1256,6 +1304,7 @@ function mcpRemoteBridgeUrl(config: McpServerConfig): string | null {
   return null;
 }
 
+const UNUSABLE_CA_FILE = /(?:could not (?:find|load)(?: the)?|invalid) CA file:? '([^'\n]{1,300})'/u;
 const BUN_DOWNLOAD_FAILURE = /error: \w+ downloading (?:package manifest|tarball) /u;
 const NPM_DOWNLOAD_FAILURE =
   /npm (?:ERR!|error) (?:code|errno) (?:ECONNRESET|ECONNREFUSED|ETIMEDOUT|ENOTFOUND|EAI_AGAIN|ENETUNREACH|EHOSTUNREACH)\b/u;

@@ -595,9 +595,9 @@ export const messages = {
     "W rozmowie głosowej zacznij mówić, gdy agent odpowiada, aby zatrzymać odpowiedź. Agent wtedy Cię słucha. Krótki dźwięk nie przerywa odpowiedzi. Działa ze słuchawkami lub z głośnikiem, gdy telefon potrafi usunąć echo.",
   "mobile.settings.voice.languages.title": "Preferowane języki",
   "mobile.settings.voice.languages.rowFooter":
-    "Modele, które dobrze znają te języki, są na stronach modeli na górze, jako sugerowane.",
+    "Modele, które dobrze znają te języki, są na stronach modeli na górze, jako sugerowane. GPT Live Voice też spodziewa się tych języków.",
   "mobile.settings.voice.languages.rowFooterDictation":
-    "Modele, które dobrze znają te języki, są na stronach modeli na górze, jako sugerowane. Język, w którym mówisz, ustawisz w opcji Język dyktowania.",
+    "Modele, które dobrze znają te języki, są na stronach modeli na górze, jako sugerowane. Język, w którym mówisz, ustawisz w opcji Język dyktowania. GPT Live Voice też spodziewa się tych języków.",
   "mobile.settings.voice.languages.search": "Szukaj języków",
   "mobile.settings.voice.languages.chosen": "Twoje języki",
   "mobile.settings.voice.languages.all": "Wszystkie języki",
@@ -741,7 +741,7 @@ export const messages = {
   "mobile.settings.agents.agentLabel": "{setting}: {agent}",
   "mobile.settings.agents.steer": "Kieruj agentami podczas pracy",
   "mobile.settings.agents.steerFooter":
-    "Nowe wiadomości dołączają do bieżącej pracy agenta, a nie do kolejki. W przypadku agentów, które tego nie obsługują, czekają w kolejce.",
+    "Nowe wiadomości dołączają do bieżącej pracy agenta, a nie do kolejki. W przypadku agentów, które tego nie obsługują, czekają w kolejce. Gdy agent pracuje nad prośbą innego agenta, twoja wiadomość czeka w kolejce.",
   "mobile.settings.agents.planCardFooter": "Przed długim zadaniem agent pokazuje swój plan.",
   "mobile.settings.agents.commitSection": "Commity Git",
   "mobile.settings.agents.commitCoAuthor": "Wymieniaj OpenBot w commitach",

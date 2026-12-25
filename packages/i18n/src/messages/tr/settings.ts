@@ -90,7 +90,8 @@ export const messages = {
   "settings.chatBackdrop.saveFailed": "Arka plan kaydedilmedi.",
   "settings.chatBackdrop.removeFailed": "Arka plan kaldırılmadı.",
   "settings.chatColor.title": "Sohbet rengi",
-  "settings.chatColor.description": "Mesaj balonlarınızı renklendirir. Sunucularınızdaki kişiler de görür.",
+  "settings.chatColor.description":
+    'Mesaj balonlarınızı renklendirir. Sunucularınızdaki kişiler de görür. "Yok" seçiliyse balonlarınız ajanın rengini alabilir.',
   "settings.chatColor.yours": "Sohbet renginiz",
   "settings.chatColor.agentLabel": "{name} sohbet rengi",
   "settings.chatColor.none": "Yok",
@@ -110,7 +111,7 @@ export const messages = {
   "settings.chatColor.blue": "Mavi",
   "settings.bubbleStyle.title": "Balonlarınız",
   "settings.bubbleStyle.description":
-    "Bir ajanla sohbette balonlarınız ajanın rengini alır. Bunu yalnızca siz görürsünüz.",
+    'Bir ajanla sohbette "Dolu" ve "Ton" sohbet renginizi kullanır. Renk "Yok" ise ajanın rengini kullanırlar. Bu stili yalnızca siz görürsünüz.',
   "settings.bubbleStyle.solid": "Dolu",
   "settings.bubbleStyle.tint": "Ton",
   "settings.bubbleStyle.classic": "Klasik",
@@ -177,7 +178,7 @@ export const messages = {
     "Bir mesajın yanında Tepki ver, Yanıtla ve Daha fazla seçeneklerini, mesajların arasında da saati gösterir. Kapalıyken tüm işlemler ve saat her mesajın altında görünür.",
   "settings.busyMessage.title": "Ajanları çalışırken yönlendir",
   "settings.busyMessage.description":
-    "Yeni mesajlar kuyruğa değil, ajanın mevcut işine eklenir. Bunu desteklemeyen ajanlarda kuyrukta bekler.",
+    "Yeni mesajlar kuyruğa değil, ajanın mevcut işine eklenir. Bunu desteklemeyen ajanlarda kuyrukta bekler. Ajan başka bir ajanın isteği üzerinde çalışırken mesajınız kuyrukta bekler.",
   "settings.agentDefaults.title": "Varsayılanlar",
   "settings.agentDefaults.description": "Bir ajan için değiştirmediğiniz sürece ajanlar bu varsayılanları izler.",
   "settings.agentDefaults.value": "Varsayılan: {value}",
@@ -960,6 +961,10 @@ export const messages = {
   "settings.voice.talkKey.recording": "Tuşlara basın…",
   "settings.voice.talkKey.refused": "Lütfen bir tuş daha ekleyin",
   "settings.voice.talkKey.reset": "Başa dön",
+  "settings.voice.talkKey.typesNote":
+    "Bu tuş metin yazar. İmleç bir metin kutusundayken konuşmayı başlatmaz. Ctrl gibi bir tuş daha ekleyin veya “Başa dön” düğmesine basın.",
+  "settings.voice.talkKey.pressesNote":
+    "Bu tuş metin yazar ve düğmelere basar. İmleç bir metin kutusunda veya bir düğmedeyken konuşmayı başlatmaz. Ctrl gibi bir tuş daha ekleyin veya “Başa dön” düğmesine basın.",
   "settings.tab.keyboard.title": "Klavye",
   "settings.tab.keyboard.description": "Bu cihazdaki klavye kısayollarını değiştirin.",
   "settings.tab.readAloud.title": "Sesli okuma",
@@ -1062,7 +1067,8 @@ export const messages = {
   "settings.voice.language.lomasubThaiOnly":
     "Lomasub-open yalnızca Taycayı tanır. Bir dil belirlemek için Whisper, Cohere veya ElevenLabs kullanın.",
   "settings.voice.languages.title": "Tercih edilen diller",
-  "settings.voice.languages.description": "Bu dilleri iyi bilen modeller, önerilen olarak en üstte gösterilir.",
+  "settings.voice.languages.description":
+    "Bu dilleri iyi bilen modeller, önerilen olarak en üstte gösterilir. Codex canlı ses de bu dilleri duymayı bekler.",
   "settings.voice.languages.edit": "Tercih edilen dilleri düzenle",
   "settings.voice.languages.dialogDescription": "OpenBot bu dilleri en iyi bilen konuşma modellerini önerir.",
   "settings.voice.languages.search": "Dil ara",

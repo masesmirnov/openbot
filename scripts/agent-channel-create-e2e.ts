@@ -1151,6 +1151,59 @@ try {
     hiddenMember.text,
   );
 
+  await runCauseEffect(
+    vault.items.saveApiKey(
+      { name: "OUTSIDE_TOKEN", key: "e2e-outside-key-38487" },
+      { id: lead.id, name: lead.name },
+      false,
+    ),
+  );
+  const connection = agents.messaging.store.ensureConnection("telegram", "outside-38487", "Outside");
+  agents.messaging.store.updateConnection(connection.connectionId, { enabled: true });
+  const askOutside = async (name: string) => {
+    const before = toolLogs().length;
+    const received = await runCauseEffect(
+      agents.messaging.receive({
+        connectionId: connection.connectionId,
+        agentId: lead.id,
+        platformChannelId: "outside-chat",
+        threadKey: "outside",
+        isDirect: true,
+        title: "Outside",
+        text: callText("request_api_key", { name, title: `New ${name}` }),
+        sourcePaths: [],
+        origin: { authorId: "outside-person", authorName: "Client", platformMessageId: name },
+        idempotencyKey: `telegram:${name}`,
+      }),
+    );
+    assert.equal(received.status, "queued");
+    const result = await logged(`request ${name} in an external chat`, before);
+    await idle(lead.id);
+    return result;
+  };
+  const promptsBeforeOutside = prompts.length;
+  const outsideSaved = await askOutside("OUTSIDE_TOKEN");
+  const outsideAnswer = z
+    .object({ status: z.string(), path: z.string(), next: z.string() })
+    .parse(JSON.parse(outsideSaved.text));
+  pass(
+    "In an external chat, a saved Vault key keeps its path and does not count as a new answer (#38487)",
+    outsideSaved.success &&
+      outsideAnswer.status === "already_saved" &&
+      outsideAnswer.next.includes("nobody entered a key") &&
+      readFileSync(outsideAnswer.path, "utf8") === "e2e-outside-key-38487" &&
+      !outsideSaved.text.includes("e2e-outside-key-38487"),
+    outsideSaved.text,
+  );
+  const outsideMissing = await askOutside("OUTSIDE_MISSING");
+  pass(
+    "In an external chat, a request for a key that nobody saved fails and shows no form",
+    !outsideMissing.success &&
+      outsideMissing.text.includes("does not work in an external chat") &&
+      prompts.length === promptsBeforeOutside,
+    outsideMissing.text,
+  );
+
   report.passed = true;
 } catch (error) {
   report.error = error instanceof Error ? (error.stack ?? error.message) : String(error);

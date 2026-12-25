@@ -147,6 +147,7 @@ export const messages = {
   "mobile.workflow.step.gone": "Deze stap staat nu niet meer in de workflow.",
   "mobile.workflow.step.agent": "Agent",
   "mobile.workflow.step.agentHint": "De agent voert de taak uit met de uitvoer van de stap ervoor.",
+  "mobile.workflow.step.runInThread": "Uitvoeren in een aparte thread",
   "mobile.workflow.step.noAgents": "Deze server heeft geen agents die je kunt gebruiken.",
   "mobile.workflow.step.task": "Taak",
   "mobile.workflow.step.model": "Model",
@@ -244,6 +245,9 @@ export const messages = {
   "mobile.workflow.run.hideOutput": "Uitvoer verbergen",
   "mobile.workflow.run.answerYes": "Antwoord: ja",
   "mobile.workflow.run.answerNo": "Antwoord: nee",
+  "mobile.workflow.run.startWaitRetry": "{provider} is niet gestart. OpenBot probeert het om {time} opnieuw.",
+  "mobile.workflow.run.startWaitNotReady":
+    "{provider} is niet klaar voor gebruik. Deze stap start zodra {provider} klaar is. Open Aanbieders op de computer waarop OpenBot draait om dit te controleren.",
   "mobile.workflow.run.inputShortened": "De invoer was te lang. Deze stap kreeg niet alles.",
   "mobile.workflow.run.approve": "Goedkeuren",
   "mobile.workflow.run.decline": "Afwijzen",

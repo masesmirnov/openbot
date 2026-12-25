@@ -8,13 +8,18 @@ import type {
   WorkflowNotificationOpenedEvent,
 } from "@openbot/contracts/ipc";
 import { LOCAL_SERVER_ID } from "@openbot/contracts/ipc";
+import { classifyFailure } from "@openbot/telemetry";
+import { MAIN_THREAD_ID } from "@openbot/ui/features/conversation/threads/thread-types";
 import { currentText } from "@openbot/ui/text";
 import { onSettled } from "solid-js";
 import { actionToast } from "../../action-toast";
 import { desktopAnalytics } from "../../analytics";
 import { appPort } from "../../app-port";
+import { useNavigation } from "../../navigation";
 import { usePlatform } from "../../platform";
 import { createSimpleContext } from "../../simple-context";
+import { useTurns } from "../../turns";
+import { agentTakeoverTabIds } from "../agents/agent-thread-attention";
 import { useAgents } from "../agents/agents-context";
 import { cancelChatLinkRequest, requestChatLink, setChatLinkOpener } from "../chat-links/chat-link-requests";
 import { useConversationController } from "../conversation/conversation-controller-context";
@@ -34,7 +39,7 @@ const ServerSelection = createSimpleContext({
   name: "Server selection",
   init: () => {
     const { servers, setServers, beginServerSelection, hostStatus } = useServers();
-    const { pendingInviteUrl, setPendingInviteUrl, saveSetup } = useSetup();
+    const { pendingInviteUrl, setPendingInviteUrl, setJoiningServer, saveSetup } = useSetup();
     const { setSkillsMarketplaceOpen } = useSettings();
     const { disconnectRemoteDesktopWorkspace } = useRemoteDesktop();
     const {
@@ -48,7 +53,9 @@ const ServerSelection = createSimpleContext({
       serverOpenTiming,
     } = useServerSwitch();
     const { agentList, agentSetupOpen, creatingAgent } = useAgents();
-    const { stopComposerTyping } = useConversationController();
+    const { stopComposerTyping, setBrowserTakeoverPageRequest } = useConversationController();
+    const { pendingPrompts } = useTurns();
+    const { selectAgent } = useNavigation();
     const { setDirectTyping } = useDirectMessages();
     const { secondaryWindow } = usePlatform();
     const windowPage = useWindowPage();
@@ -151,8 +158,22 @@ const ServerSelection = createSimpleContext({
       setSkillsMarketplaceOpen(false);
     }
 
+    function waitingBrowserTabOf(event: NotificationOpenedEvent): string | undefined {
+      const takeovers = Object.values(pendingPrompts()).flatMap((prompt) =>
+        prompt?.type === "browser-takeover-requested" && prompt.request.threadId === event.threadId
+          ? [prompt.request]
+          : [],
+      );
+      return agentTakeoverTabIds(agentList(), takeovers)[event.agentId];
+    }
+
     async function openNotifiedAgent(event: NotificationOpenedEvent): Promise<void> {
       const onServer = servers().find((server) => server.active)?.id === event.serverId;
+      const waitingTabId = onServer && !event.channelId ? waitingBrowserTabOf(event) : undefined;
+      if (waitingTabId && selectAgent(event.agentId, MAIN_THREAD_ID)) {
+        setBrowserTakeoverPageRequest({ agentId: event.agentId, tabId: waitingTabId });
+        return;
+      }
       if (!onServer && !(await selectServer(event.serverId, false))) return;
       if (event.channelId) {
         setPendingChannelSelection(event.channelId);
@@ -284,8 +305,20 @@ const ServerSelection = createSimpleContext({
     }
 
     async function joinRemoteDuringSetup(input: { inviteUrl: string }, provider: AgentProviderId): Promise<void> {
-      await joinServer(input);
-      await saveSetup(provider);
+      const previousServerId = servers().find((server) => server.active)?.id;
+      setJoiningServer(true);
+      try {
+        await joinServer(input);
+        await saveSetup(provider);
+      } catch (error) {
+        if (servers().find((server) => server.active)?.id !== previousServerId)
+          actionToast.error(currentText().t("onboarding.setup.saveFailed"), {
+            report: { operation: "team", source: "action", cause_code: classifyFailure(error) },
+          });
+        throw error;
+      } finally {
+        setJoiningServer(false);
+      }
     }
 
     async function serverAnswers(serverId: string): Promise<boolean> {

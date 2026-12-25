@@ -119,7 +119,7 @@ serveFakeAcpAgent(
     initialize: (request, peer) =>
       peer.reply(request, {
         protocolVersion: 1,
-        agentInfo: { name: "stall", version: "1.0.0" },
+        agentInfo: { name: "stall", version: "2.4.5" },
         agentCapabilities: { loadSession, ...sessionCapabilities },
         authMethods: [],
       }),
@@ -239,6 +239,16 @@ serveFakeAcpAgent(
         peer.say(sessionId, "working");
         setTimeout(() => {
           peer.say(sessionId, ", done");
+          peer.reply(request, { stopReason: "end_turn" });
+        }, quietMs);
+        return;
+      }
+      if (text === "hidden-wait") {
+        const toolCallId = "background-job-1";
+        peer.update(sessionId, openStep(toolCallId, "`long-job.sh &`", "execute"));
+        peer.update(sessionId, { sessionUpdate: "tool_call_update", toolCallId, status: "completed" });
+        setTimeout(() => {
+          peer.say(sessionId, "job done");
           peer.reply(request, { stopReason: "end_turn" });
         }, quietMs);
         return;

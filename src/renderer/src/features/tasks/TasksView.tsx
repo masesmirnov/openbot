@@ -10,6 +10,7 @@ import type {
   AgentTasksSnapshot,
   AttachmentDataInput,
   AttachmentSummary,
+  AvatarColor,
   ConversationSnapshot,
   DraftAttachment,
   ResponseStyle,
@@ -62,6 +63,7 @@ import { droppedFiles } from "../conversation/dropped-files";
 import { classicThreadRows, naturalThreadRows } from "../conversation/narration-rows";
 import { importPastedFiles, type PastePreview, pastePreviewTracker } from "../conversation/stores/composer-actions";
 import { createThreadQuestionCard } from "../conversation/ThreadQuestionCard";
+import { linesUntilTrace, type TurnStepLines } from "../conversation/turn-step-lines";
 import { createTurnSteps } from "../conversation/turn-steps";
 import { createTurnStreamHold } from "../conversation/turn-stream-hold";
 import { useTurnTrace } from "../conversation/turn-trace";
@@ -121,7 +123,9 @@ interface TasksViewProps {
   waitsForAnswer?: ((task: AgentTask) => boolean) | undefined;
   onOpenInChat?: ((task: AgentTask) => void) | undefined;
   sendShortcut?: SendShortcut | undefined;
+  ownChatColor?: AvatarColor | undefined;
   responseStyle?: ResponseStyle | undefined;
+  turnStepLines?: TurnStepLines | undefined;
 }
 
 interface PendingStart {
@@ -765,9 +769,10 @@ export function TasksView(props: TasksViewProps) {
       onSelectAgent: () => undefined,
       onOpenLink: (url) => props.onOpenLink(url),
     });
+    const stepLines = createMemo(() => linesUntilTrace(props.turnStepLines, messages, hosted()?.activeTurnId));
     const turnSteps = createTurnSteps({
       messages: () => messages,
-      lines: () => undefined,
+      lines: stepLines,
       activeTurnId: () => hosted()?.activeTurnId,
       shownRows: shownMessages,
     });
@@ -854,6 +859,7 @@ export function TasksView(props: TasksViewProps) {
               limit={state.snapshots[task()?.agentId ?? ""]?.limit ?? 1}
               agent={agent()}
               bubbleStyle={bubbleStyle()}
+              ownChatColor={props.ownChatColor}
               responseStyle={props.responseStyle}
               agents={props.agents}
               messages={shownMessages()}

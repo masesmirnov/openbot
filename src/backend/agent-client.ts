@@ -64,6 +64,7 @@ export interface AgentClient {
   readonly cliVersion?: string;
   readonly contextCompaction?: "events" | "request" | "native" | "handoff" | "unsupported";
   readonly compactsOnDemand?: boolean;
+  cancelCompaction?(externalThreadId: string): Effect.Effect<void>;
   promptCacheTtlMs?(externalThreadId: string): number | null;
   contextWindow?(externalThreadId: string): number | null;
   autoCompactTokenLimit?(externalThreadId: string): number | null | undefined;
@@ -80,10 +81,12 @@ export interface AgentClient {
   readonly deferredMcpTools?: (externalThreadId: string) => boolean;
   readonly mcpToolsFixedAtStart?: (externalThreadId: string) => boolean;
   readonly threadOpen?: (externalThreadId: string) => boolean;
+  keepsEffort?(externalThreadId: string, model: string): boolean;
   readonly catalogAsMcpTools?: (model: string) => boolean;
   readonly toolCallRunsHiddenMcpTools?: (model: string) => boolean;
   readonly quietAnswerMarker?: (externalThreadId: string) => boolean;
   readonly openCodeExecute?: (model: string) => boolean;
+  readonly skillFolders?: (model: string) => readonly string[];
   readonly sessionMcpServerName?: (config: McpServerConfig, cwd: string) => string;
   readonly holdsRetiredMcpServers?: () => boolean;
   readonly imageInput?: (externalThreadId: string) => boolean;
@@ -93,6 +96,7 @@ export interface AgentClient {
   readonly handOverCutAnswers?: () => void;
   readonly runsBackgroundWork?: () => boolean;
   readonly backgroundWorkThreads?: () => readonly string[];
+  readonly turnsWithOpenWork?: () => readonly string[];
   runsTurn?(externalThreadId: string, turnId: string): boolean;
   unsentPrompt?(externalThreadId: string): UnsentPrompt | null;
   runsTypedCommand?(externalThreadId: string, text: string): Effect.Effect<boolean>;
@@ -112,6 +116,7 @@ export interface AgentClient {
   stop(): Effect.Effect<void, ProviderClientOperationError>;
   markTurnsStoppedForShutdown?(): void;
   releaseThread?(externalThreadId: string, resumes?: boolean): Effect.Effect<void, ProviderClientOperationError>;
+  forgetBackgroundStop?(externalThreadId: string): void;
   refreshAppTools?(externalThreadId: string): Effect.Effect<void>;
   callRelayedMcpTool?(
     externalThreadId: string,
@@ -130,6 +135,7 @@ export interface AgentClient {
   wakesAfterBackgroundWork?(externalThreadId: string): Effect.Effect<boolean, ProviderClientOperationError>;
   waitsOnBackgroundSubagent?(externalThreadId: string): Effect.Effect<boolean, ProviderClientOperationError>;
   wakeAfterLostWork?(externalThreadId: string): Effect.Effect<void, ProviderClientOperationError>;
+  skipLostWorkWake?(externalThreadId: string): void;
   archiveEndsWork?(externalThreadId: string): Effect.Effect<boolean, ProviderClientOperationError>;
   archiveThread?(externalThreadId: string): Effect.Effect<void, ProviderClientOperationError>;
   deleteThread?(externalThreadId: string): Effect.Effect<void, ProviderClientOperationError>;
@@ -196,6 +202,13 @@ export class ProviderSessionBusyError extends ProviderTurnActiveError {
   constructor(providerName: string) {
     super(providerName);
     this.message = sourceText("error.provider.acpSessionBusy", { provider: providerName });
+  }
+}
+
+export class MuseSessionInUseError extends Error {
+  readonly providerName = "Muse Code";
+  constructor() {
+    super(sourceText("error.provider.museSessionInUse"));
   }
 }
 
@@ -319,12 +332,19 @@ const KILLED_BY_SYSTEM = /\(signal SIGKILL\)/u;
 const ILLEGAL_INSTRUCTION = /\(signal SIGILL\)/u;
 const GROK_DEFAULT_MODEL_NOT_ALLOWED =
   /\(your default\) isn't allowed by allowed_models\b|\bNone of your models are allowed by allowed_models\b/u;
+const KIMI_GIT_BASH_MISSING =
+  /\bGit Bash was not found on this Windows host\b|\bkimi-cli on Windows requires Git for Windows\b/u;
+
+export function reportsMissingKimiGitBash(output: string): boolean {
+  return KIMI_GIT_BASH_MISSING.test(output);
+}
 
 export function knownProcessExitText(error: AgentProcessExitError, redact: (text: string) => string): string | null {
   const detailed = error.withDetail(redact).message;
   if (OPENCODE_NEWER_DATABASE.test(detailed)) return sourceText("error.provider.opencodeDatabaseNewer");
   if (CODEX_STATE_BUSY.test(detailed)) return sourceText("error.provider.codexStateBusy");
   if (GROK_DEFAULT_MODEL_NOT_ALLOWED.test(detailed)) return sourceText("error.provider.grokDefaultModelNotAllowed");
+  if (reportsMissingKimiGitBash(detailed)) return sourceText("error.provider.kimiNeedsGit");
   if (KILLED_BY_SYSTEM.test(error.message) && hasZeroRealtimeLimit())
     return sourceText("error.provider.realtimeLimitZero");
   if (reportsMissingProcessorFeature(detailed, ILLEGAL_INSTRUCTION.test(error.message)))

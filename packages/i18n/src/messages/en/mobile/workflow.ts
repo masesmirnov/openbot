@@ -144,6 +144,7 @@ export const messages = defineMessages("mobile.workflow", {
   "mobile.workflow.step.gone": "This step is not in the workflow now.",
   "mobile.workflow.step.agent": "Agent",
   "mobile.workflow.step.agentHint": "The agent does the task with the output of the step before it.",
+  "mobile.workflow.step.runInThread": "Run in a separate thread",
   "mobile.workflow.step.noAgents": "This server has no agents that you can use.",
   "mobile.workflow.step.task": "Task",
   "mobile.workflow.step.model": "Model",
@@ -238,6 +239,9 @@ export const messages = defineMessages("mobile.workflow", {
   "mobile.workflow.run.hideOutput": "Hide output",
   "mobile.workflow.run.answerYes": "Answer: yes",
   "mobile.workflow.run.answerNo": "Answer: no",
+  "mobile.workflow.run.startWaitRetry": "{provider} did not start. OpenBot tries again at {time}.",
+  "mobile.workflow.run.startWaitNotReady":
+    "{provider} is not ready. This step starts when {provider} is ready. To check it, open Providers on the computer that runs OpenBot.",
   "mobile.workflow.run.inputShortened": "The input was too long. This step did not get all of it.",
   "mobile.workflow.run.approve": "Approve",
   "mobile.workflow.run.decline": "Decline",

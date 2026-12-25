@@ -45,7 +45,12 @@ import type { CalendarCheck } from "../src/backend/follow-ups/calendar";
 import { DAY, FollowUpChangeError, HOUR, iso, MINUTE } from "../src/backend/follow-ups/policy";
 import type { ReviewInput, ReviewResult } from "../src/backend/follow-ups/review";
 import { FollowUps } from "../src/backend/follow-ups/service";
-import { type MailCheck, type PullCheck, reviewSchedule } from "../src/backend/follow-ups/sources";
+import {
+  followUpMemberActive,
+  type MailCheck,
+  type PullCheck,
+  reviewSchedule,
+} from "../src/backend/follow-ups/sources";
 import { FollowUpStore } from "../src/backend/follow-ups/store";
 import { MailboxStore } from "../src/backend/mailbox-store";
 import { OpenBotDatabase } from "../src/backend/openbot-database";
@@ -81,6 +86,7 @@ const localMember = "local-user:account-sam";
 let linkedMember: string | null = null;
 const other = "sam";
 const failures: string[] = [];
+const removed: string[] = [];
 let now = Date.parse("2027-01-04T06:59:00.000Z");
 let serial = 0;
 let permitted = true;
@@ -108,7 +114,7 @@ const secret = "synthetic-private-value";
 const redact = (value: string) => redactText(value.replaceAll(secret, "[redacted]"));
 const promise = "I will send the quote by 11:00 today.";
 
-function open(storage = database, local = true, chatQueue?: MailboxStore) {
+function open(storage = database, local = true, chatQueue?: MailboxStore, active?: (member: string) => boolean) {
   const service = new FollowUps({
     database: storage,
     agents: () => agents,
@@ -120,12 +126,15 @@ function open(storage = database, local = true, chatQueue?: MailboxStore) {
     redact,
     arm: () => {},
     failed: () => failures.push("internal"),
+    removedUnreadable: (entries) => removed.push(...entries.map(({ list, position }) => `${list}[${position}]`)),
     sources: {
-      active: (member) =>
-        (member === owner && ownerActive) ||
-        member === other ||
-        member === SIGNED_OUT_CHANNEL_MEMBER_ID ||
-        (member === localMember && !linkedMember),
+      active:
+        active ??
+        ((member) =>
+          (member === owner && ownerActive) ||
+          member === other ||
+          member === SIGNED_OUT_CHANNEL_MEMBER_ID ||
+          (member === localMember && !linkedMember)),
       memberAccountId: (member) => (member === linkedMember ? "account-sam" : null),
       canStart: () => local,
       canChat: () => permitted,
@@ -303,6 +312,12 @@ try {
   service.completed("ada", [original]);
   append("Invent a date.");
   assert.equal(snapshot().pending, 2);
+  const waiting = [{ id: "local", name: "Local", online: true, snapshot: snapshot(), failed: false }];
+  assert.equal(followUpSummary(waiting, "following").pending, 2);
+  assert.equal(followUpSummary(waiting, "history").pending, 0);
+  assert.equal(followUpSummary(waiting, "history").next, followUpSummary(waiting).next);
+  assert.equal(statusLine(), "Messages for your agent to check · 2");
+  pass("Messages that wait for a check name the agent, and History does not count them");
   assert.equal(snapshot(other).items.length, 0);
   assert.equal(service.nextDueAt(), iso(now + MINUTE));
   await fire();
@@ -3398,6 +3413,215 @@ try {
     pass("Proactivity activity names only the action, source, topic, level and count, never the item text or its IDs");
   } finally {
     controlsDb.close();
+  }
+  const damagedDb = new OpenBotDatabase(mkdtempSync(join(output, "damaged-")));
+  try {
+    await runCauseEffect(damagedDb.initialize());
+    damagedDb.replaceAgents("roster", agents, "agents.created");
+    now = Date.parse("2036-05-05T08:00:00.000Z");
+    permitted = true;
+    ownerActive = true;
+    spare = true;
+    failing = false;
+    due = null;
+    reviewHook = () => {};
+    reviewResult = () => undefined;
+    let host = open(damagedDb);
+    const ask = async (id: string, text: string) => {
+      const message: ConversationMessage = {
+        id,
+        author: "user",
+        source: "user",
+        status: "completed",
+        createdAt: iso(now),
+        text,
+        senderMember: { id: owner, name: owner },
+      };
+      damagedDb.appendConversationMessage({
+        agentId: "ada",
+        threadId: "main-ada",
+        message,
+        activeTurnId: null,
+        eventType: "message.created",
+      });
+      host.completed("ada", [message]);
+      for (let round = 0; round < 5 && host.list(owner).pending; round++) {
+        now += HOUR;
+        await runCauseEffect(host.processDue(new Date(now), () => true));
+      }
+    };
+    const row = (member = owner) =>
+      damagedDb.connection
+        .prepare("SELECT state_json, next_due_at FROM proactive_follow_ups WHERE member_id = ?")
+        .get(member);
+    const saved = (member = owner) => JSON.parse(String(row(member)?.state_json));
+    const damage = (state: unknown, member = owner) =>
+      damagedDb.connection
+        .prepare("UPDATE proactive_follow_ups SET state_json = ? WHERE member_id = ?")
+        .run(JSON.stringify(state), member);
+    const personal = { ...defaultFollowUpPreferences("Asia/Shanghai"), revision: 6 };
+    host.status(owner, personal);
+    await ask("damaged-1", "I will send the first quote to Sam.");
+    await ask("damaged-2", "I will call the printer about posters.");
+    await ask("damaged-3", "I will book the train to Berlin.");
+    const before = saved();
+    assert.equal(before.items.length, 3);
+    const [first, second, third] = before.items;
+    const shortDate = { ...second, item: { ...second.item, updatedAt: "2036-05-05T04:40:00Z" } };
+    const { messageId: _messageId, ...incompleteItem } = third.item;
+    const incomplete = { item: { ...incompleteItem, evidence: null }, mail: null, notified: false };
+    const brokenPost = { agentId: "ada", at: 5 };
+    damage({
+      ...before,
+      items: [first, shortDate, incomplete],
+      posts: [brokenPost],
+      cleared: { at: iso(now), items: [{ entry: incomplete, updatedAt: iso(now) }] },
+    });
+    failures.length = 0;
+    removed.length = 0;
+    host = open(damagedDb);
+    assert.equal(host.status(owner, { ...personal, revision: 7 }).ready, true);
+    assert.equal(host.serverStatus(owner).included, true);
+    assert.deepEqual(
+      host.list(owner).items.map((item) => item.id),
+      [first.item.id],
+    );
+    assert.equal(host.list(owner).preferences?.revision, 7);
+    assert.deepEqual(removed, ["items[1]", "items[2]", "posts[0]", "cleared.items[0]"]);
+    assert.equal(host.controls(owner).cleared, null);
+    assert.ok(!String(row()?.state_json).includes(third.item.title));
+    await ask("damaged-4", "I will order new business cards.");
+    assert.equal(host.list(owner).items.length, 2);
+    const pull = {
+      agentId: "ada",
+      messageId: "damaged-1",
+      at: iso(now),
+      repo: "example/project",
+      number: 14,
+      nextCheck: iso(now),
+      lastFailure: null,
+    };
+    const damagedUndo = { ...first, previous: { item: shortDate.item, notified: false } };
+    const current = saved();
+    const stored = new FollowUpStore(damagedDb, (entries) =>
+      removed.push(...entries.map(({ list, position }) => `${list}[${position}]`)),
+    );
+    damage({
+      ...current,
+      items: current.items.with(1, damagedUndo),
+      unwatched: [{ pull, items: [first, incomplete], at: iso(now) }],
+      cleared: { at: iso(now), items: [{ entry: damagedUndo, updatedAt: iso(now) }] },
+    });
+    const repaired = stored.read(owner);
+    assert.deepEqual(
+      repaired?.items.map(({ item, previous }) => [item.id, previous]),
+      current.items.map(({ item }: { item: { id: string } }) => [item.id, undefined]),
+    );
+    assert.deepEqual(
+      repaired?.unwatched?.map((entry) => [entry.pull.number, entry.items.map(({ item }) => item.id)]),
+      [[14, [first.item.id]]],
+    );
+    assert.deepEqual(
+      repaired?.cleared?.items.map(({ entry }) => entry.item.id),
+      [first.item.id],
+    );
+    assert.deepEqual(removed.splice(4), ["items[1]", "unwatched[0]", "cleared.items[0]"]);
+    host = open(damagedDb);
+    assert.equal(host.list(owner).items.length, 2);
+    assert.equal(removed.length, 4);
+    assert.deepEqual(failures, []);
+    pass("Only the unreadable parts of saved items are removed, one time, and every other item and action still works");
+
+    host.status(owner, { ...personal, revision: 8 });
+    host.status(other, { ...personal, revision: 1 });
+    const unusable = { ...saved(), settings: { enabled: "yes" } };
+    damage(unusable);
+    damagedDb.connection
+      .prepare("UPDATE proactive_follow_ups SET next_due_at = ? WHERE member_id = ?")
+      .run(iso(now - MINUTE), owner);
+    failures.length = 0;
+    await runCauseEffect(host.processDue(new Date(now), () => true));
+    assert.equal(row()?.next_due_at, iso(now + HOUR));
+    assert.deepEqual(saved(), unusable);
+    assert.deepEqual(failures, ["internal"]);
+    assert.throws(() => host.list(owner));
+    assert.equal(host.serverStatus(other).included, true);
+    pass("A record with unreadable settings waits one hour for its next check and stays unchanged");
+  } finally {
+    damagedDb.close();
+  }
+  const accountlessDb = new OpenBotDatabase(mkdtempSync(join(output, "accountless-")));
+  try {
+    await runCauseEffect(accountlessDb.initialize());
+    accountlessDb.replaceAgents("roster", agents, "agents.created");
+    now = Date.parse("2037-05-05T08:00:00.000Z");
+    failures.length = 0;
+    const guestId = SIGNED_OUT_CHANNEL_MEMBER_ID;
+    const hostRule = (actorId: string, accountlessServer: boolean) => (member: string) =>
+      followUpMemberActive(member, actorId, member === owner ? { disabled: false } : null, accountlessServer);
+    const say = (server: FollowUps, id: string, text: string, sender?: string) => {
+      const message: ConversationMessage = {
+        id,
+        author: "user",
+        source: "user",
+        status: "completed",
+        createdAt: iso(now),
+        text,
+        ...(sender ? { senderMember: { id: sender, name: sender } } : {}),
+      };
+      accountlessDb.appendConversationMessage({
+        agentId: "ada",
+        threadId: "main-ada",
+        message,
+        activeTurnId: null,
+        eventType: "message.created",
+      });
+      server.completed("ada", [message]);
+    };
+    const check = async (server: FollowUps) => {
+      const before = requests.length;
+      for (let round = 0; round < 3; round++) {
+        now += HOUR;
+        await runCauseEffect(server.processDue(new Date(now), () => true));
+      }
+      return requests.slice(before).flatMap((request) => request.sources.map(({ signal }) => signal.messageId));
+    };
+    const savedGuest = () => new FollowUpStore(accountlessDb).read(guestId);
+
+    const signedIn = open(accountlessDb, true, undefined, hostRule(owner, false));
+    say(signedIn, "signed-in-script", "I will send the signed-in report today.");
+    assert.deepEqual(await check(signedIn), []);
+    assert.equal(savedGuest(), null);
+
+    const signedOut = open(accountlessDb, true, undefined, hostRule(guestId, false));
+    say(signedOut, "guest-1", "I will send the guest report today.");
+    assert.deepEqual(await check(signedOut), ["guest-1"]);
+    say(signedOut, "guest-2", "I will call the printer about posters.");
+    assert.deepEqual(
+      savedGuest()?.pending.map(({ messageId }) => messageId),
+      ["guest-2"],
+    );
+
+    const extra = open(accountlessDb, true, undefined, hostRule(guestId, true));
+    extra.reconcile();
+    say(extra, "script-1", "I will book the train to Berlin.");
+    assert.equal(extra.chatGuidance("ada", "main-ada", undefined, "I will send the quote by 17:00 today."), null);
+    assert.deepEqual(await check(extra), []);
+    assert.deepEqual(
+      savedGuest()?.pending.map(({ messageId }) => messageId),
+      ["guest-2"],
+    );
+    assert.equal(savedGuest()?.items.length, 1);
+    say(extra, "owner-1", "I will order new business cards.", owner);
+    assert.deepEqual(await check(extra), ["owner-1"]);
+    assert.deepEqual(
+      extra.list(owner).items.map(({ messageId }) => messageId),
+      ["owner-1"],
+    );
+    assert.deepEqual(failures, []);
+    pass("A server with no account reviews only messages from its members. A signed-out desktop keeps its own reviews");
+  } finally {
+    accountlessDb.close();
   }
   writeFileSync(
     join(output, "report.json"),

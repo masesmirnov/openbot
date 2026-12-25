@@ -288,6 +288,8 @@ export const messages = {
     "このサーバーは GPT Live Voice に対応していません。サーバーを実行しているコンピューターの OpenBot を更新してください。",
   "mobile.chat.liveVoice.gptFailed": "GPT Live Voice を開始できませんでした。ミュートを解除して再試行してください。",
   "mobile.chat.liveVoice.gptEnded": "GPT Live Voice が停止しました。ミュートを解除すると再開します。",
+  "mobile.chat.liveVoice.wordsKept":
+    "最後の言葉はエージェントに届きませんでした。そのチャットのメッセージ欄に残っています。",
   "mobile.chat.liveVoice.gptFailedTitle": "GPT Live Voice を開始できませんでした",
   "mobile.chat.liveVoice.gptEndedTitle": "GPT Live Voice が停止しました",
   "mobile.chat.liveVoice.gptMicrophoneOff":
@@ -347,7 +349,7 @@ export const messages = {
   "mobile.chat.sideQuestion.send": "サイド質問を送信",
   "mobile.chat.sideQuestion.emptyTitle": "このチャットについて質問",
   "mobile.chat.sideQuestion.emptyBody":
-    "{name} はこのチャットを読んで回答します。ここでのやり取りはチャットに追加されません。",
+    "{name} はこのチャットを読んで回答します。ここでのやり取りはチャットに追加されません。これらの質問と回答は一時的なもので、OpenBot には保存されません。",
   "mobile.chat.sideQuestion.error": "エージェントが応答しませんでした。質問は下の入力欄に戻されました。",
   "mobile.chat.sideQuestion.delete": "サイド質問を削除",
   "mobile.chat.sideQuestion.deleteTitle": "このサイド質問を削除しますか？",
@@ -572,6 +574,7 @@ export const messages = {
   "mobile.chat.reply.to": "返信先: {text}",
   "mobile.chat.reply.attachment": "添付ファイル",
   "mobile.chat.reply.unavailable": "メッセージを利用できません",
+  "mobile.chat.reply.stillWorking": "まだ作業中です",
   "mobile.chat.question.inputRequired": "入力が必要です。{question}",
   "mobile.chat.activity.waitingForAnswer": "回答を待っています",
   "mobile.chat.activity.waitingForApproval": "承認を待っています",
@@ -706,6 +709,10 @@ export const messages = {
   "mobile.chat.queue.deleteMessage": "エージェントはこのメッセージを受け取りません。",
   "mobile.chat.queue.keep": "残す",
   "mobile.chat.queue.editedElsewhere": "別のデバイスがこのメッセージを編集しています。",
+  "mobile.chat.queue.waitsForAgent": "別のエージェントを待機中",
+  "mobile.chat.queue.waitsForRoutine": "ルーティンを待機中",
+  "mobile.chat.queue.waitsForRoutineReason": "ルーティンを実行中のため、メッセージはキューで待ちます。",
+  "mobile.chat.queue.waitsForAgentReason": "別のエージェントの依頼を実行中のため、メッセージはキューで待ちます。",
   "mobile.chat.queue.steerNeedsTurn": "方向を指示するには、実行中のターンが必要です。",
   "mobile.chat.queue.sendNowNeedsTurn": "今すぐ送信するには、実行中のターンが必要です。",
   "mobile.chat.queue.stillHoldingTitle": "メッセージはまだ保留中です",
@@ -747,6 +754,7 @@ export const messages = {
   "mobile.chat.threads.draftNote":
     "最初のメッセージで新しいスレッドが始まります。{name} とのメインチャットは変わりません。",
   "mobile.chat.threads.draftPlaceholder": "{name} との新しいスレッド",
+  "mobile.chat.threads.modelScope": "このスレッドのみ",
   "mobile.chat.threads.rename": "名前を変更",
   "mobile.chat.threads.renameTitle": "スレッド名を変更",
   "mobile.chat.threads.renameSave": "保存",

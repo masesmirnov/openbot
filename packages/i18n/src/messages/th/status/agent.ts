@@ -15,6 +15,7 @@ export const messages = {
   "status.agent.mcpConsentAllowOnceDetail": "อนุญาตคำขอนี้ของ {name}",
   "status.agent.mcpConsentAllowAlways": "อนุญาตเสมอ",
   "status.agent.mcpConsentAllowAlwaysDetail": "จดจำสิทธิ์นี้สำหรับคำขอของ {name} ครั้งต่อไป",
+  "status.agent.mcpConsentAllowAlwaysToolDetail": "ไม่ต้องถามอีกสำหรับเครื่องมือนี้ เครื่องมืออื่นของ {name} อาจยังถามอยู่",
   "status.agent.mcpConsentDecline": "ไม่อนุญาต",
   "status.agent.mcpConsentDeclineDetail": "การเข้าถึงยังถูกบล็อกอยู่",
   "status.agent.planApprovalHeader": "อนุมัติแผน",
@@ -29,6 +30,8 @@ export const messages = {
   "status.agent.modelSwitchedForLimit": "ถึงขีดจำกัดการใช้งานแล้ว สลับไปใช้ {model}",
   "status.agent.modelSwitchedForLimitStartedWork":
     "ถึงขีดจำกัดการใช้งานหลังจากเริ่มงานแล้ว จึงทำงานต่อด้วย {model} ซึ่งเป็นโมเดลแรกที่ใช้ได้ในลำดับโมเดลสำรอง",
+  "status.agent.modelSwitchedForLowUsage": "{previous} เหลือการใช้งาน {percent}% หรือน้อยกว่า สลับไปใช้ {model}",
+  "status.agent.modelReturnedWithoutBackup": "ไม่มีโมเดลสำรองที่พร้อมใช้ สลับกลับไปใช้ {model}",
   "status.agent.modelReturnedAfterLimit": "ขีดจำกัดการใช้งานสิ้นสุดแล้ว สลับกลับไปใช้ {model}",
   "status.agent.modelTriedAfterLimit": "สลับกลับไปใช้ {model} เพื่อลองอีกครั้ง ผู้ให้บริการไม่ได้แสดงว่าขีดจำกัดการใช้งานสิ้นสุดแล้วหรือไม่",
   "status.agent.routineSkippedRunOpen": "ข้าม: การรันครั้งก่อนยังไม่เสร็จ",
@@ -103,6 +106,8 @@ export const messages = {
     "ย้าย {agents} ไปยังโปรไฟล์เบราว์เซอร์ {profile} เอเจนต์จะได้รับการลงชื่อเข้าใช้และคุกกี้ของโปรไฟล์นั้น แท็บที่เปิดอยู่จะปิด",
   "status.agent.commitCoAuthorOff": "หยุดเพิ่ม OpenBot เป็นผู้เขียนร่วมในคอมมิตของเอเจนต์ทั้งหมด",
   "status.agent.commitCoAuthorOn": "เพิ่ม OpenBot เป็นผู้เขียนร่วมในคอมมิตของเอเจนต์ทั้งหมดอีกครั้ง",
+  "status.agent.whatsappReadOnly":
+    "ตั้ง {place} เป็นอ่านอย่างเดียวบนหมายเลข WhatsApp {number} OpenBot ยังอ่านต่อ แต่จะไม่โพสต์หรือตอบที่นั่นอีก",
   "status.agent.browserProfileNew":
     "สร้างโปรไฟล์เบราว์เซอร์ใหม่ {profile} และย้าย {agents} ไปยังโปรไฟล์นั้น โปรไฟล์ใหม่ไม่มีการลงชื่อเข้าใช้ แท็บที่เปิดอยู่จะปิด",
   "status.agent.browserProfileShared":

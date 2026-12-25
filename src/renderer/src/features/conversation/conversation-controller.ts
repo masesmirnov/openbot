@@ -112,6 +112,7 @@ interface ConversationResources {
       }
     | undefined;
   voiceDisposed: boolean;
+  voiceLanguageDownloading: boolean;
   voiceRequestGeneration: number;
   filePreviewRequestGeneration: number;
   runtimeSettingsSaveTails: Map<string, Promise<boolean>>;
@@ -348,6 +349,7 @@ export function createStableConversationState(
     voiceThreadSend: false,
     voiceSubmitRequest: undefined,
     voiceDisposed: false,
+    voiceLanguageDownloading: false,
     voiceRequestGeneration: 0,
     filePreviewRequestGeneration: 0,
     runtimeSettingsSaveTails: new Map(),
@@ -531,6 +533,7 @@ export function createServerConversationState(keepSidePanelFiles = false) {
     splits: {},
     subagents: {},
     threads: {},
+    teammates: {},
   });
   const [sidePanelShown, setSidePanelShown] = createSignal(storedSidePanels.shown);
   if (keepSidePanelFiles) writeSidePanelsOnChange(sidePanels, rightPanels);
@@ -554,7 +557,6 @@ export function createServerConversationState(keepSidePanelFiles = false) {
   const [activeChatSearchIndex, setActiveChatSearchIndex] = createSignal(-1);
   const [chatSearchMessageIds, setChatSearchMessageIds] = createSignal<string[]>([]);
   const [chatSearchTotal, setChatSearchTotal] = createSignal(0);
-  const [hiddenAwaitingReplyIds, setHiddenAwaitingReplyIds] = createSignal<ReadonlySet<string>>(new Set());
   const [sideQuestions, setSideQuestions] = createStore<Record<string, SideQuestionState>>({});
   const [chatBrowserWindowBridges, setChatBrowserWindowBridges] = createSignal(0);
   const voiceSessions = createVoiceSessions();
@@ -608,8 +610,6 @@ export function createServerConversationState(keepSidePanelFiles = false) {
     setChatSearchMessageIds,
     chatSearchTotal,
     setChatSearchTotal,
-    hiddenAwaitingReplyIds,
-    setHiddenAwaitingReplyIds,
     sideQuestions,
     setSideQuestions,
     chatBrowserWindowBridges,

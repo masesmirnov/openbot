@@ -217,6 +217,12 @@ export const messages = {
   "connector.discord.connectInDiscord": "Discord で接続",
   "connector.discord.connectWaiting": "Discord を待っています。ブラウザーで認証を完了してください。",
   "connector.discord.connectFailed": "Discord との接続が完了しませんでした。下のボタンを選んでもう一度お試しください。",
+  "connector.messaging.pasteLinkLabel": "ブラウザーのページのリンク",
+  "connector.messaging.pasteLinkHint":
+    "ブラウザーから OpenBot が開きませんでしたか？そのページで「OpenBot を開く」、次に「リンクをコピー」を選び、ここにリンクを貼り付けてください。",
+  "connector.messaging.pasteLinkFinish": "接続を完了",
+  "connector.messaging.pasteLinkFailed":
+    "このリンクは使えませんでした。ブラウザーのページからもう一度リンクをコピーするか、このウィンドウを閉じて接続し直してください。",
   "connector.discord.agentStepTitle": "Discord Orchestrator を追加",
   "connector.discord.agentStepDescription":
     "この新しいエージェントは、{workspace} で @OpenBot に送られたすべてのメッセージに回答します。",
@@ -405,6 +411,8 @@ export const messages = {
     "すべての番号が切断されます。WhatsApp からエージェントに連絡できなくなります。",
   "connector.whatsapp.disconnectAllSummaryOrchestrator":
     "すべての番号が切断されます。WhatsApp Orchestrator とその会話は OpenBot から削除されます。",
+  "connector.whatsapp.disconnectAllSummaryKept":
+    "すべての番号が切断されます。会話と WhatsApp Orchestrator は OpenBot に残ります。エージェントが不要になったら削除できます。",
   "connector.whatsapp.rowAction": "{action}: {name}",
   "connector.whatsapp.ownNumber": "個人の番号",
   "connector.whatsapp.ownNumberDescription":
@@ -486,6 +494,8 @@ export const messages = {
     "OpenBot は {number} の WhatsApp からログアウトします。OpenBot がオフだった場合は、WhatsApp の「リンク済みデバイス」からもデバイスを削除してください。",
   "connector.whatsapp.disconnectEffect": "{number} からあなたのエージェントに連絡できなくなります。",
   "connector.whatsapp.removeEffectKept": "会話と WhatsApp Orchestrator は OpenBot に残ります。",
+  "connector.whatsapp.removeEffectKeptLast":
+    "会話と WhatsApp Orchestrator は OpenBot に残ります。エージェントが不要になったら削除できます。",
   "connector.whatsapp.removeEffectDeleted":
     "これが最後の番号のため、WhatsApp Orchestrator とその会話は OpenBot から削除されます。",
   "connector.whatsapp.keep": "リンクを維持",

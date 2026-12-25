@@ -370,6 +370,8 @@ export const messages = {
   "mobile.agent.runtime.accountApiKeyNumbered": "API anahtarı {number}",
   "mobile.agent.runtime.accountApiKey": "API anahtarı",
   "mobile.agent.runtime.accountUnsupported": "Bu ana makine uzak bir cihazdan ajan hesabını değiştiremez.",
+  "mobile.agent.record.model.agent": "Ajanla aynı ({model}, {effort})",
+  "mobile.agent.record.model.own": "Başka model",
   "mobile.agent.runtime.model": "Model",
   "mobile.agent.runtime.reasoning": "Muhakeme",
   "mobile.agent.runtime.effort.none": "Yok",
@@ -431,7 +433,12 @@ export const messages = {
     "{model}, {name} yazmaya başlamadan önce kullanım sınırına ulaşırsa {name} hangi modelin kullanılacağını size sorar.",
   "mobile.agent.backupModels.introAutomatic":
     "{model} kullanım veya harcama sınırına ulaşırsa {name} sıradaki ilk uygun modele geçer. {model} bir sağlayıcı hatasıyla başarısız olursa da {name} geçiş yapabilir.",
+  "mobile.agent.backupModels.introLowUsage":
+    "{model} için bir kullanım sınırının en fazla {percent} kadarı kaldığında {name} sonraki mesaja sıradaki ilk uygun modelle başlar. Sıfırlamadan sonra {model} modeline döner. {model} bir sağlayıcı hatasıyla başarısız olursa da {name} geçiş yapabilir.",
   "mobile.agent.backupModels.ask": "Değiştirmeden önce sor",
+  "mobile.agent.backupModels.switchAt": "Geçiş zamanı",
+  "mobile.agent.backupModels.switchAtLimit": "Sınırda",
+  "mobile.agent.backupModels.switchAtPercent": "{percent} kaldı",
   "mobile.agent.backupModels.order": "Sıra",
   "mobile.agent.backupModels.empty": "Sıra ayarlanmadı. {name} uygun her modeli sunar.",
   "mobile.agent.backupModels.add": "Yedek model ekle",
@@ -449,7 +456,7 @@ export const messages = {
     "Bir kullanım sınırı {name} işe başladıktan sonra onu durdurursa, {name} aynı işe sıradaki ilk kullanılabilir modelle devam eder. Sınır bittiğinde veya bir sağlayıcı hatasından 10 dakika sonra {model} modeline geri döner.",
   "mobile.agent.busyMessage.label": "Çalışırken",
   "mobile.agent.busyMessage.footer":
-    "Ajan çalışırken sizden veya başka bir ajandan gelen bir mesajın ne olacağı. Kuyruk, mesajı tur bitene kadar tutar. Yönlendir, mesajı tur sırasında ajana verir.",
+    "Ajan çalışırken sizden veya başka bir ajandan gelen bir mesajın ne olacağı. Kuyruk, mesajı tur bitene kadar tutar. Yönlendir, mesajı tur sırasında ajana verir. Ajan başka bir ajanın isteği üzerinde çalışırken mesajınız kuyrukta bekler.",
   "mobile.agent.busyMessage.queue": "Kuyruk",
   "mobile.agent.busyMessage.steer": "Yönlendir",
   "mobile.agent.busyMessage.hostDefaultQueue": "Ana makine varsayılanı (Kuyruk)",

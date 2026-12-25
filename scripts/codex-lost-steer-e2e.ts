@@ -48,6 +48,7 @@ let buffer = "";
 let threads = 0;
 let turns = 0;
 let items = 0;
+let refused = null;
 const heldTurns = new Map();
 const startedThreads = new Set();
 const toolCalls = new Map();
@@ -77,8 +78,19 @@ const askTeammate = (threadId, turnId) => {
   const request = control().request || { text: "TEAMMATE-REQUEST please check the report.", expectsReply: true };
   callTool(id, threadId, turnId, "openbot.send_message", { recipientAgentIds: [control().recipient], ...request });
 };
+const refuseTurn = (threadId, turnId) => {
+  const error = { message: "Duplicate function_call_output for call_id call_7. Each function_call must have exactly one matching function_call_output" };
+  write({ method: "error", params: { threadId, turnId, error, willRetry: false } });
+  write({ method: "turn/completed", params: { threadId, turn: { id: turnId, status: "failed", error } } });
+};
 const finishOnRelease = (threadId, turnId) => {
   const timer = setInterval(() => {
+    if (control().refuse && control().refuse !== refused) {
+      refused = control().refuse;
+      clearInterval(timer);
+      heldTurns.delete(threadId + "/" + turnId);
+      return refuseTurn(threadId, turnId);
+    }
     if (!control().release) return;
     clearInterval(timer);
     heldTurns.delete(threadId + "/" + turnId);
@@ -114,6 +126,7 @@ const answer = (message) => {
       userItem(threadId, turnId, params.input);
       const text = textOf(params.input);
       if (text.includes("ASK-TEAMMATE")) return askTeammate(threadId, turnId);
+      if (text.split("--- current message ---").pop().includes("RETRY-POISON")) return setTimeout(() => refuseTurn(threadId, turnId), 30);
       const first = !startedThreads.has(threadId);
       startedThreads.add(threadId);
       const mode = control().mode;
@@ -214,6 +227,15 @@ interface NewChatCase {
   order: string[];
 }
 
+interface RetriedTurnCase {
+  noteOutcome: string | null;
+  retryInput: string;
+  waitingWhileRetryRuns: string[];
+  steeredInChat: string[];
+  requesterResults: string[];
+  laterInputs: string[];
+}
+
 interface TeammateMessage {
   text: string;
   replyToMessageId?: string;
@@ -221,11 +243,15 @@ interface TeammateMessage {
 }
 
 const OWN_TURN_REQUEST = "One more request.";
+const CHANNEL_CONTEXT_KEPT = /work in channels keeps its earlier context/;
 
 const report: {
   cases: CaseReport[];
   waits: WaitCase[];
   newChats: NewChatCase[];
+  retriedTurn?: RetriedTurnCase;
+  refusedMessage?: { starts: string[]; statuses: Record<string, string> };
+  refusedUserMessage?: { starts: string[]; statuses: string[] };
   requestResults?: { asker: string[]; colleague: string[] };
   passed: boolean;
   error?: string;
@@ -325,6 +351,7 @@ interface FakeControl {
   request?: TeammateMessage;
   newChatFor?: string;
   release?: boolean;
+  refuse?: string;
 }
 
 async function setControl(control: FakeControl): Promise<void> {
@@ -514,7 +541,7 @@ try {
   };
   await runCauseEffect(store.updateAgent({ agentId: recipient.id, allowNewChat: true }));
   const newChatAsked = (status: string) =>
-    waitFor("the start_new_chat result", () => toolResults().some((text) => text.includes(`"status":"${status}"`)));
+    waitFor("the start_new_chat result", () => toolResults().find((text) => text.includes(`"status":"${status}"`)));
   const reply = { replyToMessageId: result.messageId, text: "Here is what you need." };
   const resultsFor = (agentId: string) =>
     agents
@@ -551,7 +578,7 @@ try {
     if (turn === "new-chat") {
       await setControl({ mode: "teammate", newChatFor: recipient.id });
       await runCauseEffect(agents.sendMessage({ agentId: asker.id, text: "ASK-TEAMMATE now." }));
-      await newChatAsked("waiting");
+      assert.match(await newChatAsked("waiting"), CHANNEL_CONTEXT_KEPT, `${name}: channel work is not named`);
       await idle(asker.id);
     }
     const sent = await sendAs(asker.id, recipient.id, request);
@@ -577,6 +604,75 @@ try {
   await releaseAll();
 
   busyMessageMode = "steer";
+  const startedInputs = () =>
+    completeLines(readFileSync(logPath, "utf8"))
+      .filter(Boolean)
+      .map((line): unknown => JSON.parse(line))
+      .filter((entry) => getString(entry, "method") === "turn/start")
+      .map((entry) => JSON.stringify(getRecord(entry, "params")?.input).split("--- current message ---").at(-1) ?? "");
+  const queueTexts = (status: string) =>
+    agents.listQueue(recipient.id).deliveries.flatMap((item) => (item.status === status ? [item.text] : []));
+  const requestText = "HOLD-TURN for a request that the provider refuses.";
+  const noteText = "RETRY-NOTE use the other folder.";
+  const steeredText = "RETRY-STEERED message from the user.";
+  const waitingText = "RETRY-WAITING message from the user.";
+  await sendAs(colleague.id, recipient.id, { text: requestText });
+  await running(recipient.id);
+  const sentUserMessages: string[] = [];
+  for (const text of [waitingText, steeredText]) {
+    const sent = await runCauseEffect(agents.sendMessage({ agentId: recipient.id, text }));
+    const id = sent.deliveries[0]?.id;
+    assert(id, "retried turn: a user message has no delivery");
+    sentUserMessages.push(id);
+    await waitFor("the user message to wait", () => queueTexts("queued").includes(text));
+  }
+  const [, steeredId] = sentUserMessages;
+  assert(steeredId, "retried turn: the steered message has no delivery");
+  await runCauseEffect(
+    agents.steerQueuedMessage({
+      agentId: recipient.id,
+      deliveryId: steeredId,
+      expectedTurnId: await running(recipient.id),
+    }),
+  );
+  const note = await sendAs(asker.id, recipient.id, { text: noteText, expectsReply: false });
+  await idle(asker.id);
+  const beforeRetry = startedInputs().length;
+  await setControl({ mode: "teammate", refuse: "request" });
+  await waitFor("the retried turn", () => startedInputs().length > beforeRetry);
+  await setControl({ mode: "teammate" });
+  await running(recipient.id);
+  await waitFor("the running request", () => queueTexts("running").includes(requestText));
+  report.retriedTurn = {
+    noteOutcome: note.outcome,
+    retryInput: startedInputs()[beforeRetry] ?? "",
+    waitingWhileRetryRuns: queueTexts("queued"),
+    steeredInChat: (await runCauseEffect(agents.readConversation(recipient.id))).messages.flatMap(
+      ({ steered, text }) => (steered && text.startsWith("RETRY-") ? [text] : []),
+    ),
+    requesterResults: [],
+    laterInputs: [],
+  };
+  const { retriedTurn } = report;
+  await releaseAll();
+  retriedTurn.requesterResults = resultsFor(colleague.id).slice(-1);
+  retriedTurn.laterInputs = startedInputs()
+    .slice(beforeRetry + 1)
+    .filter((input) => input.includes("RETRY-"));
+  assert.equal(retriedTurn.noteOutcome, "steered", "retried turn: the note did not join the first turn");
+  for (const text of [requestText, noteText, steeredText])
+    assert.ok(retriedTurn.retryInput.includes(text), `retried turn: "${text}" is not in the new turn`);
+  assert.ok(!retriedTurn.retryInput.includes(waitingText), "retried turn: a message that only waited joined it");
+  assert.deepEqual(retriedTurn.waitingWhileRetryRuns, [waitingText], "retried turn: wrong messages wait");
+  assert.deepEqual(
+    [...retriedTurn.steeredInChat].sort(),
+    [noteText, steeredText],
+    "retried turn: the chat lost the mark of a steered message",
+  );
+  assert.deepEqual(retriedTurn.requesterResults, ["Teammate answered."], "retried turn: wrong result for the request");
+  assert.equal(retriedTurn.laterInputs.length, 1, "retried turn: OpenBot sent a joined message again");
+  assert.ok(retriedTurn.laterInputs[0]?.includes(waitingText), "retried turn: the waiting message did not run");
+
   await sendAs(asker.id, recipient.id, { ...reply, text: "HOLD-TURN for a follow-up request.", expectsReply: true });
   await running(recipient.id);
   const duringFollowUp = await runCauseEffect(
@@ -677,6 +773,7 @@ try {
         runCauseEffect(agents.sendMessage({ agentId: asker.id, text: "ASK-TEAMMATE now." })),
       );
       assert.match(asked.toolResult, /"status":"started"/, `${name}: the teammate's new chat did not start at once`);
+      assert.match(asked.toolResult, CHANNEL_CONTEXT_KEPT, `${name}: channel work is not named`);
     }
     await releaseAll();
     report.newChats.push({ name, toolResult, personTurnKept: null, order: [] });
@@ -688,8 +785,80 @@ try {
   );
   await releaseAll();
   report.newChats.push({ name: "task", toolResult, personTurnKept: null, order: [] });
-  assert.match(toolResult, /only from your own chat or a run of your own routine/, "task: no refusal");
+  assert.match(toolResult, /only from your own chat, a run of your own routine or a channel task/, "task: no refusal");
   assert.equal(await resets(), resetsBeforeTask, "task: a new chat started");
+
+  const healthyText = "HOLD-TURN for a request with a bad note.";
+  const poisonText = "RETRY-POISON note that the provider always refuses.";
+  await sendAs(colleague.id, recipient.id, { text: healthyText });
+  await running(recipient.id);
+  const poison = await sendAs(asker.id, recipient.id, { text: poisonText, expectsReply: false });
+  assert.equal(poison.outcome, "steered", "refused message: the note did not join the first turn");
+  await idle(asker.id);
+  const beforePoison = startedInputs().length;
+  await setControl({ mode: "teammate", refuse: "bad note" });
+  await waitFor("the request to start alone", () =>
+    startedInputs()
+      .slice(beforePoison)
+      .some((input) => input.includes(healthyText) && !input.includes(poisonText)),
+  );
+  await setControl({ mode: "teammate", release: true });
+  const statusOf = (text: string) =>
+    agents.listQueue(recipient.id).deliveries.findLast((item) => item.text === text)?.status ?? "missing";
+  await waitFor(
+    "the end of both messages",
+    () => ![healthyText, poisonText].some((text) => /^(queued|starting|running)$/.test(statusOf(text))),
+  );
+  report.refusedMessage = {
+    starts: startedInputs()
+      .slice(beforePoison)
+      .flatMap((input) => {
+        const names = [input.includes(healthyText) && "request", input.includes(poisonText) && "note"].filter(Boolean);
+        return names.length > 0 ? [names.join(" + ")] : [];
+      }),
+    statuses: { request: statusOf(healthyText), note: statusOf(poisonText) },
+  };
+  assert.deepEqual(report.refusedMessage.statuses, { request: "completed", note: "failed" });
+  assert.deepEqual(report.refusedMessage.starts.slice(0, 2), ["request + note", "request"]);
+  await waitFor("the end of the refused message's note", async () => {
+    const snapshot = await runCauseEffect(agents.readConversation(recipient.id));
+    return snapshot.activeTurnId === null;
+  });
+
+  const firstUserText = "HOLD-TURN for a user's request with a bad follow-up.";
+  const badUserText = "RETRY-POISON follow-up from the user.";
+  const laterUserText = "RETRY-LATER message from the same user.";
+  const reportedInputs = () =>
+    startedInputs().flatMap((input) => {
+      const names = [
+        input.includes(firstUserText) && "first",
+        input.includes(badUserText) && "bad",
+        input.includes(laterUserText) && "later",
+      ].filter(Boolean);
+      return names.length > 0 ? [names.join(" + ")] : [];
+    });
+  await setControl({ mode: "teammate" });
+  await runCauseEffect(agents.sendMessage({ agentId: recipient.id, text: firstUserText }));
+  await running(recipient.id);
+  await runCauseEffect(agents.sendMessage({ agentId: recipient.id, text: badUserText }));
+  await waitFor("the steered follow-up", () => statusOf(badUserText) === "running");
+  busyMessageMode = "queue";
+  await runCauseEffect(agents.sendMessage({ agentId: recipient.id, text: laterUserText }));
+  await waitFor("the later message to wait", () => statusOf(laterUserText) === "queued");
+  await setControl({ mode: "teammate", refuse: "bad user message" });
+  await waitFor(
+    "the user's request to start alone",
+    () => reportedInputs().filter((name) => name === "first").length > 1,
+  );
+  await setControl({ mode: "teammate", release: true });
+  const userTexts = [firstUserText, badUserText, laterUserText];
+  await waitFor(
+    "the end of the user's messages",
+    () => !userTexts.some((text) => /^(queued|starting|running)$/.test(statusOf(text))),
+  );
+  report.refusedUserMessage = { starts: reportedInputs(), statuses: userTexts.map(statusOf) };
+  assert.deepEqual(report.refusedUserMessage.statuses, ["completed", "failed", "completed"]);
+  assert.deepEqual(report.refusedUserMessage.starts, ["first", "first + bad + later", "first", "bad", "later"]);
   report.passed = true;
 } catch (error) {
   report.error = error instanceof Error ? (error.stack ?? error.message) : String(error);

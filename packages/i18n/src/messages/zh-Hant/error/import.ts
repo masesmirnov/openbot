@@ -49,6 +49,7 @@ export const messages = {
   },
   "error.import.onlyFullPaths":
     "匯出中的所有檔名都是完整的電腦路徑，因此無法匯入任何內容。請使用 OpenBot 匯出助手重新匯出。",
+  "error.import.transferChannelThreadsLeftOut": "{name} 的討論串不會轉移，只轉移其主聊天。",
   "error.import.transferFoldersLeftOut": "node_modules、.venv 和 .git 等資料夾不會包含在工作區檔案中。",
   "error.import.empty": "該匯出檔案是空的。",
   "error.import.remoteZipTooLarge": "要匯入到已加入的伺服器，匯出檔案必須是 100 MB 以內的 .zip。",
@@ -83,8 +84,12 @@ export const messages = {
   "error.import.transferModelMissing":
     "{name}：模型「{model}」在這裡暫不可用，因此該助手使用預設模型。待其供應商就緒後，請重新選擇該模型。",
   "error.import.transferSettingSkipped": "{name} 沒有匯入。{reason}",
+  "error.import.transferRoutineModelMissing":
+    "{name}：自動化任務「{routine}」的模型「{model}」在此處尚不可用，因此該任務使用智慧體的模型。",
   "error.import.transferRunsSkipped": "{name}：自動化任務「{routine}」的執行歷史未匯入。",
   "error.import.transferSharedSkillsSkipped": "無法讀取共享技能，因此檔案中不包含它們。",
+  "error.import.transferThreadModelMissing":
+    "{name}：討論串「{thread}」的模型「{model}」在此處尚不可用，因此該討論串使用智慧體的模型。",
   "error.import.transferSharedSkillsNotAdded": "無法將檔案中的共享技能新增到此伺服器。",
   "error.import.transferMemberPreferencesSkipped": {
     one: "無法儲存 {count} 位成員的選擇。",

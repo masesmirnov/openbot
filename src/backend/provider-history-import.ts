@@ -7,6 +7,7 @@ import {
 } from "@openbot/contracts/ipc";
 import { Duration, Effect } from "effect";
 import { generatedMediaKind } from "./agent/image-generation";
+import { isNoUpdateCallText } from "./agent/no-update-call-text";
 import { isHostNoteId } from "./agent/prompts";
 import {
   isFillerAnswer,
@@ -14,6 +15,7 @@ import {
   isNoUpdateAnswer,
   isNoUpdateToolCall,
   isRoutineNoUpdateLookalike,
+  isRoutinePlaceholderAnswer,
   isTextAnswer,
   keptQuietAnswer,
   quietNarration,
@@ -92,6 +94,7 @@ export interface ProviderHistoryImportInput {
   findMessageDelivery(messageId: string): DeliveryContext | null;
   redactModelText(text: string): string;
   quietRoutineDelivery(deliveryId: string): boolean;
+  noUpdateCallTextEndsRun?(deliveryId: string): boolean;
   quietTeammateThread?: boolean;
   continuesQuietRun?(delivery: DeliveryContext["delivery"]): boolean;
   skippableTaskReport?(deliveryId: string): boolean;
@@ -297,14 +300,15 @@ function importCompletedTurn(
   return Effect.gen(function* () {
     const answers = yield* routineTurnAnswers(input, fragment.turnId);
     const routine = fragment.status === undefined || fragment.status === "completed" ? answers.routine : "none";
-    const routineKeep = routine === "none" ? null : keptRoutineMessage(routine, input.provider);
+    const routineKeep =
+      routine === "none" ? null : keptRoutineMessage(routine, input.provider, answers.callTextEndsRun);
+    const routineRun = routine !== "none" && answers.routinesOnly;
     const hidesNoResponse =
-      answers.teammateUpdatesOnly ||
-      (routine !== "none" && answers.routinesOnly) ||
-      (yield* providerSync(() => selfStartedClaudeTurn(input, fragment)));
+      answers.teammateUpdatesOnly || routineRun || (yield* providerSync(() => selfStartedClaudeTurn(input, fragment)));
+    const withoutPlaceholder = withoutAnswer(routineRun ? isRoutinePlaceholderAnswer : isNoResponseRequestedAnswer);
     const keep = hidesNoResponse
       ? (message: ConversationMessage) =>
-          (routineKeep === null ? [message] : routineKeep(message)).flatMap(withoutNoResponseRequested)
+          (routineKeep === null ? [message] : routineKeep(message)).flatMap(withoutPlaceholder)
       : routineKeep;
     const liveTurnId =
       fragment.liveTurnId ??
@@ -444,6 +448,7 @@ function answerFlags() {
   let noResponse = false;
   let similar = false;
   let similarFiller = false;
+  let callText = false;
   return {
     add(item: ThreadItem) {
       if (item.type !== "agentMessage" || item.phase === "commentary" || !item.text || typeof item.text !== "string")
@@ -454,12 +459,13 @@ function answerFlags() {
         else similar = true;
       } else if (isNoResponseRequestedAnswer(item.text)) noResponse = true;
       else if (isFillerAnswer(item.text)) filler = true;
+      else if (isNoUpdateCallText(item.text)) callText = true;
       else report = true;
     },
-    summary(routinesOnly: boolean) {
+    summary(routinesOnly: boolean, callTextEndsRun: boolean) {
       return {
-        signaled: marker || similar || similarFiller || (routinesOnly && noResponse),
-        reported: report || (!routinesOnly && similar),
+        signaled: marker || similar || similarFiller || (routinesOnly && noResponse) || (callTextEndsRun && callText),
+        reported: report || (!routinesOnly && similar) || (!callTextEndsRun && callText),
         filler: filler || (!routinesOnly && (similarFiller || noResponse)),
       };
     },
@@ -470,6 +476,7 @@ interface TurnAnswers {
   readonly routine: RoutineTurnAnswers;
   readonly teammateUpdatesOnly: boolean;
   readonly routinesOnly: boolean;
+  readonly callTextEndsRun: boolean;
 }
 
 function routineTurnAnswers(
@@ -482,6 +489,7 @@ function routineTurnAnswers(
     let foundDelivery = false;
     let requestsOnly = true;
     let routineOnly = true;
+    let callTextEndsRun = true;
     let replied = true;
     let noUpdateCalled = false;
     let failureReported = false;
@@ -495,6 +503,7 @@ function routineTurnAnswers(
       routine,
       teammateUpdatesOnly: teammateUpdates && prompts > 0,
       routinesOnly: routineOnly && !failureReported,
+      callTextEndsRun: routineOnly && callTextEndsRun && foundDelivery,
     });
     const query = { sessionId: input.sessionId, turnId, afterIndex: -1, limit: TURN_PAGE_SIZE };
     for (;;) {
@@ -534,6 +543,7 @@ function routineTurnAnswers(
           foundDelivery = true;
           requestsOnly &&= teammateRequest(delivery, followsUpOwnAnswer);
           routineOnly &&= delivery?.sender.kind === "routine";
+          callTextEndsRun &&= delivery !== undefined && input.noUpdateCallTextEndsRun?.(delivery.id) === true;
           replied &&= delivery !== undefined && input.requestReplied?.(delivery.id) === true;
           if (delivery?.status === "completed" && delivery.error !== null) failureReported = true;
         }
@@ -546,7 +556,7 @@ function routineTurnAnswers(
       query.afterIndex = cursor;
     }
     if (!eligibleOnly || !foundDelivery || (needsNoUpdate && !noUpdateCalled)) return turnAnswers("none");
-    const { reported, filler, signaled } = answers.summary(routineOnly);
+    const { reported, filler, signaled } = answers.summary(routineOnly, routineOnly && callTextEndsRun);
     if (failureReported || (reportsTask && (reported || filler))) return turnAnswers("answered");
     if (noUpdateCalled)
       return turnAnswers(imageGenerated ? "image" : requestsOnly && replied && filler ? "replied" : "quiet");
@@ -574,10 +584,9 @@ function selfStartedClaudeTurn(input: ProviderHistoryImportInput, fragment: Prov
   return row === undefined;
 }
 
-function withoutNoResponseRequested(message: ConversationMessage): ConversationMessage[] {
-  return message.author === "assistant" && isTextAnswer(message) && isNoResponseRequestedAnswer(message.text)
-    ? []
-    : [message];
+function withoutAnswer(hidden: (text: string) => boolean) {
+  return (message: ConversationMessage): ConversationMessage[] =>
+    message.author === "assistant" && isTextAnswer(message) && hidden(message.text) ? [] : [message];
 }
 
 function storedTurnReport(input: ProviderHistoryImportInput, turnId: string): boolean {
@@ -592,7 +601,11 @@ function storedTurnReport(input: ProviderHistoryImportInput, turnId: string): bo
   return row !== undefined;
 }
 
-function keptRoutineMessage(routine: Exclude<RoutineTurnAnswers, "none">, provider: AgentProviderId) {
+function keptRoutineMessage(
+  routine: Exclude<RoutineTurnAnswers, "none">,
+  provider: AgentProviderId,
+  callTextEndsRun: boolean,
+) {
   const narration = quietNarration(provider);
   return (message: ConversationMessage): ConversationMessage[] => {
     if (message.author !== "assistant") return [message];
@@ -603,7 +616,8 @@ function keptRoutineMessage(routine: Exclude<RoutineTurnAnswers, "none">, provid
         : [];
     }
     if (routine === "image") return isTextAnswer(message) ? [] : [message];
-    return message.itemType === "commentary" || !isNoUpdateAnswer(message.text) ? [message] : [];
+    if (message.itemType === "commentary") return [message];
+    return isNoUpdateAnswer(message.text) || (callTextEndsRun && isNoUpdateCallText(message.text)) ? [] : [message];
   };
 }
 

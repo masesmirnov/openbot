@@ -173,6 +173,7 @@ export const messages = {
   "mobile.workflow.step.gone": "لم تعد هذه الخطوة في سير العمل.",
   "mobile.workflow.step.agent": "الوكيل",
   "mobile.workflow.step.agentHint": "ينفّذ الوكيل المهمة بإخراج الخطوة التي قبلها.",
+  "mobile.workflow.step.runInThread": "التشغيل في سلسلة منفصلة",
   "mobile.workflow.step.noAgents": "لا يحتوي هذا الخادم على وكلاء يمكنك استخدامهم.",
   "mobile.workflow.step.task": "المهمة",
   "mobile.workflow.step.model": "النموذج",
@@ -274,6 +275,9 @@ export const messages = {
   "mobile.workflow.run.hideOutput": "إخفاء الإخراج",
   "mobile.workflow.run.answerYes": "الإجابة: نعم",
   "mobile.workflow.run.answerNo": "الإجابة: لا",
+  "mobile.workflow.run.startWaitRetry": "لم يبدأ {provider}. سيعيد OpenBot المحاولة في {time}.",
+  "mobile.workflow.run.startWaitNotReady":
+    "{provider} غير جاهز. تبدأ هذه الخطوة عندما يصبح {provider} جاهزًا. للتحقق منه، افتح المزوّدون على الكمبيوتر الذي يشغّل OpenBot.",
   "mobile.workflow.run.inputShortened": "كان الإدخال طويلاً جداً. لم تحصل هذه الخطوة عليه كاملاً.",
   "mobile.workflow.run.approve": "موافقة",
   "mobile.workflow.run.decline": "رفض",

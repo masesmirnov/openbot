@@ -90,7 +90,8 @@ export const messages = {
   "settings.chatBackdrop.saveFailed": "Tło nie zostało zapisane.",
   "settings.chatBackdrop.removeFailed": "Tło nie zostało usunięte.",
   "settings.chatColor.title": "Kolor czatu",
-  "settings.chatColor.description": "Barwi dymki twoich wiadomości. Widzą go też osoby na twoich serwerach.",
+  "settings.chatColor.description":
+    "Barwi dymki twoich wiadomości. Widzą go też osoby na twoich serwerach. Przy opcji „Brak” twoje dymki mogą mieć kolor agenta.",
   "settings.chatColor.yours": "Twój kolor czatu",
   "settings.chatColor.agentLabel": "Kolor czatu: {name}",
   "settings.chatColor.none": "Brak",
@@ -109,7 +110,8 @@ export const messages = {
   "settings.chatColor.green": "Zielony",
   "settings.chatColor.blue": "Niebieski",
   "settings.bubbleStyle.title": "Twoje dymki",
-  "settings.bubbleStyle.description": "W czacie z agentem twoje dymki mają kolor agenta. Widzisz to tylko ty.",
+  "settings.bubbleStyle.description":
+    "W czacie z agentem „Pełny” i „Odcień” używają twojego koloru czatu. Przy opcji „Brak” używają koloru agenta. Ten styl widzisz tylko ty.",
   "settings.bubbleStyle.solid": "Pełny",
   "settings.bubbleStyle.tint": "Odcień",
   "settings.bubbleStyle.classic": "Klasyczny",
@@ -178,7 +180,7 @@ export const messages = {
     "Pokazuje Reaguj, Odpowiedz i Więcej obok wiadomości, a godzinę między wiadomościami. Gdy jest wyłączone, wszystkie akcje i godzina są pod każdą wiadomością.",
   "settings.busyMessage.title": "Kieruj agentami podczas pracy",
   "settings.busyMessage.description":
-    "Nowe wiadomości dołączają do bieżącej pracy agenta, a nie do kolejki. W przypadku agentów, które tego nie obsługują, czekają w kolejce.",
+    "Nowe wiadomości dołączają do bieżącej pracy agenta, a nie do kolejki. W przypadku agentów, które tego nie obsługują, czekają w kolejce. Gdy agent pracuje nad prośbą innego agenta, twoja wiadomość czeka w kolejce.",
   "settings.agentDefaults.title": "Domyślne",
   "settings.agentDefaults.description": "Agenci stosują te ustawienia, chyba że zmienisz je dla agenta.",
   "settings.agentDefaults.value": "Domyślnie: {value}",
@@ -1031,6 +1033,10 @@ export const messages = {
   "settings.voice.talkKey.recording": "Wciśnij klawisze",
   "settings.voice.talkKey.refused": "Dodaj kolejny klawisz",
   "settings.voice.talkKey.reset": "Resetuj",
+  "settings.voice.talkKey.typesNote":
+    "Ten klawisz wpisuje tekst. Nie zaczyna mówienia, gdy kursor jest w polu tekstowym. Dodaj kolejny klawisz, na przykład Ctrl, albo go zresetuj.",
+  "settings.voice.talkKey.pressesNote":
+    "Ten klawisz wpisuje tekst i naciska przyciski. Nie zaczyna mówienia, gdy kursor jest w polu tekstowym lub na przycisku. Dodaj kolejny klawisz, na przykład Ctrl, albo go zresetuj.",
   "settings.tab.keyboard.title": "Klawiatura",
   "settings.tab.keyboard.description": "Zmień skróty klawiszowe na tym urządzeniu.",
   "settings.tab.readAloud.title": "Czytanie na głos",
@@ -1135,7 +1141,8 @@ export const messages = {
   "settings.voice.language.lomasubThaiOnly":
     "Lomasub-open rozpoznaje tylko tajski. Aby ustawić język, użyj Whisper, Cohere lub ElevenLabs.",
   "settings.voice.languages.title": "Preferowane języki",
-  "settings.voice.languages.description": "Modele, które dobrze znają te języki, są na górze, jako sugerowane.",
+  "settings.voice.languages.description":
+    "Modele, które dobrze znają te języki, są na górze, jako sugerowane. Głos na żywo Codex też spodziewa się tych języków.",
   "settings.voice.languages.edit": "Edytuj preferowane języki",
   "settings.voice.languages.dialogDescription": "OpenBot sugeruje modele mowy, które najlepiej znają te języki.",
   "settings.voice.languages.search": "Szukaj języków",

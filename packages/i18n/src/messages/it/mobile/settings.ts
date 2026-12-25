@@ -569,9 +569,9 @@ export const messages = {
     "In una conversazione vocale, parla mentre l’agente risponde per fermare la risposta: l’agente ti ascolta. Se fai solo un breve suono, la risposta continua. Funziona con le cuffie, o con l’altoparlante quando il telefono può eliminare l’eco.",
   "mobile.settings.voice.languages.title": "Lingue preferite",
   "mobile.settings.voice.languages.rowFooter":
-    "I modelli che conoscono bene queste lingue compaiono per primi nelle pagine dei modelli, come suggeriti.",
+    "I modelli che conoscono bene queste lingue compaiono per primi nelle pagine dei modelli, come suggeriti. Anche GPT Live Voice si aspetta di sentire queste lingue.",
   "mobile.settings.voice.languages.rowFooterDictation":
-    "I modelli che conoscono bene queste lingue compaiono per primi nelle pagine dei modelli, come suggeriti. Per impostare la lingua che parli, usa «Lingua di dettatura».",
+    "I modelli che conoscono bene queste lingue compaiono per primi nelle pagine dei modelli, come suggeriti. Per impostare la lingua che parli, usa «Lingua di dettatura». Anche GPT Live Voice si aspetta di sentire queste lingue.",
   "mobile.settings.voice.languages.search": "Cerca lingue",
   "mobile.settings.voice.languages.chosen": "Le tue lingue",
   "mobile.settings.voice.languages.all": "Tutte le lingue",
@@ -712,7 +712,7 @@ export const messages = {
   "mobile.settings.agents.agentLabel": "{setting} per {agent}",
   "mobile.settings.agents.steer": "Indirizza gli agenti mentre lavorano",
   "mobile.settings.agents.steerFooter":
-    "I nuovi messaggi si uniscono al lavoro in corso dell'agente, non alla coda. Con gli agenti che non lo supportano, restano in coda.",
+    "I nuovi messaggi si uniscono al lavoro in corso dell'agente, non alla coda. Con gli agenti che non lo supportano, restano in coda. Mentre l'agente lavora alla richiesta di un altro agente, il tuo messaggio resta in coda.",
   "mobile.settings.agents.planCardFooter": "Prima di un'attività lunga, l'agente mostra il suo piano.",
   "mobile.settings.agents.commitSection": "Commit Git",
   "mobile.settings.agents.commitCoAuthor": "Cita OpenBot nei commit",

@@ -139,6 +139,9 @@ export const messages = {
   "provider.picker.customCounts": "{endpoints} · {agents}",
   "provider.picker.agentModel": "Модель для агента",
   "provider.picker.model": "Модель",
+  "provider.picker.threadModel": "Модель ветки",
+  "provider.picker.threadOnly": "Только эта ветка",
+  "provider.picker.sameAsAgent": "Как у агента",
   "provider.picker.title": "Выберите модель агента",
   "provider.picker.providers": "Провайдеры моделей",
   "provider.picker.downloading": "Скачивание: {percent}",
@@ -429,8 +432,7 @@ export const messages = {
   "provider.settings.deleteTitle": "Удалить {name}",
   "provider.settings.deleteOn":
     "Выключает {name} и удаляет CLI, загруженный OpenBot. Аккаунты, входы и агенты останутся.",
-  "provider.settings.deleteOff":
-    "Удаляет CLI, который OpenBot загрузил для {name} ({size}). Аккаунты, входы и агенты останутся.",
+  "provider.settings.deleteOff": "Удаляет CLI, который OpenBot загрузил ({size}). Аккаунты, входы и агенты останутся.",
   "provider.settings.removeDownloadFailed": "Не удалось удалить загрузку.",
   "provider.settings.disconnectLocalOnly":
     "OpenBot выходит из {provider} на этом компьютере. {provider} CLI в терминале остаётся в своём аккаунте.",

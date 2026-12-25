@@ -12,9 +12,7 @@ import {
   type InvitePreview,
   type InviteSummary,
   isAvatarColor,
-  isRemoteControlAccess,
   REMOTE_DESKTOP_ERROR_CODES,
-  type RemoteControlPolicy,
   type RemoteDesktopConnectResult,
   type RemoteDesktopDisplay,
   type RemoteDesktopSession,
@@ -119,12 +117,6 @@ export function decodeHostStatus(value: unknown): HostStatus {
     message: nullableString(status, "message"),
     ...(Array.isArray(status.formerMemberIds) && { formerMemberIds: status.formerMemberIds.filter(isString) }),
   };
-}
-
-export function decodeRemoteControlPolicy(value: unknown): RemoteControlPolicy {
-  const policy = decodeRecord(value, "remote control policy");
-  if (!isRemoteControlAccess(policy.access)) throw new Error("Invalid remote control access.");
-  return { access: policy.access, askOnHost: requiredBoolean(policy, "askOnHost") };
 }
 
 export function decodeTeamMember(value: unknown): TeamMemberSummary {
@@ -278,6 +270,7 @@ function server(summary: DynamicRecord): ServerSummary {
     hostedStart,
     memberLimit,
     licenseRaisesMemberLimit,
+    planRaisesMemberLimit,
     hosted,
     restartAvailable,
     storageGb,
@@ -300,6 +293,9 @@ function server(summary: DynamicRecord): ServerSummary {
   }
   if (licenseRaisesMemberLimit !== undefined && !isBoolean(licenseRaisesMemberLimit)) {
     throw new Error("Invalid licenseRaisesMemberLimit.");
+  }
+  if (planRaisesMemberLimit !== undefined && !isBoolean(planRaisesMemberLimit)) {
+    throw new Error("Invalid planRaisesMemberLimit.");
   }
   if (hosted !== undefined && !isBoolean(hosted)) throw new Error("Invalid hosted.");
   if (restartAvailable !== undefined && !isBoolean(restartAvailable)) throw new Error("Invalid restartAvailable.");
@@ -354,6 +350,7 @@ function server(summary: DynamicRecord): ServerSummary {
     ...(hostedStart === undefined ? {} : { hostedStart: decodeHostedStart(hostedStart) }),
     ...(memberLimit === undefined ? {} : { memberLimit }),
     ...(licenseRaisesMemberLimit === undefined ? {} : { licenseRaisesMemberLimit }),
+    ...(planRaisesMemberLimit === undefined ? {} : { planRaisesMemberLimit }),
     ...(hosted === undefined ? {} : { hosted }),
     ...(restartAvailable === undefined ? {} : { restartAvailable }),
     ...(storageGb === undefined ? {} : { storageGb }),

@@ -86,6 +86,8 @@ export const messages = {
   "error.team.routineCheckScriptsUnsupported":
     "Prüfskripte für Routinen werden von dieser Verbindung nicht unterstützt.",
   "error.team.routineEndTimesUnsupported": "Endzeiten für Routinen werden von dieser Verbindung nicht unterstützt.",
+  "error.team.routineModelsUnsupported": "Modelle für Routinen werden von dieser Verbindung nicht unterstützt.",
+  "error.team.threadModelsUnsupported": "Modelle für Threads werden von dieser Verbindung nicht unterstützt.",
   "error.team.historyDeleteUnsupported": "Diese Verbindung unterstützt das Löschen des Verlaufs nicht.",
   "error.team.channelTaskCancelUnsupported": "Diese Verbindung unterstützt das Abbrechen von Kanalaufgaben nicht.",
   "error.team.membersCannotDeleteChannels": "Mitglieder können keine Kanäle löschen.",
@@ -178,6 +180,7 @@ export const messages = {
   "error.team.localServersUnsupported": "Diese Verbindung unterstützt keine Server auf diesem Computer.",
   "error.team.routineResultsUnsupported": "Diese Verbindung unterstützt keine Ziele für Routinen.",
   "error.team.agentSkillLimitUnsupported": "Diese Verbindung unterstützt das Fähigkeitenlimit der Agenten nicht.",
+  "error.team.newAgentSkillsUnsupported": "Diese Verbindung unterstützt keine Fähigkeiten für neue Agenten.",
   "error.team.agentMemoryLimitUnsupported": "Diese Verbindung unterstützt das Erinnerungslimit der Agenten nicht.",
   "error.team.retentionUnsupported": "Diese Verbindung unterstützt die Einstellungen der Datenaufbewahrung nicht.",
   "error.team.agentMemoryArchiveUnsupported":

@@ -91,7 +91,8 @@ export const messages = {
   "settings.chatBackdrop.saveFailed": "Lo sfondo non è stato salvato.",
   "settings.chatBackdrop.removeFailed": "Lo sfondo non è stato rimosso.",
   "settings.chatColor.title": "Colore della chat",
-  "settings.chatColor.description": "Colora le bolle dei tuoi messaggi. Anche le persone sui tuoi server lo vedono.",
+  "settings.chatColor.description":
+    'Colora le bolle dei tuoi messaggi. Anche le persone sui tuoi server lo vedono. Con "Nessuno", le tue bolle possono prendere il colore dell\'agente.',
   "settings.chatColor.yours": "Il tuo colore della chat",
   "settings.chatColor.agentLabel": "Colore della chat di {name}",
   "settings.chatColor.none": "Nessuno",
@@ -111,7 +112,7 @@ export const messages = {
   "settings.chatColor.blue": "Blu",
   "settings.bubbleStyle.title": "Le tue bolle",
   "settings.bubbleStyle.description":
-    "In una chat con un agente, le tue bolle prendono il colore dell'agente. Lo vedi solo tu.",
+    'In una chat con un agente, "Pieno" e "Tinta" usano il tuo colore della chat. Se è "Nessuno", usano il colore dell\'agente. Vedi questo stile solo tu.',
   "settings.bubbleStyle.solid": "Pieno",
   "settings.bubbleStyle.tint": "Tinta",
   "settings.bubbleStyle.classic": "Classico",
@@ -181,7 +182,7 @@ export const messages = {
     "Mostra Reagisci, Rispondi e Altro accanto a un messaggio e l’ora tra i messaggi. Se disattivato, tutte le azioni e l’ora compaiono sotto ogni messaggio.",
   "settings.busyMessage.title": "Indirizza un agente mentre lavora",
   "settings.busyMessage.description":
-    "I nuovi messaggi entrano nel lavoro in corso dell’agente, senza passare dalla coda. Gli agenti che non ne sono capaci tengono i nuovi messaggi in coda.",
+    "I nuovi messaggi entrano nel lavoro in corso dell’agente, senza passare dalla coda. Gli agenti che non ne sono capaci tengono i nuovi messaggi in coda. Mentre l’agente lavora alla richiesta di un altro agente, il tuo messaggio resta in coda.",
   "settings.agentDefaults.title": "Predefiniti",
   "settings.agentDefaults.description":
     "Gli agenti seguono queste impostazioni, a meno che tu non le cambi per un agente.",
@@ -997,6 +998,10 @@ export const messages = {
   "settings.voice.talkKey.recording": "Premi la combinazione di tasti",
   "settings.voice.talkKey.refused": "Aggiungi ancora un tasto",
   "settings.voice.talkKey.reset": "Reimposta",
+  "settings.voice.talkKey.typesNote":
+    "Questo tasto scrive testo. Non inizia a registrare la voce mentre il cursore è in una casella di testo. Aggiungi ancora un tasto, come Ctrl, o reimpostalo.",
+  "settings.voice.talkKey.pressesNote":
+    "Questo tasto scrive testo e preme i pulsanti. Non inizia a registrare la voce mentre il cursore è in una casella di testo o su un pulsante. Aggiungi ancora un tasto, come Ctrl, o reimpostalo.",
   "settings.tab.keyboard.title": "Tastiera",
   "settings.tab.keyboard.description": "Modifica le scorciatoie da tastiera su questo dispositivo.",
   "settings.tab.readAloud.title": "Lettura ad alta voce",
@@ -1102,7 +1107,7 @@ export const messages = {
     "Lomasub-open riconosce solo il tailandese. Per impostare una lingua, usa Whisper, Cohere o ElevenLabs.",
   "settings.voice.languages.title": "Lingue preferite",
   "settings.voice.languages.description":
-    "I modelli che conoscono bene queste lingue compaiono per primi, come suggeriti.",
+    "I modelli che conoscono bene queste lingue compaiono per primi, come suggeriti. Anche la voce dal vivo di Codex si aspetta di sentire queste lingue.",
   "settings.voice.languages.edit": "Modifica lingue preferite",
   "settings.voice.languages.dialogDescription":
     "OpenBot suggerisce i modelli vocali che conoscono meglio queste lingue.",

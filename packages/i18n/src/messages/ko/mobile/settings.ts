@@ -545,9 +545,10 @@ export const messages = {
   "mobile.settings.voice.interruptions.footer":
     "음성 대화에서 에이전트가 답하는 동안 말하면 답변이 멈추고 에이전트가 사용자의 말을 듣습니다. 짧은 소리만 내면 답변이 계속됩니다. 헤드폰을 쓰거나, 휴대폰이 에코를 제거할 수 있으면 스피커에서도 작동합니다.",
   "mobile.settings.voice.languages.title": "선호 언어",
-  "mobile.settings.voice.languages.rowFooter": "이 언어를 잘 아는 모델이 모델 페이지 맨 위에 추천으로 표시됩니다.",
+  "mobile.settings.voice.languages.rowFooter":
+    "이 언어를 잘 아는 모델이 모델 페이지 맨 위에 추천으로 표시됩니다. GPT Live Voice도 이 언어를 예상하고 듣습니다.",
   "mobile.settings.voice.languages.rowFooterDictation":
-    "이 언어를 잘 아는 모델이 모델 페이지 맨 위에 추천으로 표시됩니다. 말하는 언어는 받아쓰기 언어에서 설정하세요.",
+    "이 언어를 잘 아는 모델이 모델 페이지 맨 위에 추천으로 표시됩니다. 말하는 언어는 받아쓰기 언어에서 설정하세요. GPT Live Voice도 이 언어를 예상하고 듣습니다.",
   "mobile.settings.voice.languages.search": "언어 검색",
   "mobile.settings.voice.languages.chosen": "내 언어",
   "mobile.settings.voice.languages.all": "모든 언어",
@@ -685,7 +686,7 @@ export const messages = {
   "mobile.settings.agents.agentLabel": "{agent}의 {setting}",
   "mobile.settings.agents.steer": "작업 중인 에이전트에 방향 지시",
   "mobile.settings.agents.steerFooter":
-    "새 메시지가 대기열이 아니라 에이전트의 현재 작업에 반영돼요. 지원하지 않는 에이전트에서는 대기열에서 기다려요.",
+    "새 메시지가 대기열이 아니라 에이전트의 현재 작업에 반영돼요. 지원하지 않는 에이전트에서는 대기열에서 기다려요. 에이전트가 다른 에이전트의 요청을 처리하는 동안에는 내 메시지가 대기열에서 기다려요.",
   "mobile.settings.agents.planCardFooter": "긴 작업 전에 에이전트가 계획을 보여줘요.",
   "mobile.settings.agents.commitSection": "Git 커밋",
   "mobile.settings.agents.commitCoAuthor": "커밋에 OpenBot 표시",

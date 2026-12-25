@@ -524,9 +524,10 @@ export const messages = {
   "mobile.settings.voice.interruptions.footer":
     "在語音對話中，在智慧體回覆時說話即可停止回覆，智慧體會聽你說。如果只是發出短暫的聲音，回覆會繼續。使用耳機時可用，或在手機能消除回聲時使用揚聲器。",
   "mobile.settings.voice.languages.title": "首選語言",
-  "mobile.settings.voice.languages.rowFooter": "最擅長這些語言的模型會作為推薦，顯示在模型頁面頂部。",
+  "mobile.settings.voice.languages.rowFooter":
+    "最擅長這些語言的模型會作為推薦，顯示在模型頁面頂部。GPT Live Voice 也會按這些語言來聽。",
   "mobile.settings.voice.languages.rowFooterDictation":
-    "最擅長這些語言的模型會作為推薦，顯示在模型頁面頂部。要設定你說的語言，請使用「聽寫語言」。",
+    "最擅長這些語言的模型會作為推薦，顯示在模型頁面頂部。要設定你說的語言，請使用「聽寫語言」。GPT Live Voice 也會按這些語言來聽。",
   "mobile.settings.voice.languages.search": "搜尋語言",
   "mobile.settings.voice.languages.chosen": "你的語言",
   "mobile.settings.voice.languages.all": "所有語言",
@@ -663,7 +664,7 @@ export const messages = {
   "mobile.settings.agents.agentLabel": "{agent}的{setting}",
   "mobile.settings.agents.steer": "助手工作時的訊息處理方式",
   "mobile.settings.agents.steerFooter":
-    "新訊息會併入助手目前的工作，而不是進入佇列。不支援此功能的助手會讓訊息在佇列中等待。",
+    "新訊息會併入助手目前的工作，而不是進入佇列。不支援此功能的助手會讓訊息在佇列中等待。助手處理另一個助手的請求時，你的訊息會在佇列中等待。",
   "mobile.settings.agents.planCardFooter": "長任務開始前，助手會先顯示計劃。",
   "mobile.settings.agents.commitSection": "Git 提交",
   "mobile.settings.agents.commitCoAuthor": "在提交中署名 OpenBot",

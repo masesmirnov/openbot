@@ -145,6 +145,7 @@ export const messages = {
   "mobile.workflow.step.gone": "該步驟已不在工作流中。",
   "mobile.workflow.step.agent": "助手",
   "mobile.workflow.step.agentHint": "助手會用上一步的輸出完成任務。",
+  "mobile.workflow.step.runInThread": "在單獨的討論串中執行",
   "mobile.workflow.step.noAgents": "該伺服器上沒有你可以使用的助手。",
   "mobile.workflow.step.task": "任務",
   "mobile.workflow.step.model": "模型",
@@ -233,6 +234,9 @@ export const messages = {
   "mobile.workflow.run.hideOutput": "隱藏輸出",
   "mobile.workflow.run.answerYes": "回答：是",
   "mobile.workflow.run.answerNo": "回答：否",
+  "mobile.workflow.run.startWaitRetry": "{provider} 未能啟動。OpenBot 將在 {time} 重試。",
+  "mobile.workflow.run.startWaitNotReady":
+    "{provider} 尚未就緒。{provider} 就緒後，此步驟會開始。如需檢查，請在執行 OpenBot 的電腦上開啟供應商。",
   "mobile.workflow.run.inputShortened": "輸入過長。此步驟只收到了部分輸入。",
   "mobile.workflow.run.approve": "批准",
   "mobile.workflow.run.decline": "拒絕",

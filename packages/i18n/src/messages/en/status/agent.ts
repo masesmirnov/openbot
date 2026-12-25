@@ -4,6 +4,8 @@ export const messages = defineMessages("status.agent", {
   "status.agent.followUpsFailedTitle": "Fix the checks on {pull}",
   "status.agent.followUpsFailedReason": "A GitHub check failed on the latest commit.",
   "status.agent.followUpsMeetingReason": "With {people}",
+  "status.agent.mcpAppSignInPage":
+    "{name} on ChatGPT asks you to sign in again. [Reconnect on ChatGPT]({url}), then choose Continue.",
   "status.agent.mcpSignInPage": "{name} asks you to sign in on `{address}`. [Sign in]({url}), then choose Continue.",
   "status.agent.mcpSignInPageDoneDetail": "The agent tries the request again.",
   "status.agent.mcpSignInPageDecline": "Don't sign in",
@@ -14,6 +16,7 @@ export const messages = defineMessages("status.agent", {
   "status.agent.mcpConsentAllowOnceDetail": "Allow this {name} request.",
   "status.agent.mcpConsentAllowAlways": "Always allow",
   "status.agent.mcpConsentAllowAlwaysDetail": "Remember this access for future {name} requests.",
+  "status.agent.mcpConsentAllowAlwaysToolDetail": "Don't ask again for this tool. Other {name} tools can still ask.",
   "status.agent.mcpConsentDecline": "Don't allow",
   "status.agent.mcpConsentDeclineDetail": "Keep access blocked.",
   "status.agent.planApprovalHeader": "Plan approval",
@@ -29,6 +32,8 @@ export const messages = defineMessages("status.agent", {
   "status.agent.modelSwitchedForLimit": "Usage limit reached. Switched to {model}.",
   "status.agent.modelSwitchedForLimitStartedWork":
     "Usage limit reached after the work started, so it continued on {model}, the first available model in the backup order.",
+  "status.agent.modelSwitchedForLowUsage": "{previous} has {percent}% or less usage left. Switched to {model}.",
+  "status.agent.modelReturnedWithoutBackup": "No backup model is ready. Switched back to {model}.",
   "status.agent.modelReturnedAfterLimit": "Usage limit ended. Switched back to {model}.",
   "status.agent.modelTriedAfterLimit":
     "Switched back to {model} to try it again. The provider did not show if the usage limit ended.",
@@ -121,6 +126,8 @@ export const messages = defineMessages("status.agent", {
     "Move {agents} to the browser profile {profile}. They get its sign-ins and cookies. Their open tabs close.",
   "status.agent.commitCoAuthorOff": "Stop adding OpenBot as a co-author to the commits of all agents.",
   "status.agent.commitCoAuthorOn": "Add OpenBot as a co-author to the commits of all agents again.",
+  "status.agent.whatsappReadOnly":
+    "Make {place} read only on the WhatsApp number {number}. OpenBot keeps reading it, but no longer posts or answers there.",
   "status.agent.browserProfileNew":
     "Make the new browser profile {profile} and move {agents} to it. It has no sign-ins. Their open tabs close.",
   "status.agent.browserProfileShared":

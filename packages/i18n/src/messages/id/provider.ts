@@ -119,6 +119,9 @@ export const messages = {
   "provider.picker.customCounts": "{endpoints} · {agents}",
   "provider.picker.agentModel": "Model agen",
   "provider.picker.model": "Model",
+  "provider.picker.threadModel": "Model utas",
+  "provider.picker.threadOnly": "Hanya utas ini",
+  "provider.picker.sameAsAgent": "Sama dengan agen",
   "provider.picker.title": "Pilih model agen",
   "provider.picker.providers": "Penyedia model",
   "provider.picker.downloading": "Mengunduh {percent}",
@@ -458,8 +461,7 @@ export const messages = {
   "provider.settings.deleteTitle": "Hapus {name}",
   "provider.settings.deleteOn":
     "Menonaktifkan {name} dan menghapus CLI yang diunduh OpenBot. Akun, data masuk, dan agen tetap ada.",
-  "provider.settings.deleteOff":
-    "Menghapus CLI yang diunduh OpenBot untuk {name} ({size}). Akun, data masuk, dan agen tetap ada.",
+  "provider.settings.deleteOff": "Menghapus CLI yang diunduh OpenBot ({size}). Akun, data masuk, dan agen tetap ada.",
   "provider.settings.removeDownloadFailed": "Gagal menghapus unduhan.",
   "provider.settings.endpoints": "Endpoint",
   "provider.settings.noEndpoints": "Tidak ada endpoint.",

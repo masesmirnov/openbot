@@ -56,6 +56,7 @@ export const messages = {
   },
   "error.import.onlyFullPaths":
     "Tutti i nomi dei file nell’esportazione sono percorsi completi del computer, quindi non si può importare nulla. Rifai l’esportazione con l’agente di esportazione OpenBot.",
+  "error.import.transferChannelThreadsLeftOut": "I thread di {name} non vengono trasferiti, solo la chat principale.",
   "error.import.transferFoldersLeftOut":
     "Le cartelle come node_modules, .venv e .git sono escluse dai file del workspace.",
   "error.import.empty": "L’esportazione è vuota.",
@@ -88,9 +89,13 @@ export const messages = {
   "error.import.transferModelMissing":
     "{name}: il modello «{model}» non è ancora disponibile qui, quindi l'agente usa il modello predefinito. Scegli di nuovo il modello quando il suo provider è pronto.",
   "error.import.transferSettingSkipped": "Importazione di {name} saltata. {reason}",
+  "error.import.transferRoutineModelMissing":
+    "{name}: il modello «{model}» della routine «{routine}» non è ancora disponibile qui, quindi la routine usa il modello dell’agente.",
   "error.import.transferRunsSkipped":
     "{name}: la cronologia delle esecuzioni della routine «{routine}» non viene importata.",
   "error.import.transferSharedSkillsSkipped": "Impossibile leggere le skill condivise, quindi non sono nel file.",
+  "error.import.transferThreadModelMissing":
+    "{name}: il modello «{model}» del thread «{thread}» non è ancora disponibile qui, quindi il thread usa il modello dell’agente.",
   "error.import.transferSharedSkillsNotAdded": "Impossibile aggiungere a questo server le skill condivise del file.",
   "error.import.transferMemberPreferencesSkipped": {
     one: "Impossibile salvare le scelte di {count} membro.",

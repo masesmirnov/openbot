@@ -192,6 +192,12 @@ export const messages = {
   "connector.discord.connectInDiscord": "Hubungkan di Discord",
   "connector.discord.connectWaiting": "Menunggu Discord. Selesaikan otorisasi di browser Anda.",
   "connector.discord.connectFailed": "Koneksi ke Discord tidak selesai. Pilih tombol di bawah untuk mencoba lagi.",
+  "connector.messaging.pasteLinkLabel": "Tautan dari halaman browser",
+  "connector.messaging.pasteLinkHint":
+    "OpenBot tidak terbuka dari browser? Di halaman itu, pilih Buka OpenBot, lalu Salin tautan, dan tempel tautannya di sini.",
+  "connector.messaging.pasteLinkFinish": "Selesaikan koneksi",
+  "connector.messaging.pasteLinkFailed":
+    "Tautan ini tidak berfungsi. Salin lagi tautan dari halaman browser, atau tutup jendela ini dan hubungkan lagi.",
   "connector.discord.agentStepTitle": "Tambah Discord Orchestrator",
   "connector.discord.agentStepDescription":
     "Agen baru ini menjawab semua pesan yang dikirim pengguna ke @OpenBot di {workspace}.",
@@ -358,6 +364,8 @@ export const messages = {
     "Koneksi ke semua nomor diputus. Pengguna tidak dapat lagi menghubungi agen Anda melalui WhatsApp.",
   "connector.whatsapp.disconnectAllSummaryOrchestrator":
     "Koneksi ke semua nomor diputus. WhatsApp Orchestrator dan percakapannya dihapus dari OpenBot.",
+  "connector.whatsapp.disconnectAllSummaryKept":
+    "Koneksi ke semua nomor diputus. Percakapan dan WhatsApp Orchestrator tetap ada di OpenBot. Anda dapat menghapus agen jika tidak lagi membutuhkannya.",
   "connector.whatsapp.rowAction": "{action}: {name}",
   "connector.whatsapp.ownNumber": "Nomor pribadi",
   "connector.whatsapp.ownNumberDescription":
@@ -435,6 +443,8 @@ export const messages = {
     "OpenBot keluar dari WhatsApp di {number}. Jika OpenBot sedang tidak aktif, hapus juga perangkat di WhatsApp > Perangkat tertaut.",
   "connector.whatsapp.disconnectEffect": "Pengguna tidak dapat lagi menghubungi agen Anda melalui {number}.",
   "connector.whatsapp.removeEffectKept": "Percakapan dan WhatsApp Orchestrator tetap ada di OpenBot.",
+  "connector.whatsapp.removeEffectKeptLast":
+    "Percakapan dan WhatsApp Orchestrator tetap ada di OpenBot. Anda dapat menghapus agen jika tidak lagi membutuhkannya.",
   "connector.whatsapp.removeEffectDeleted":
     "Ini nomor terakhir, jadi WhatsApp Orchestrator dan percakapannya dihapus dari OpenBot.",
   "connector.whatsapp.keep": "Tetap tertaut",

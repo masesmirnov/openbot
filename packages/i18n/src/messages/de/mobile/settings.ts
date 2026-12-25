@@ -574,9 +574,9 @@ export const messages = {
     "Sprich in einem Sprachgespräch, während der Agent antwortet, um die Antwort zu stoppen. Der Agent hört dir dann zu. Bei einem kurzen Geräusch läuft die Antwort weiter. Das funktioniert mit Kopfhörern oder über den Lautsprecher, wenn das Telefon das Echo unterdrücken kann.",
   "mobile.settings.voice.languages.title": "Bevorzugte Sprachen",
   "mobile.settings.voice.languages.rowFooter":
-    "Modelle, die diese Sprachen gut können, stehen auf den Modellseiten oben als Vorschlag.",
+    "Modelle, die diese Sprachen gut können, stehen auf den Modellseiten oben als Vorschlag. Auch GPT Live Voice rechnet mit diesen Sprachen.",
   "mobile.settings.voice.languages.rowFooterDictation":
-    "Modelle, die diese Sprachen gut können, stehen auf den Modellseiten oben als Vorschlag. Die Sprache, die du sprichst, legst du unter Diktiersprache fest.",
+    "Modelle, die diese Sprachen gut können, stehen auf den Modellseiten oben als Vorschlag. Die Sprache, die du sprichst, legst du unter Diktiersprache fest. Auch GPT Live Voice rechnet mit diesen Sprachen.",
   "mobile.settings.voice.languages.search": "Sprachen suchen",
   "mobile.settings.voice.languages.chosen": "Deine Sprachen",
   "mobile.settings.voice.languages.all": "Alle Sprachen",
@@ -720,7 +720,7 @@ export const messages = {
   "mobile.settings.agents.agentLabel": "{setting} für {agent}",
   "mobile.settings.agents.steer": "Agenten während der Arbeit steuern",
   "mobile.settings.agents.steerFooter":
-    "Neue Nachrichten fließen in die aktuelle Arbeit des Agenten ein, nicht in die Warteschlange. Bei Agenten, die das nicht können, warten sie in der Warteschlange.",
+    "Neue Nachrichten fließen in die aktuelle Arbeit des Agenten ein, nicht in die Warteschlange. Bei Agenten, die das nicht können, warten sie in der Warteschlange. Während der Agent an einer Anfrage eines anderen Agenten arbeitet, wartet deine Nachricht in der Warteschlange.",
   "mobile.settings.agents.planCardFooter": "Vor einer langen Aufgabe zeigt der Agent seinen Plan.",
   "mobile.settings.agents.commitSection": "Git-Commits",
   "mobile.settings.agents.commitCoAuthor": "OpenBot in Commits nennen",

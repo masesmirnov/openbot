@@ -54,6 +54,7 @@ export const messages = {
   },
   "error.import.onlyFullPaths":
     "Semua nama file dalam ekspor berupa path lengkap komputer sehingga tidak ada yang dapat diimpor. Buat ekspor lagi dengan agen ekspor OpenBot.",
+  "error.import.transferChannelThreadsLeftOut": "Utas {name} tidak dipindahkan, hanya obrolan utamanya.",
   "error.import.transferFoldersLeftOut":
     "Folder seperti node_modules, .venv, dan .git tidak disertakan dalam file ruang kerja.",
   "error.import.empty": "Ekspor kosong.",
@@ -98,8 +99,12 @@ export const messages = {
   "error.import.transferChannelInstructionsCut":
     "{name}: hanya {limit} karakter pertama instruksi saluran yang ada dalam file karena saluran baru dapat memuat {limit} karakter.",
   "error.import.transferSettingSkipped": "{name} tidak diimpor. {reason}",
+  "error.import.transferRoutineModelMissing":
+    "{name}: model “{model}” untuk rutinitas “{routine}” belum tersedia di sini, jadi rutinitas memakai model agen.",
   "error.import.transferRunsSkipped": "{name}: riwayat pelaksanaan rutinitas “{routine}” tidak diimpor.",
   "error.import.transferSharedSkillsSkipped": "Keahlian bersama gagal dibaca sehingga tidak disertakan dalam file.",
+  "error.import.transferThreadModelMissing":
+    "{name}: model “{model}” untuk utas “{thread}” belum tersedia di sini, jadi utas memakai model agen.",
   "error.import.transferSharedSkillsNotAdded": "Gagal menambahkan keahlian bersama dalam file ke server ini.",
   "error.import.transferMemberPreferencesSkipped": { other: "Gagal menyimpan pilihan {count} anggota." },
   "error.import.transferSharedSkillExists":

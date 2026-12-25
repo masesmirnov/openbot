@@ -511,6 +511,8 @@ export const messages = {
     "Üyelerin kullanabileceği ajanları seçin. Bir üye, Herkes ve kendi rolleri arasındaki en yüksek erişimi alır. Sahipler ve yöneticiler tüm ajanları kullanabilir.",
   "server.settings.remoteOnline": "Ana makine çevrimiçi. Yayını sahibi denetler.",
   "server.settings.remoteOffline": "Ana makine çevrimdışı. Yayını sahibi denetler.",
+  "server.settings.thisComputerPublication":
+    "Oturumunuz açık olduğu sürece OpenBot bu bilgisayardaki sunucuları yayınlar.",
   "server.settings.reachable": "Çevrim içi erişilebilir. Yalnızca davet edilen kişiler oturum açabilir.",
   "server.settings.notReachable": "Çevrimiçi erişilemiyor. Mevcut üyeler ve davetler kalır.",
   "server.settings.notPublished": "Çevrim içi erişilemez.",
@@ -655,6 +657,18 @@ export const messages = {
     one: "Bu sunucu {count} üye sınırına ulaştı. Yeni bir kişiyi davet etmek için bir üyeyi kaldırın.",
     other: "Bu sunucu {count} üye sınırına ulaştı. Yeni bir kişiyi davet etmek için bir üyeyi kaldırın.",
   },
+  "server.invite.planFull": {
+    one: "Bu sunucunun planı, sahibi dahil {count} üyeye izin verir. Daha fazla kişi davet etmek için Faturalama bölümünde planı değiştirin.",
+    other:
+      "Bu sunucunun planı, sahibi dahil {count} üyeye izin verir. Daha fazla kişi davet etmek için Faturalama bölümünde planı değiştirin.",
+  },
+  "server.invite.planFullAskOwner": {
+    one: "Bu sunucunun planı, sahibi dahil {count} üyeye izin verir. Daha fazla kişi davet etmek için sunucu sahibinden planı değiştirmesini isteyin.",
+    other:
+      "Bu sunucunun planı, sahibi dahil {count} üyeye izin verir. Daha fazla kişi davet etmek için sunucu sahibinden planı değiştirmesini isteyin.",
+  },
+  "server.invite.planFullLicense":
+    "Lisansınızda boş kullanıcı yok, bu yüzden yeni bir kişi lisansınıza da 1 kullanıcı ekler.",
   "server.invite.qrLabel": "Davetin QR kodu",
   "server.invite.qrDescription": "Bu sunucuya katılmak için bu kodu OpenBot Mobile'da tarayın.",
   "server.invite.accepted": "Davet onaylandı",
@@ -796,6 +810,8 @@ export const messages = {
   "server.update.dialog.downloadPreparing": "İndirme hazırlanıyor…",
   "server.update.dialog.downloadRunning": "{progress} · Ajanlar çalışmaya devam ediyor.",
   "server.update.dialog.downloadDone": "İndirildi.",
+  "server.update.dialog.downloadFailed":
+    "Son indirme başarısız oldu. Tekrar başarısız olursa ana makine yöneticisiyle iletişime geçin.",
   "server.update.dialog.restartStep": "{name} sunucusunu yeniden başlat",
   "server.update.dialog.restartPending": "Üyelerin bağlantısı yaklaşık bir dakika kesilir.",
   "server.update.dialog.restartWaiting": "Bitmesi beklenen işler: {reasons}.",

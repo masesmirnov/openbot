@@ -83,13 +83,15 @@ const SETTING_LINKS: Record<SettingLinkId, SettingLinkEntry> = {
   "appearance.chat-color": {
     title: "Chat color",
     place: `${APP} > Appearance`,
-    about: "The color of the user's own message bubbles. People on the user's servers see it too.",
+    about:
+      "The color of the user's own message bubbles. People on the user's servers see it too. With None, the user's bubbles in a chat with an agent can take the agent's color.",
     words: "bubble color accent tint",
   },
   "appearance.bubble-style": {
     title: "Your bubbles",
     place: `${APP} > Appearance`,
-    about: "In a chat with an agent, the user's bubbles take the agent's color.",
+    about:
+      "The style of the user's bubbles in a chat with an agent. Solid and Tint use the user's Chat color, or the color of the agent's avatar when Chat color is None. Classic is the plain bubble with a light tint of the Chat color.",
     words: "bubble color agent color style",
   },
   "appearance.chat-background": {
@@ -220,13 +222,15 @@ const SETTING_LINKS: Record<SettingLinkId, SettingLinkEntry> = {
   "app.keep-awake": {
     title: "Keep this computer awake",
     place: `${APP} > App behavior`,
-    about: "Prevent sleep while agents work, so routines and long tasks continue.",
+    about:
+      "Prevent sleep while agents work, so routines and long tasks continue. Only in the OpenBot desktop app on macOS and Windows: the desktop app on Linux does not have it, and there the card has no Open button.",
     words: "sleep caffeinate prevent sleep idle lid power",
   },
   "app.keep-awake-on-battery": {
     title: "Also on battery",
     place: `${APP} > App behavior`,
-    about: "Keep the computer awake also when it is not plugged in.",
+    about:
+      "Keep the computer awake also when it is not plugged in. Only in the OpenBot desktop app on macOS and Windows: the desktop app on Linux does not have it.",
     words: "battery power sleep",
   },
   "island.show": {
@@ -535,6 +539,10 @@ const AGENT_DEFAULTS_SECTION: NameKeys = {
   phone: "mobile.server.route.agents",
 };
 const MEMORY_SECTION: NameKeys = { computer: "server.settings.memoryTitle", phone: "mobile.server.route.agents" };
+const UPDATES_SECTION: NameKeys = {
+  computer: "server.settings.updatesTitle",
+  phone: "mobile.server.settings.updates",
+};
 
 interface ServerPlaceEntry extends SettingLinkEntry {
   section?: NameKeys;
@@ -578,6 +586,8 @@ const PERMITTED_PEOPLE_WORDS = [
 ];
 const REMOTE_DESKTOP_TOOLS = ["sunshine", "moonlight", "vnc", "rdp"];
 const REMOTE_DESKTOP_ACTIONS = ["control", "screen"];
+const UPDATE_WORDS = ["update", "updating", "upgrade", "version", "latest", "newest", "outdated"];
+const UPDATED_ON_SERVER_WORDS = ["openbot", "model", "models"];
 
 const SERVER_PLACES: readonly ServerPlaceEntry[] = [
   {
@@ -711,9 +721,9 @@ const SERVER_PLACES: readonly ServerPlaceEntry[] = [
   {
     title: "Provider accounts",
     section: PROVIDERS_SECTION,
-    place: `On a computer: ${SERVER_SETTINGS} > Providers > the provider, such as Claude or ChatGPT > Accounts > Add account. On the phone app: Server settings > Providers > the provider > Add account; for some providers, the phone says to add the account on a computer.`,
+    place: `On a computer: ${SERVER_SETTINGS} > Providers > the provider, such as Claude or ChatGPT > Accounts > Add account, or Add account with API key. On the phone app: Server settings > Providers > the provider > Add account or Add account with API key; for some providers, the phone says to add the account on a computer.`,
     about:
-      "Only the owner or an admin of the server. Signs in one more account of a provider, for example a second Claude or ChatGPT subscription, or adds an API key. Each agent uses one account: choose it in the agent's settings. Pool accounts lets the agents of a provider share its accounts.",
+      "Only the owner or an admin of the server. Add account signs in one more account of a provider, for example a second Claude or ChatGPT subscription. Add account with API key adds an account that uses an API key (Claude, Codex, Gemini). Each agent uses one account: choose it in the agent's settings. Pool accounts lets the agents of a provider share its accounts.",
     words: ["account accounts subscription pool", ...PROVIDER_WORDS].join(" "),
     answersProviderAccountQuestion: true,
   },
@@ -743,6 +753,18 @@ const SERVER_PLACES: readonly ServerPlaceEntry[] = [
       "Only the owner or an admin; a member asks the owner. How often agents of the server look back over their chats in the background to save lasting facts and to find skills. Off stops this background review and its skill suggestions; agents still save a memory when the user asks.",
     words: "memory memories review background remember facts turns interval",
     foundWithoutServerWord: ["review", "background"],
+  },
+  {
+    title: "Updates",
+    section: UPDATES_SECTION,
+    place: `For a joined server, on a computer (also in a browser at openbot.run/app): ${SERVER_SETTINGS} > Updates > Check for updates, then Update when idle. On the phone app: the server's Server settings > Updates, with the same buttons. In the desktop app on the computer that runs the server, use OpenBot Settings > Updates instead.`,
+    about:
+      "Updates OpenBot on the server that runs the agents. The app on the user's computer has its own version and its own updates, so after an app update the server can still be on an old version, without new features and models. An owner or an admin updates the server; a member can request an update when idle if the server allows it, or asks the owner. The restart disconnects the members for a short time. When a server cannot update itself, such as one in Docker, the page says what to do on its host.",
+    words: UPDATE_WORDS.join(" "),
+    matchesQuery: (query) =>
+      query.some((term) => hits(term, UPDATE_WORDS)) &&
+      query.some((term) => hits(term, SERVER_TERMS) || UPDATED_ON_SERVER_WORDS.includes(term)),
+    shownBesideOthers: true,
   },
   {
     title: "Switch server",
@@ -777,7 +799,7 @@ const CHAT_PLACES: readonly SettingLinkEntry[] = [
   {
     title: "Voice conversation",
     place:
-      "On a computer: in an agent or channel chat, the voice button beside the microphone (Start voice conversation). The voice bar has Mute the microphone, Interrupt, End voice conversation, and How you talk: Open microphone or Push to talk. On the phone app: in a chat with an agent or a channel, with an empty message box, the voice button in place of Send (Start a voice conversation). When the phone has no voice yet, it opens Settings > Voice. The button shows only where voice is available.",
+      "On a computer: in an agent or channel chat or a started thread, the voice button beside the microphone (Start voice conversation). The voice bar has Mute the microphone, Interrupt, End voice conversation, and How you talk: the sound wave icon (Open microphone) or the hand icon (Push to talk). On the phone app: in a chat with an agent or a channel, with an empty message box, the voice button in place of Send (Start a voice conversation). When the phone has no voice yet, it opens Settings > Voice. The button shows only where voice is available.",
     about:
       'A continuous spoken conversation with the agent: OpenBot listens, the agent replies aloud, then OpenBot listens again, with no dictation for each message. To end it hands-free, the user says only a goodbye, such as "bye", "hang up" or "that\'s all, thanks"; thanks alone does not end it, and work that the agent does continues. It uses the voices of Settings > Voice. Codex live voice, an OpenAI voice with a ChatGPT sign-in, is optional, not required.',
     words:

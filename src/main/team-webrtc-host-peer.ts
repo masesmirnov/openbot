@@ -14,7 +14,9 @@ import { TEAM_API_ROUTES } from "@openbot/contracts/team-api-routes";
 import { AGENT_BACKGROUND_WORK_CAPABILITY } from "@openbot/contracts/team-protocol/agent-background-work-v1";
 import { AGENT_PENDING_RUNTIME_CAPABILITY } from "@openbot/contracts/team-protocol/agent-pending-runtime-v1";
 import { AGENT_PLAN_STEPS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-plan-steps-v1";
+import { AGENT_TASK_CONVERSATION_CHANGES_CAPABILITY } from "@openbot/contracts/team-protocol/agent-task-conversation-changes-v1";
 import { AGENT_TASK_UI_BLOCKS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-task-ui-blocks-v1";
+import { AGENT_WORKING_LIST_CAPABILITY } from "@openbot/contracts/team-protocol/agent-working-list-v1";
 import {
   addAttachmentDimensions,
   TEAM_ATTACHMENT_DIMENSIONS_CAPABILITY,
@@ -122,12 +124,18 @@ import {
   SKILL_LEARNING_CAPABILITY,
   withSkillSuggestionNames,
 } from "@openbot/contracts/team-protocol/skill-learning-v1";
+import { STORAGE_SHARED_CAPABILITY } from "@openbot/contracts/team-protocol/storage-shared-v1";
 import { STORAGE_WORKFLOW_FILES_CAPABILITY } from "@openbot/contracts/team-protocol/storage-workflow-files-v1";
 import {
   decodeSyncServerMessage,
   isSyncClientMessage,
   type SyncClientMessage,
 } from "@openbot/contracts/team-protocol/sync-v1";
+import {
+  addRecipientThreads,
+  TEAMMATE_THREADS_CAPABILITY,
+  withRecipientThreads,
+} from "@openbot/contracts/team-protocol/teammate-threads-v1";
 import {
   addUiBlockAdminActions,
   TEAM_UI_BLOCK_ADMIN_ACTIONS_CAPABILITY,
@@ -1240,6 +1248,7 @@ export class TeamWebRtcHostPeer {
             routineResultsWhatsApp: peerCapabilities.has(ROUTINE_RESULTS_WHATSAPP_CAPABILITY),
             storageWorkflowFiles: peerCapabilities.has(STORAGE_WORKFLOW_FILES_CAPABILITY),
             routineCards: peerCapabilities.has(ROUTINE_CARDS_CAPABILITY),
+            storageShared: peerCapabilities.has(STORAGE_SHARED_CAPABILITY),
             agentTaskUiBlocks: peerCapabilities.has(AGENT_TASK_UI_BLOCKS_CAPABILITY),
             uiBlocks: peerCapabilities.has(TEAM_UI_BLOCKS_CAPABILITY),
             subagents: peerCapabilities.has(TEAM_SUBAGENTS_CAPABILITY),
@@ -1346,6 +1355,7 @@ export class TeamWebRtcHostPeer {
                 contextUsage: this.#peerCapabilities.has(TEAM_CONTEXT_USAGE_CAPABILITY),
                 backgroundWork: this.#peerCapabilities.has(AGENT_BACKGROUND_WORK_CAPABILITY),
                 planSteps: this.#peerCapabilities.has(AGENT_PLAN_STEPS_CAPABILITY),
+                workingAgents: this.#peerCapabilities.has(AGENT_WORKING_LIST_CAPABILITY),
                 usageTertiary: this.#peerCapabilities.has(TEAM_USAGE_TERTIARY_CAPABILITY),
                 usageGroups: this.#peerCapabilities.has(TEAM_USAGE_GROUPS_CAPABILITY),
                 usageReadFailed: this.#peerCapabilities.has(TEAM_USAGE_READ_FAILED_CAPABILITY),
@@ -1386,10 +1396,12 @@ export class TeamWebRtcHostPeer {
           frame = withPromptCloseReasons(frame, event);
         if (this.#peerCapabilities.has(TEAM_PROMPT_ANSWERED_BY_CAPABILITY))
           frame = withPromptAnsweringAgents(frame, event);
+        if (this.#peerCapabilities.has(TEAMMATE_THREADS_CAPABILITY)) frame = withRecipientThreads(frame, event);
         if (this.#peerCapabilities.has(VOICE_MESSAGE_AUDIO_CAPABILITY)) frame = withVoiceRecordings(frame, event);
         if (this.#peerCapabilities.has(TEAM_ATTACHMENT_DIMENSIONS_CAPABILITY))
           frame = withAttachmentDimensions(frame, event);
       } catch {
+        this.#restartThreadConversations();
         return;
       }
       this.#queueEvent({ frame, sequence, latestState });
@@ -1439,6 +1451,10 @@ export class TeamWebRtcHostPeer {
         capabilities: TEAM_CURRENT_CAPABILITIES.filter((capability) => this.#peerCapabilities.has(capability)),
       }),
     );
+  }
+
+  #restartThreadConversations(): void {
+    if (this.#peerCapabilities.has(AGENT_TASK_CONVERSATION_CHANGES_CAPABILITY)) this.#sendAgentEventScope();
   }
 
   #scheduleLocalEventsReconnect(): void {
@@ -1507,6 +1523,7 @@ export class TeamWebRtcHostPeer {
           this.#eventResetPending = true;
           continue;
         }
+        this.#restartThreadConversations();
       }
       const sent = yield* send(
         peerId,
@@ -1848,6 +1865,7 @@ function withBlockExtensions(
   if (capabilities.has(TEAM_PROMPT_DETAIL_CAPABILITY)) addPromptQuestionDetails(encoded, source);
   if (capabilities.has(TEAM_PROMPT_CLOSE_REASON_CAPABILITY)) addPromptCloseReasons(encoded, source);
   if (capabilities.has(TEAM_PROMPT_ANSWERED_BY_CAPABILITY)) addPromptAnsweringAgents(encoded, source);
+  if (capabilities.has(TEAMMATE_THREADS_CAPABILITY)) addRecipientThreads(encoded, source);
   if (capabilities.has(VOICE_MESSAGE_AUDIO_CAPABILITY)) addVoiceRecordings(encoded, source);
   if (capabilities.has(TEAM_ATTACHMENT_DIMENSIONS_CAPABILITY)) addAttachmentDimensions(encoded, source);
   return encoded;

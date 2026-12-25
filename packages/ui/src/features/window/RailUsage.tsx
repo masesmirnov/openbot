@@ -329,7 +329,7 @@ function AccountList(props: {
 
 interface UsageActions {
   pace: Pace;
-  onRefresh: (() => Promise<void>) | undefined;
+  onRefresh: ((provider: Row["provider"]) => Promise<void>) | undefined;
   onOpen: (button: HTMLElement) => void;
 }
 
@@ -348,7 +348,7 @@ function ProviderSection(props: UsageActions & { rows: Row[]; first: Row; now: n
     if (refreshing() || !props.onRefresh) return;
     setRefreshing(true);
     try {
-      await props.onRefresh();
+      await props.onRefresh(props.first.provider);
     } catch {
       toast.error(t("account.usage.readFailed"));
     } finally {

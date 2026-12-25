@@ -217,6 +217,12 @@ export const messages = {
   "connector.discord.connectInDiscord": "חיבור ב-Discord",
   "connector.discord.connectWaiting": "ממתין ל-Discord. יש לסיים את האישור בדפדפן.",
   "connector.discord.connectFailed": "החיבור ל-Discord לא הושלם. יש לבחור את הכפתור למטה כדי לנסות שוב.",
+  "connector.messaging.pasteLinkLabel": "קישור מדף הדפדפן",
+  "connector.messaging.pasteLinkHint":
+    "OpenBot לא נפתח מהדפדפן? בדף ההוא, בחרו 'פתיחת OpenBot', אחר כך 'העתקת הקישור', והדביקו את הקישור כאן.",
+  "connector.messaging.pasteLinkFinish": "סיום החיבור",
+  "connector.messaging.pasteLinkFailed":
+    "הקישור הזה לא עבד. העתיקו את הקישור שוב מדף הדפדפן, או סגרו את החלון הזה והתחברו מחדש.",
   "connector.discord.agentStepTitle": "הוספת מתזמר Discord",
   "connector.discord.agentStepDescription": "הסוכן החדש הזה עונה על כל מה שנשלח אל @OpenBot ב-{workspace}.",
   "connector.discord.orchestratorName": "מתזמר Discord",
@@ -406,6 +412,8 @@ export const messages = {
   "connector.whatsapp.disconnectAllSummary": "כל המספרים מתנתקים. אי אפשר עוד להגיע לסוכנים שלך דרך WhatsApp.",
   "connector.whatsapp.disconnectAllSummaryOrchestrator":
     "כל המספרים מתנתקים. מתזמר WhatsApp והשיחות שלו נמחקים מ-OpenBot.",
+  "connector.whatsapp.disconnectAllSummaryKept":
+    "כל המספרים מתנתקים. השיחות ומתזמר WhatsApp נשארים ב-OpenBot. אפשר למחוק את הסוכן אם אין בו עוד צורך.",
   "connector.whatsapp.rowAction": "{action}: {name}",
   "connector.whatsapp.ownNumber": "מספר אישי",
   "connector.whatsapp.ownNumberDescription":
@@ -481,6 +489,8 @@ export const messages = {
     "OpenBot מתנתק מ-WhatsApp ב-{number}. אם OpenBot היה כבוי, יש להסיר את המכשיר גם ב-WhatsApp > מכשירים מקושרים.",
   "connector.whatsapp.disconnectEffect": "אי אפשר עוד להגיע לסוכנים שלך דרך {number}.",
   "connector.whatsapp.removeEffectKept": "השיחות ומתזמר WhatsApp נשארים ב-OpenBot.",
+  "connector.whatsapp.removeEffectKeptLast":
+    "השיחות ומתזמר WhatsApp נשארים ב-OpenBot. אפשר למחוק את הסוכן אם אין בו עוד צורך.",
   "connector.whatsapp.removeEffectDeleted": "זה המספר האחרון, ולכן מתזמר WhatsApp והשיחות שלו נמחקים מ-OpenBot.",
   "connector.whatsapp.keep": "השארת הקישור",
   "connector.whatsapp.close": "סגירה",

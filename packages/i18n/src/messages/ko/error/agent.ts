@@ -97,6 +97,8 @@ export const messages = {
   "error.agent.reasoningEffortUnsupported":
     '모델 "{model}"은(는) 추론 강도 "{effort}"을(를) 지원하지 않아요. 지원하는 강도: {efforts}.',
   "error.agent.reasoningEffortNotConfigurable": '모델 "{model}"에는 추론 강도 설정이 없어서 강도를 바꿀 수 없어요.',
+  "error.agent.reasoningEffortsPending":
+    'OpenBot이 아직 모델 "{model}"의 추론 강도를 읽지 못했어요. 지금은 강도 없이 모델만 설정하고, 몇 분 뒤에 강도를 다시 설정하세요.',
   "error.agent.providerNotConnected": "{provider}에 연결되어 있지 않아요. 서버 설정 → 제공자에서 연결하세요.",
   "error.agent.noStartingModelInSettings":
     "{provider}에 사용할 수 있는 모델이 없고, 로그인된 다른 제공자에도 없어요. 제공자에 로그인하거나 서버 설정 → 제공자에서 기본 제공자를 변경하세요.",
@@ -213,6 +215,8 @@ export const messages = {
     "지금은 대신 이어받을 백업 모델이 없어요. 각 백업 모델이 사용 한도에 도달했거나 조금 전에 실패했어요. 한 계정의 모델들은 한도를 함께 쓸 수 있어요. 지금 계속하려면 다른 제공업체나 다른 계정의 백업 모델을 추가하거나, 한도가 초기화될 때까지 기다리세요.",
   "error.agent.backupModelsWorkspaceOnly":
     "지금은 대신 이어받을 백업 모델이 없어요. Windows와 Linux에서는 이 에이전트의 백업 모델이 '워크스페이스만'에서 작동하지 않아요. 지금 계속하려면 에이전트 설정에서 권한을 '전체 접근'으로 바꾸거나, Claude 또는 ChatGPT 백업 모델을 추가하거나, 한도가 초기화될 때까지 기다리세요.",
+  "error.agent.backupModelsProviderPaused":
+    "지금은 대신 이어받을 백업 모델이 없어요. 백업 모델의 제공자가 여러 번 연속으로 시작되지 않았어요. OpenBot이 다시 시작을 시도해요. 시작되면 메시지를 다시 보내세요. 시작되지 않으면 제공자를 새로 고치거나 재설정을 기다리세요.",
   "error.agent.taskLimitLocalOnly": "작업 한도는 에이전트를 실행하는 컴퓨터에서만 설정할 수 있어요.",
   "error.agent.localScriptsOff": "이 에이전트는 로컬 스크립트를 허용하지 않아요.",
   "error.agent.localScriptsRateLimited":
@@ -245,6 +249,8 @@ export const messages = {
     "이 컴퓨터에서는 Claude가 샌드박스를 사용할 수 없어서 워크스페이스 전용 모드가 작동하지 않아요. 에이전트 설정에서 전체 접근 권한이나 다른 제공자를 선택하세요.",
   "error.agent.claudeSandboxBlocked":
     "워크스페이스 전용 모드에는 Claude 샌드박스가 필요하지만 이 컴퓨터에서는 Claude가 샌드박스를 시작할 수 없어서 에이전트의 명령이 실패해요. 에이전트 설정에서 전체 접근 권한이나 다른 제공자를 선택하세요.",
+  "error.agent.claudeSandboxConnectionBlocked":
+    "명령이 다른 컴퓨터에 연결하지 못했어요. 워크스페이스 전용 모드에서는 Claude 샌드박스 때문에 명령이 ssh나 데이터베이스처럼 다른 컴퓨터에 직접 연결할 수 없어요. 이런 연결을 허용하려면 에이전트 설정에서 전체 접근 권한이나 다른 제공자를 선택하세요.",
   "error.agent.claudeModelRestricted":
     "조직에서 {requested} 사용을 허용하지 않아서 Claude가 {effective}을(를) 사용해요.",
   "error.agent.claudeSkillsBlocked":

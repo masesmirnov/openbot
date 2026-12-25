@@ -77,6 +77,9 @@ export const messages = {
   "workflow.node.result.title": "결과",
   "workflow.node.result.copy": "결과 복사",
   "workflow.node.result.empty": "출력 없음",
+  "workflow.node.startWait.retry": "{provider}이(가) 시작되지 않았어요. OpenBot이 {time}에 다시 시도해요.",
+  "workflow.node.startWait.notReady":
+    "{provider}이(가) 준비되지 않았어요. 이 단계는 {provider}이(가) 준비되면 시작돼요. 확인하려면 OpenBot을 실행하는 컴퓨터에서 제공자를 여세요.",
   "workflow.node.result.inputShortened": "입력이 너무 길었습니다. 이 단계는 입력의 일부만 받았습니다.",
   "workflow.node.result.yes": "예",
   "workflow.node.result.no": "아니요",
@@ -110,6 +113,7 @@ export const messages = {
   "workflow.agent.run": "단계 실행",
   "workflow.agent.task": "작업",
   "workflow.agent.taskPlaceholder": "에이전트가 할 일을 알려 주세요",
+  "workflow.agent.runInThread": "별도 스레드에서 실행",
   "workflow.agent.pill": "에이전트: {name}",
   "workflow.agent.choose": "에이전트 선택",
   "workflow.agent.removed": "에이전트 삭제됨",

@@ -97,6 +97,8 @@ export const messages = {
     "“{model}” modeli “{effort}” akıl yürütme çabasını desteklemiyor. Desteklenen çabalar: {efforts}.",
   "error.agent.reasoningEffortNotConfigurable":
     '"{model}" modelinin akıl yürütme eforu ayarı yok, bu yüzden eforunu değiştiremezsiniz.',
+  "error.agent.reasoningEffortsPending":
+    'OpenBot, "{model}" modelinin akıl yürütme eforlarını henüz okumadı. Modeli şimdi efor olmadan ayarlayın, eforu birkaç dakika sonra yeniden ayarlayın.',
   "error.agent.providerNotConnected": "{provider} bağlı değil. Sunucu ayarları → Sağlayıcılar bölümünden bağlayın.",
   "error.agent.noStartingModelInSettings":
     "{provider} için kullanılabilir model yok ve oturum açılmış diğer sağlayıcılarda da yok. Bir sağlayıcıda oturum açın veya Sunucu ayarları → Sağlayıcılar bölümünden varsayılan sağlayıcıyı değiştirin.",
@@ -215,6 +217,8 @@ export const messages = {
     "Şu anda hiçbir yedek model devralamaz: her biri kullanım sınırına ulaştı ya da kısa süre önce başarısız oldu. Bir hesabın modelleri tek bir sınırı paylaşabilir. Şimdi devam etmek için başka bir sağlayıcıdan veya başka bir hesaptan yedek model ekleyin ya da sınırın sıfırlanmasını bekleyin.",
   "error.agent.backupModelsWorkspaceOnly":
     "Şu anda hiçbir yedek model devralamaz: Windows ve Linux'ta bu ajanın yedek modelleri Yalnızca çalışma alanı ile çalışmaz. Şimdi devam etmek için ajan ayarlarında İzinler'i Tam erişim olarak değiştirin, Claude veya ChatGPT'den bir yedek model ekleyin ya da sınırın sıfırlanmasını bekleyin.",
+  "error.agent.backupModelsProviderPaused":
+    "Şu anda hiçbir yedek model devralamaz: bir yedek modelin sağlayıcısı art arda birkaç kez başlamadı. OpenBot onu yeniden başlatmayı deniyor. Başladığında mesajınızı yeniden gönderin. Başlamazsa sağlayıcıları yenileyin veya sıfırlamayı bekleyin.",
   "error.agent.taskLimitLocalOnly": "Görev limiti yalnızca ajanı çalıştıran bilgisayarda ayarlanabilir.",
   "error.agent.localScriptsOff": "Bu ajan yerel betiklere izin vermiyor.",
   "error.agent.localScriptsRateLimited":
@@ -247,6 +251,8 @@ export const messages = {
     "Claude bu bilgisayarda korumalı alan kullanamıyor, bu yüzden “Yalnızca çalışma alanı” onunla çalışmaz. Ajan ayarlarından Tam erişim'i veya başka bir sağlayıcıyı seçin.",
   "error.agent.claudeSandboxBlocked":
     "“Yalnızca çalışma alanı” Claude korumalı alanına ihtiyaç duyar, ancak Claude bu bilgisayarda onu başlatamıyor, bu yüzden ajanın komutları başarısız oluyor. Ajan ayarlarından Tam erişim'i veya başka bir sağlayıcıyı seçin.",
+  "error.agent.claudeSandboxConnectionBlocked":
+    "Bir komut başka bir bilgisayara bağlanamadı. “Yalnızca çalışma alanı” modunda Claude korumalı alanı, komutların diğer bilgisayarlara doğrudan bağlanmasına izin vermez; örneğin ssh ile veya bir veritabanına. Bu bağlantılara izin vermek için ajan ayarlarından Tam erişim'i veya başka bir sağlayıcıyı seçin.",
   "error.agent.claudeModelRestricted":
     "Kuruluşunuz {requested} modeline izin vermiyor, bu yüzden Claude {effective} kullanıyor.",
   "error.agent.claudeSkillsBlocked":

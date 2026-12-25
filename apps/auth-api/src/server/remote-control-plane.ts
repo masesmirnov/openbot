@@ -4,6 +4,7 @@ import type { AccountLiveTopic } from "@openbot/contracts/account-live";
 import { isAvatarColor } from "@openbot/contracts/avatar-color";
 import {
   BILLING_PLAN_IDS,
+  BILLING_PLANS,
   GOOGLE_MCP_PLANS_RAISE_LIMIT,
   googleMcpDailyUnits,
   storageTierGb,
@@ -695,6 +696,23 @@ export interface SqlCondition {
   binds: unknown[];
 }
 
+function largerPlanRaisesMemberLimit(
+  row: ListedHostRow,
+  plan: BillingEntitlement | null,
+  license: OwnerLicense | null,
+): boolean {
+  return (
+    plan !== null &&
+    plan.hosted &&
+    plan.status === "active" &&
+    !plan.cancelAtPeriodEnd &&
+    row.custom_member_limit === null &&
+    row.hosted_configuration === null &&
+    (license === null || license.users >= plan.memberLimit) &&
+    BILLING_PLANS.some((larger) => larger.memberLimit > plan.memberLimit)
+  );
+}
+
 function memberLimitFrom(
   custom: ServerMemberLimitRow | null,
   plan: BillingEntitlement | null,
@@ -1150,6 +1168,7 @@ function listedHost(row: ListedHostRow, now: number) {
     role: row.role,
     memberLimit: license ? Math.min(limit, license.users) : limit,
     licenseRaisesMemberLimit: row.role === "owner" && licenseRaises,
+    planRaisesMemberLimit: largerPlanRaisesMemberLimit(row, plan, license),
     hosted: row.hosted_plan !== null,
     ...(row.hidden_at === null ? {} : { hidden: true as const }),
     ...(row.operator_host === null ? {} : { restartAvailable: false }),

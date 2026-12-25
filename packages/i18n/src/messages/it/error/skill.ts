@@ -29,6 +29,8 @@ export const messages = {
   "error.skill.replaceModified": "Questa skill contiene modifiche locali. Per proseguire, conferma la sostituzione.",
   "error.skill.removeModified": "Questa skill contiene modifiche locali. Conferma la rimozione per cancellarle.",
   "error.skill.notFound": "Nessuna skill trovata.",
+  "error.skill.folderSkillToggle":
+    "OpenBot non ha installato questa skill, quindi non può attivarla né disattivarla. Modificala o rimuovila in {location}.",
   "error.skill.disableModified":
     "Questa skill contiene modifiche locali. Prima di disattivarla, salva o riconcilia le due copie del provider.",
   "error.skill.disableDifferentChanges":
@@ -40,6 +42,7 @@ export const messages = {
   "error.skill.chooseLocalAgent": "Come primo passo, scegli un agente locale.",
   "error.skill.localLibraryUnavailable": "La libreria di skill locale non è disponibile.",
   "error.skill.lockInvalid": "La voce della skill installata non è valida. È stata lasciata invariata.",
+  "error.skill.recordDamaged": "Il record di installazione di questa skill è danneggiato. Ripara la skill o rimuovila.",
   "error.skill.installPathSymlink": "Nei percorsi di installazione delle skill non sono ammessi link simbolici.",
   "error.skill.duplicateSlug": "Due skill si chiamano «{slug}». Rinomina una delle due prima di pubblicare.",
   "error.skill.publishNeedsRepair": "Prima di pubblicare, {name} richiede una riparazione oppure ha modifiche locali.",
@@ -48,6 +51,8 @@ export const messages = {
   "error.skill.tooManySkills": "Un agente può avere al massimo {limit} skill.",
   "error.skill.ownSkillExists":
     "Questo agente ha già una propria skill chiamata {slug}. Chiedi all'agente di rinominare o eliminare quella skill, poi aggiungi di nuovo questa skill.",
+  "error.skill.ownCopyOlder":
+    "La skill {slug} di questo agente è una revisione precedente di questa skill. Sostituisci i suoi file con questa revisione, poi aggiungi di nuovo la skill.",
   "error.skill.managedSlug": "OpenBot dà a ogni agente la propria skill {slug}. Dai un altro nome a questa skill.",
   "error.skill.templateMarkdownTooLarge": "{name}: SKILL.md supera 64 KB. Accorcialo prima di pubblicare.",
   "error.skill.localNoRevisions": "La skill locale non ha alcuna revisione pubblicata.",

@@ -80,6 +80,9 @@ export const messages = {
   "workflow.node.result.title": "Risultato",
   "workflow.node.result.copy": "Copia risultato",
   "workflow.node.result.empty": "Nessun output",
+  "workflow.node.startWait.retry": "{provider} non si è avviato. OpenBot riproverà alle {time}.",
+  "workflow.node.startWait.notReady":
+    "{provider} non è pronto. Questo passaggio inizia quando {provider} è pronto. Per controllare, apri Provider sul computer che esegue OpenBot.",
   "workflow.node.result.inputShortened": "L’input era troppo lungo. Questo passaggio non l’ha ricevuto per intero.",
   "workflow.node.result.yes": "Sì",
   "workflow.node.result.no": "No",
@@ -113,6 +116,7 @@ export const messages = {
   "workflow.agent.run": "Esegui passo",
   "workflow.agent.task": "Attività",
   "workflow.agent.taskPlaceholder": "Dì all'agente cosa fare",
+  "workflow.agent.runInThread": "Esegui in un thread separato",
   "workflow.agent.pill": "Agente: {name}",
   "workflow.agent.choose": "Scegli agente",
   "workflow.agent.removed": "Agente rimosso",

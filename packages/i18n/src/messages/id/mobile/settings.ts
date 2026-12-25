@@ -649,9 +649,9 @@ export const messages = {
     "Dalam percakapan suara, bicara saat agen membalas untuk menghentikan balasan dan membuat agen mendengarkan Anda. Jika Anda hanya mengeluarkan suara singkat, balasan berlanjut. Fitur ini berfungsi dengan headphone atau melalui pengeras suara jika ponsel dapat meredam gema.",
   "mobile.settings.voice.languages.title": "Bahasa pilihan",
   "mobile.settings.voice.languages.rowFooter":
-    "Model yang menguasai bahasa ini ditampilkan di urutan pertama sebagai saran di halaman model.",
+    "Model yang menguasai bahasa ini ditampilkan di urutan pertama sebagai saran di halaman model. Suara langsung GPT juga memperkirakan Anda berbicara dalam bahasa ini.",
   "mobile.settings.voice.languages.rowFooterDictation":
-    "Model yang menguasai bahasa ini ditampilkan di urutan pertama sebagai saran di halaman model. Untuk mengatur bahasa yang Anda ucapkan, gunakan Bahasa dikte.",
+    "Model yang menguasai bahasa ini ditampilkan di urutan pertama sebagai saran di halaman model. Untuk mengatur bahasa yang Anda ucapkan, gunakan Bahasa dikte. Suara langsung GPT juga memperkirakan Anda berbicara dalam bahasa ini.",
   "mobile.settings.voice.languages.search": "Cari bahasa",
   "mobile.settings.voice.languages.chosen": "Bahasa Anda",
   "mobile.settings.voice.languages.all": "Semua bahasa",
@@ -795,7 +795,7 @@ export const messages = {
   "mobile.settings.agents.agentLabel": "{setting} untuk {agent}",
   "mobile.settings.agents.steer": "Arahkan agen saat bekerja",
   "mobile.settings.agents.steerFooter":
-    "Pesan baru langsung disertakan dalam tugas yang sedang dikerjakan agen. Agen yang tidak mendukung fitur ini tetap memasukkan pesan baru ke antrean.",
+    "Pesan baru langsung disertakan dalam tugas yang sedang dikerjakan agen. Agen yang tidak mendukung fitur ini tetap memasukkan pesan baru ke antrean. Saat agen mengerjakan permintaan agen lain, pesan Anda menunggu dalam antrean.",
   "mobile.settings.agents.planCardFooter": "Sebelum memulai tugas panjang, agen menampilkan rencananya.",
   "mobile.settings.agents.commitSection": "Commit Git",
   "mobile.settings.agents.commitCoAuthor": "Cantumkan OpenBot di commit",

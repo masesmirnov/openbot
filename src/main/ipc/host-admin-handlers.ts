@@ -13,6 +13,7 @@ import {
   decodeHostAgentSkillLimit,
   decodeHostBrowsingMemory,
   decodeHostMemoryReview,
+  decodeHostNewAgentSkills,
   decodeHostPersonality,
   decodeHostRemoteChatContent,
   decodeHostSharedInstructions,
@@ -29,6 +30,7 @@ import {
   decodeRetentionPolicy,
   decodeRetentionPreview,
   decodeServerAuditLog,
+  decodeSetNewAgentSkillInput,
   decodeSetVoiceAudioInput,
   decodeVoiceAudioSetting,
   FIXED_AGENT_SKILL_LIMIT,
@@ -38,6 +40,7 @@ import {
   type HostTurnLimitsInput,
   type HostUpdateSettingsChange,
   type HostUpdateStatus,
+  type HostVoiceLanguageInput,
   type HostVoiceModelChange,
   hostAgentMemoryLimit,
   hostAgentSkillLimit,
@@ -61,6 +64,7 @@ import {
   parseAgentAccessChange,
   parseHostAgentLimitInput,
   parseHostTurnLimitsInput,
+  parseHostVoiceLanguageInput,
   parseHostVoiceModelChange,
   parseMediaApprovalCreditsUpdate,
   parseProviderModelVisibilityChange,
@@ -70,6 +74,7 @@ import {
   type ServerAuditLog,
   type ServerAuditName,
   type ServerSummary,
+  type SetNewAgentSkillInput,
   type SetVoiceAudioInput,
   UPDATE_RESTART_MODES,
   type UpdateHostIdentityInput,
@@ -167,6 +172,10 @@ import {
 } from "@openbot/contracts/team-protocol/host-update-early-access-v1";
 import { HOST_UPDATE_CAPABILITY, HOST_UPDATE_ROUTES } from "@openbot/contracts/team-protocol/host-update-v1";
 import {
+  HOST_VOICE_LANGUAGE_CAPABILITY,
+  HOST_VOICE_LANGUAGE_ROUTES,
+} from "@openbot/contracts/team-protocol/host-voice-language-v1";
+import {
   HOST_VOICE_MODEL_CAPABILITY,
   HOST_VOICE_MODEL_ROUTES,
 } from "@openbot/contracts/team-protocol/host-voice-model-v1";
@@ -184,6 +193,10 @@ import {
   MODEL_VISIBILITY_CAPABILITY,
   MODEL_VISIBILITY_ROUTES,
 } from "@openbot/contracts/team-protocol/model-visibility-v1";
+import {
+  NEW_AGENT_SKILLS_CAPABILITY,
+  NEW_AGENT_SKILLS_ROUTES,
+} from "@openbot/contracts/team-protocol/new-agent-skills-v1";
 import {
   PROMPT_CACHE_TTL_CAPABILITY,
   PROMPT_CACHE_TTL_ROUTES,
@@ -248,6 +261,7 @@ import {
 } from "../server-shared-instructions-preference-store";
 import { parseServerTimezone, type ServerTimezonePreferenceStore } from "../server-timezone-preference-store";
 import type { SkillLearningPreferenceStore } from "../skill-learning-preference-store";
+import type { SkillMarketplaceService } from "../skill-marketplace-service";
 import type { VoiceAudioControl } from "../voice-audio-preference-store";
 import {
   parseAgentMemoryLimitPreference,
@@ -281,7 +295,7 @@ interface HostAdminIpcDependencies {
   host: Pick<HostService, "updateIdentity" | "rotateIdentityKey">;
   remoteServers: HostAdminRemoteServers;
   serverTimezone: Pick<ServerTimezonePreferenceStore, "get" | "set">;
-  voiceModel: Pick<HostVoiceModelService, "snapshot" | "change">;
+  voiceModel: Pick<HostVoiceModelService, "snapshot" | "change" | "setLanguage">;
   signalHome: Pick<HostSignalHomeService, "snapshot" | "set">;
   hostTurnLimits: Pick<HostTurnLimitsPreferenceStore, "get" | "set">;
   hostAgentLimit: Pick<HostAgentLimitSetting, "get" | "set">;
@@ -289,6 +303,7 @@ interface HostAdminIpcDependencies {
   serverSharedInstructions: Pick<ServerSharedInstructionsPreferenceStore, "get" | "set">;
   agentMemoryLimit: AgentMemoryLimitSetting;
   agentSkillLimit: AgentSkillLimitPreferenceStore;
+  skills: Pick<SkillMarketplaceService, "newAgentSkills" | "setNewAgentSkill">;
   retention: RetentionSetting;
   memoryReview: MemoryReviewPreferenceStore;
   skillLearning: SkillLearningPreferenceStore;
@@ -330,6 +345,7 @@ export function hostAdminIpcHandlers({
   serverSharedInstructions,
   agentMemoryLimit,
   agentSkillLimit,
+  skills,
   retention,
   memoryReview,
   skillLearning,
@@ -390,6 +406,16 @@ export function hostAdminIpcHandlers({
       throw new Error(sourceText("error.team.hostVoiceModelUnsupported"));
     return runCauseEffect(remoteServers.request(serverId, route, decodeHostVoiceModel, { method: "POST", body }));
   }
+  function setRemoteVoiceLanguage(serverId: string, input: HostVoiceLanguageInput) {
+    if (!remoteServers.supportsCapability(serverId, HOST_VOICE_LANGUAGE_CAPABILITY))
+      throw new Error(sourceText("error.team.hostVoiceModelUnsupported"));
+    return runCauseEffect(
+      remoteServers.request(serverId, HOST_VOICE_LANGUAGE_ROUTES.update, decodeHostVoiceModel, {
+        method: "POST",
+        body: input,
+      }),
+    );
+  }
   function remoteTurnLimits(serverId: string, route: string, body: Record<string, never> | HostTurnLimitsInput) {
     if (!remoteServers.supportsCapability(serverId, HOST_TURN_LIMITS_CAPABILITY))
       throw new Error(sourceText("error.team.hostTurnLimitsUnsupported"));
@@ -421,6 +447,11 @@ export function hostAdminIpcHandlers({
   }
   function remoteSkillLimit(serverId: string, route: string, body: { limit?: number }) {
     return runCauseEffect(remoteServers.request(serverId, route, decodeHostAgentSkillLimit, { method: "POST", body }));
+  }
+  function remoteNewAgentSkills(serverId: string, route: string, body: Partial<SetNewAgentSkillInput>) {
+    if (!remoteServers.supportsCapability(serverId, NEW_AGENT_SKILLS_CAPABILITY))
+      throw new Error(sourceText("error.team.newAgentSkillsUnsupported"));
+    return runCauseEffect(remoteServers.request(serverId, route, decodeHostNewAgentSkills, { method: "POST", body }));
   }
   function remoteRetention<T>(
     serverId: string,
@@ -720,6 +751,10 @@ export function hostAdminIpcHandlers({
         local: (change) => runCauseEffect(voiceModel.change(change)),
         remote: (change, serverId) => remoteVoiceModel(serverId, HOST_VOICE_MODEL_ROUTES.change, change),
       }),
+      setVoiceLanguage: scopedHandler(parseHostVoiceLanguageInput, {
+        local: (input) => runCauseEffect(voiceModel.setLanguage(input)),
+        remote: (input, serverId) => setRemoteVoiceLanguage(serverId, input),
+      }),
       getSignalHome: scopedQueryHandler({
         local: () => runCauseEffect(signalHome.snapshot()),
         remote: (serverId) => remoteSignalHome(serverId, HOST_SIGNAL_HOME_ROUTES.settings, {}),
@@ -792,6 +827,14 @@ export function hostAdminIpcHandlers({
             throw new Error(sourceText("error.team.agentSkillLimitUnsupported"));
           return remoteSkillLimit(serverId, AGENT_SKILL_LIMIT_ROUTES.update, { limit });
         },
+      }),
+      getNewAgentSkills: scopedQueryHandler({
+        local: () => skills.newAgentSkills?.get() ?? { skillIds: [] },
+        remote: (serverId) => remoteNewAgentSkills(serverId, NEW_AGENT_SKILLS_ROUTES.settings, {}),
+      }),
+      setNewAgentSkill: scopedHandler(decodeSetNewAgentSkillInput, {
+        local: (input) => runCauseEffect(skills.setNewAgentSkill(input)),
+        remote: (input, serverId) => remoteNewAgentSkills(serverId, NEW_AGENT_SKILLS_ROUTES.update, input),
       }),
       getRetention: scopedQueryHandler({
         local: () => retention.get(),

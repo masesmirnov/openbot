@@ -184,6 +184,11 @@ export const messages = {
   "connector.discord.connectInDiscord": "เชื่อมต่อใน Discord",
   "connector.discord.connectWaiting": "กำลังรอ Discord ให้สิทธิ์ให้เสร็จในเบราว์เซอร์ของคุณ",
   "connector.discord.connectFailed": "การเชื่อมต่อ Discord ไม่เสร็จสมบูรณ์ เลือกปุ่มด้านล่างเพื่อลองอีกครั้ง",
+  "connector.messaging.pasteLinkLabel": "ลิงก์จากหน้าเบราว์เซอร์",
+  "connector.messaging.pasteLinkHint":
+    "OpenBot ไม่เปิดจากเบราว์เซอร์ใช่ไหม ในหน้านั้น ให้เลือก เปิด OpenBot แล้วเลือก คัดลอกลิงก์ จากนั้นวางลิงก์ที่นี่",
+  "connector.messaging.pasteLinkFinish": "เชื่อมต่อให้เสร็จ",
+  "connector.messaging.pasteLinkFailed": "ลิงก์นี้ใช้ไม่ได้ คัดลอกลิงก์อีกครั้งจากหน้าเบราว์เซอร์ หรือปิดหน้าต่างนี้แล้วเชื่อมต่อใหม่",
   "connector.discord.agentStepTitle": "เพิ่มผู้ประสานงาน Discord",
   "connector.discord.agentStepDescription": "เอเจนต์ใหม่นี้จะตอบทุกอย่างที่ผู้คนส่งถึง @OpenBot ใน {workspace}",
   "connector.discord.orchestratorName": "ผู้ประสานงาน Discord",
@@ -333,6 +338,8 @@ export const messages = {
   "connector.whatsapp.disconnectAllSummary": "ทุกหมายเลขจะถูกยกเลิกการเชื่อมต่อ ผู้คนจะติดต่อเอเจนต์ของคุณผ่าน WhatsApp ไม่ได้อีก",
   "connector.whatsapp.disconnectAllSummaryOrchestrator":
     "ทุกหมายเลขจะถูกยกเลิกการเชื่อมต่อ ผู้ประสานงาน WhatsApp และบทสนทนาจะถูกลบออกจาก OpenBot",
+  "connector.whatsapp.disconnectAllSummaryKept":
+    "ทุกหมายเลขจะถูกยกเลิกการเชื่อมต่อ บทสนทนาและผู้ประสานงาน WhatsApp ยังอยู่ใน OpenBot คุณลบเอเจนต์ได้หากไม่ต้องการใช้แล้ว",
   "connector.whatsapp.rowAction": "{action}: {name}",
   "connector.whatsapp.ownNumber": "หมายเลขส่วนตัว",
   "connector.whatsapp.ownNumberDescription":
@@ -408,6 +415,8 @@ export const messages = {
     "OpenBot จะออกจากระบบ WhatsApp บน {number} หาก OpenBot ปิดอยู่ ให้นำอุปกรณ์ออกที่ WhatsApp > อุปกรณ์ที่เชื่อมโยง ด้วย",
   "connector.whatsapp.disconnectEffect": "ผู้คนจะติดต่อเอเจนต์ของคุณผ่าน {number} ไม่ได้อีก",
   "connector.whatsapp.removeEffectKept": "บทสนทนาและผู้ประสานงาน WhatsApp ยังอยู่ใน OpenBot",
+  "connector.whatsapp.removeEffectKeptLast":
+    "บทสนทนาและผู้ประสานงาน WhatsApp ยังอยู่ใน OpenBot คุณลบเอเจนต์ได้หากไม่ต้องการใช้แล้ว",
   "connector.whatsapp.removeEffectDeleted": "นี่คือหมายเลขสุดท้าย ผู้ประสานงาน WhatsApp และบทสนทนาจึงจะถูกลบออกจาก OpenBot",
   "connector.whatsapp.keep": "เชื่อมโยงต่อไป",
   "connector.whatsapp.close": "ปิด",

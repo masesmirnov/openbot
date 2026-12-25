@@ -1,5 +1,5 @@
 import type { ChatListRow } from "./chat-list-view";
-import { chatRowHolding, lastRowMarkerId } from "./chat-messages";
+import { answersAbovePlacedFiles, chatRowHolding, lastRowMarkerId } from "./chat-messages";
 
 export function rowsReplaced(before: readonly ChatListRow[], after: readonly ChatListRow[]): boolean {
   const last = before.at(-1);
@@ -19,9 +19,12 @@ function indexOfRow(rows: readonly ChatListRow[], row: ChatListRow): number {
 }
 
 export function firstAddedRow(before: readonly ChatListRow[], after: readonly ChatListRow[]): AddedRow | null {
-  const last = before.at(-1);
-  if (!last || after.at(-1)?.id === last.id) return null;
-  const previousIndex = indexOfRow(after, last);
-  const added = previousIndex < 0 ? undefined : after[previousIndex + 1];
-  return added ? { id: added.id, afterOwnMessage: last.kind === "message" && last.author === "user" } : null;
+  const placedFiles = answersAbovePlacedFiles(after);
+  const drawnLast = before.at(-1);
+  const last = before.findLast((row) => !placedFiles.has(row.id));
+  const rows = after.filter((row) => !placedFiles.has(row.id));
+  if (!drawnLast || !last || rows.at(-1)?.id === last.id) return null;
+  const previousIndex = indexOfRow(rows, last);
+  const added = previousIndex < 0 ? undefined : rows[previousIndex + 1];
+  return added ? { id: added.id, afterOwnMessage: drawnLast.kind === "message" && drawnLast.author === "user" } : null;
 }

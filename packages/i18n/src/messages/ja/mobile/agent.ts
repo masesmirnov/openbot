@@ -362,6 +362,8 @@ export const messages = {
   "mobile.agent.runtime.accountApiKey": "APIキー",
   "mobile.agent.runtime.accountUnsupported":
     "このホストでは、リモートデバイスからエージェントのアカウントを変更できません。",
+  "mobile.agent.record.model.agent": "エージェントと同じ ({model}、{effort})",
+  "mobile.agent.record.model.own": "別のモデル",
   "mobile.agent.runtime.model": "モデル",
   "mobile.agent.runtime.reasoning": "推論",
   "mobile.agent.runtime.effort.none": "なし",
@@ -424,7 +426,12 @@ export const messages = {
     "{name} が書き始める前に {model} が使用量の上限に達した場合、{name} はどのモデルを使うかを確認します。",
   "mobile.agent.backupModels.introAutomatic":
     "{model} が使用量または支出の上限に達した場合、{name} は順番の中で最初に使えるモデルに切り替えます。{model} がプロバイダーのエラーで失敗した場合も切り替えることがあります。",
+  "mobile.agent.backupModels.introLowUsage":
+    "{model} の使用量の上限までの残りが {percent} 以下になると、{name} は次のメッセージを順番の中で最初に使えるモデルで始めます。リセット後は {model} に戻ります。{model} がプロバイダーのエラーで失敗した場合も切り替えることがあります。",
   "mobile.agent.backupModels.ask": "切り替える前に確認",
+  "mobile.agent.backupModels.switchAt": "切り替える時点",
+  "mobile.agent.backupModels.switchAtLimit": "上限に達した時",
+  "mobile.agent.backupModels.switchAtPercent": "残り {percent}",
   "mobile.agent.backupModels.order": "順番",
   "mobile.agent.backupModels.empty": "順番は設定されていません。{name} は使えるモデルをすべて表示します。",
   "mobile.agent.backupModels.add": "バックアップモデルを追加",
@@ -442,7 +449,7 @@ export const messages = {
     "作業の開始後に利用上限で {name} が止まると、{name} は順序の中で最初に使えるモデルで同じ作業を続けます。上限が解除されると、またはプロバイダーのエラーから 10 分後に {model} に戻ります。",
   "mobile.agent.busyMessage.label": "作業中",
   "mobile.agent.busyMessage.footer":
-    "エージェントの作業中に届いた、あなたや他のエージェントからのメッセージの扱いです。「キュー」ではターンが終わるまで保持します。「方向を修正」ではターン中にエージェントに渡します。",
+    "エージェントの作業中に届いた、あなたや他のエージェントからのメッセージの扱いです。「キュー」ではターンが終わるまで保持します。「方向を修正」ではターン中にエージェントに渡します。エージェントが別のエージェントの依頼を処理している間は、あなたのメッセージはキューで待機します。",
   "mobile.agent.busyMessage.queue": "キュー",
   "mobile.agent.busyMessage.steer": "方向を修正",
   "mobile.agent.busyMessage.hostDefaultQueue": "ホストの既定 (キュー)",

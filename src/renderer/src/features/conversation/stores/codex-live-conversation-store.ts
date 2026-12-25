@@ -1,10 +1,12 @@
 import type { OpenBotDesktopApi, VoiceLiveEvent } from "@openbot/contracts/ipc";
+import { stopLiveCall } from "@openbot/contracts/live-voice-stop";
 import { type GoodbyeWait, voiceCallEnding, waitForGoodbye } from "@openbot/contracts/voice-call-ending";
 import { toast } from "@openbot/ui";
 import type { VoicePhase } from "@openbot/ui/features/conversation/VoicePill";
 import { currentText } from "@openbot/ui/text";
 import { createStore, onCleanup } from "solid-js";
 import { isCodexMissing } from "../live-voice-fallback";
+import { savedVoiceLanguages } from "../voice-languages";
 import { voiceCaptureError } from "../voice-status";
 import { createTalkControl } from "../voice-talk-mode";
 import {
@@ -21,11 +23,21 @@ const EVENTS_CHANNEL = "oai-events";
 export type CodexLivePort = Pick<OpenBotDesktopApi["voice"], "startLive" | "stopLive" | "onLiveEvent">;
 
 function codexLivePort(): CodexLivePort {
-  return window.openbot.voice;
+  const { voice } = window.openbot;
+  return {
+    startLive: async (input, serverId) =>
+      voice.startLive({ ...input, languages: await savedVoiceLanguages(voice) }, serverId),
+    stopLive: (input) => voice.stopLive(input),
+    onLiveEvent: (listener) => voice.onLiveEvent(listener),
+  };
 }
 
 export function createCodexLiveConversation(
-  deps: LiveConversationDeps & { port?: CodexLivePort; onCodexMissing?: ((muted: boolean) => void) | undefined },
+  deps: LiveConversationDeps & {
+    keepWords: (words: string) => void;
+    port?: CodexLivePort;
+    onCodexMissing?: ((muted: boolean) => void) | undefined;
+  },
 ) {
   const port = deps.port ?? codexLivePort();
   const [state, setState] = createStore<LiveState>({
@@ -65,6 +77,16 @@ export function createCodexLiveConversation(
     });
   }
 
+  function stopCall(call: string): void {
+    void stopLiveCall(
+      () => port.stopLive({ sessionId: call }),
+      (words) => {
+        deps.keepWords(words);
+        toast.info(currentText().t("conversation.voice.wordsKept"), { id: `codex-live-kept-${call}` });
+      },
+    );
+  }
+
   const endedToastId = `codex-live-ended-${deps.serverId}-${deps.agentId}`;
 
   function fail(message: string | null): void {
@@ -100,6 +122,7 @@ export function createCodexLiveConversation(
     }
     if (event.type === "ended") {
       sessionId = null;
+      stopCall(event.sessionId);
       failEnded(event.error);
       return;
     }
@@ -218,11 +241,14 @@ export function createCodexLiveConversation(
       if (!offer.sdp) throw new Error(currentText().t("conversation.voice.error"));
       starting = true;
       endedEarly.clear();
-      const session = await port.startLive({ agentId: deps.agentId, sdp: offer.sdp }, deps.serverId).finally(() => {
-        starting = false;
-      });
+      const thread = deps.taskId === null ? {} : { taskId: deps.taskId };
+      const session = await port
+        .startLive({ agentId: deps.agentId, sdp: offer.sdp, ...thread }, deps.serverId)
+        .finally(() => {
+          starting = false;
+        });
       if (disposed) {
-        void port.stopLive({ sessionId: session.sessionId }).catch(() => undefined);
+        stopCall(session.sessionId);
         return;
       }
       if (endedEarly.has(session.sessionId)) {
@@ -253,7 +279,7 @@ export function createCodexLiveConversation(
     ending = null;
     if (meterTimer) clearInterval(meterTimer);
     meterTimer = undefined;
-    if (sessionId) void port.stopLive({ sessionId }).catch(() => undefined);
+    if (sessionId) stopCall(sessionId);
     sessionId = null;
     channel?.close();
     channel = undefined;

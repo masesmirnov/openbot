@@ -167,6 +167,7 @@ export const messages = {
   "mobile.workflow.step.gone": "Этого шага больше нет в рабочем процессе.",
   "mobile.workflow.step.agent": "Агент",
   "mobile.workflow.step.agentHint": "Агент выполняет задачу с результатом предыдущего шага.",
+  "mobile.workflow.step.runInThread": "Запускать в отдельной ветке",
   "mobile.workflow.step.noAgents": "На этом сервере нет агентов, которых вы можете использовать.",
   "mobile.workflow.step.task": "Задача",
   "mobile.workflow.step.model": "Модель",
@@ -269,6 +270,9 @@ export const messages = {
   "mobile.workflow.run.hideOutput": "Скрыть вывод",
   "mobile.workflow.run.answerYes": "Ответ: да",
   "mobile.workflow.run.answerNo": "Ответ: нет",
+  "mobile.workflow.run.startWaitRetry": "{provider} не запустился. OpenBot попробует снова в {time}.",
+  "mobile.workflow.run.startWaitNotReady":
+    "{provider} не готов. Этот шаг начнётся, когда {provider} будет готов. Чтобы проверить, откройте «Провайдеры» на компьютере, где работает OpenBot.",
   "mobile.workflow.run.inputShortened": "Входные данные были слишком длинными. Этот шаг получил их не полностью.",
   "mobile.workflow.run.approve": "Одобрить",
   "mobile.workflow.run.decline": "Отклонить",

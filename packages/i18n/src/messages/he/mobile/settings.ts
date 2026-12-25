@@ -552,9 +552,9 @@ export const messages = {
     "בשיחה קולית, אפשר לדבר בזמן שהסוכן עונה כדי לעצור את התשובה, והסוכן מקשיב לך. צליל קצר בלבד לא עוצר את התשובה. זה עובד עם אוזניות, או ברמקול כשהטלפון יכול לבטל את ההד.",
   "mobile.settings.voice.languages.title": "שפות מועדפות",
   "mobile.settings.voice.languages.rowFooter":
-    "מודלים שמכירים היטב את השפות האלה מופיעים ראשונים בדפי המודלים, כמוצעים.",
+    "מודלים שמכירים היטב את השפות האלה מופיעים ראשונים בדפי המודלים, כמוצעים. גם GPT Live Voice מצפה לשמוע את השפות האלה.",
   "mobile.settings.voice.languages.rowFooterDictation":
-    "מודלים שמכירים היטב את השפות האלה מופיעים ראשונים בדפי המודלים, כמוצעים. כדי לקבוע את השפה שבה מדברים, יש להשתמש ב„שפת הכתבה”.",
+    "מודלים שמכירים היטב את השפות האלה מופיעים ראשונים בדפי המודלים, כמוצעים. כדי לקבוע את השפה שבה מדברים, יש להשתמש ב„שפת הכתבה”. גם GPT Live Voice מצפה לשמוע את השפות האלה.",
   "mobile.settings.voice.languages.search": "חיפוש שפות",
   "mobile.settings.voice.languages.chosen": "השפות שלך",
   "mobile.settings.voice.languages.all": "כל השפות",
@@ -691,7 +691,7 @@ export const messages = {
   "mobile.settings.agents.agentLabel": "{setting} עבור {agent}",
   "mobile.settings.agents.steer": "הכוונת סוכנים בזמן שהם עובדים",
   "mobile.settings.agents.steerFooter":
-    "הודעות חדשות מצטרפות לעבודה הנוכחית של הסוכן ולא לתור. בסוכנים שלא תומכים בזה, ההודעות ממתינות בתור.",
+    "הודעות חדשות מצטרפות לעבודה הנוכחית של הסוכן ולא לתור. בסוכנים שלא תומכים בזה, ההודעות ממתינות בתור. כשהסוכן עובד על בקשה של סוכן אחר, ההודעה שלך ממתינה בתור.",
   "mobile.settings.agents.planCardFooter": "לפני משימה ארוכה, הסוכן מציג את התוכנית שלו.",
   "mobile.settings.agents.commitSection": "קומיטים ב-Git",
   "mobile.settings.agents.commitCoAuthor": "קרדיט ל-OpenBot בקומיטים",

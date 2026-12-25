@@ -8,6 +8,7 @@ import {
   type AgentEvent,
   type AgentWait,
   type ConversationMessage,
+  isAgentEvent,
   isAgentTasksSnapshot,
   routineCardMessageId,
   routineReportMessageId,
@@ -31,6 +32,7 @@ import { MailboxStore } from "../src/backend/mailbox-store";
 import { OpenBotDatabase } from "../src/backend/openbot-database";
 import { RoutineTimer } from "../src/backend/routine-timer";
 import { parseCreateRoutine } from "../src/main/ipc/agent-inputs";
+import { agentThreadModels } from "./agent-thread-models";
 
 interface DesktopRow {
   body: string;
@@ -109,6 +111,7 @@ const tasks = new AgentTasks({
   store: threads,
   mailbox,
   conversation,
+  models: agentThreadModels(store),
   hooks: {
     emit: (event) => events.push(event),
     agent: (agentId) => store.list().find((agent) => agent.id === agentId),
@@ -284,6 +287,31 @@ try {
     assert.equal(waits.sideThreadOfWait(agent.id, String(fromSide.value.waitId)), side.taskId);
     assert.equal(waits.sideThreadOfWait(agent.id, String(chat.value.waitId)), null);
     return { chatWait: String(chat.value.waitId), sideWait: String(fromSide.value.waitId) };
+  });
+
+  await step("Each progress line of a side thread leaves the host as a numbered step of that thread", async () => {
+    const progress = (turnId: string, detail: string, extra: { running?: boolean; error?: string } = {}) =>
+      tasks.event({
+        type: "turn-progress",
+        agentId: agent.id,
+        threadId: side.threadId,
+        turnId,
+        detail,
+        ...extra,
+      });
+    const before = events.length;
+    assert.equal(progress("turn-steps-1", "Run the tests", { running: true }), true, "The main chat gets no progress.");
+    progress("turn-steps-1", "Read the log", { error: "No such file" });
+    progress("turn-steps-2", "x".repeat(INPUT_LIMITS.agentTaskProgress + 50));
+    const base = { type: "agent-task-step", taskId: side.taskId, agentId: agent.id, threadId: side.threadId };
+    const sent = events.slice(before);
+    assert.deepEqual(sent, [
+      { ...base, turnId: "turn-steps-1", step: 0, detail: "Run the tests", running: true },
+      { ...base, turnId: "turn-steps-1", step: 1, detail: "Read the log", error: "No such file" },
+      { ...base, turnId: "turn-steps-2", step: 0, detail: "x".repeat(INPUT_LIMITS.agentTaskProgress) },
+    ]);
+    assert.ok(sent.every(isAgentEvent), "The window accepts each step.");
+    return sent.length;
   });
 
   await step("A routine run continues each wait in the chat where it opened", async () => {

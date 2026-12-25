@@ -10,6 +10,8 @@ export const messages = {
   "status.agent.mcpConsentAllowOnceDetail": "Zezwól na to żądanie {name}.",
   "status.agent.mcpConsentAllowAlways": "Zawsze zezwalaj",
   "status.agent.mcpConsentAllowAlwaysDetail": "Zapamiętaj ten dostęp dla przyszłych żądań {name}.",
+  "status.agent.mcpConsentAllowAlwaysToolDetail":
+    "Nie pytaj więcej o to narzędzie. Inne narzędzia {name} mogą nadal pytać.",
   "status.agent.mcpConsentDecline": "Nie zezwalaj",
   "status.agent.mcpConsentDeclineDetail": "Dostęp pozostaje zablokowany.",
   "status.agent.claudeWriteOutside":
@@ -19,6 +21,9 @@ export const messages = {
   "status.agent.modelSwitchedForLimit": "Osiągnięto limit użycia. Przełączono na {model}.",
   "status.agent.modelSwitchedForLimitStartedWork":
     "Osiągnięto limit użycia po rozpoczęciu pracy. Praca trwa dalej na {model}, pierwszym dostępnym modelu w kolejności modeli zapasowych.",
+  "status.agent.modelSwitchedForLowUsage":
+    "Modelowi {previous} zostało najwyżej {percent}% limitu użycia. Przełączono na {model}.",
+  "status.agent.modelReturnedWithoutBackup": "Żaden model zapasowy nie jest gotowy. Przełączono z powrotem na {model}.",
   "status.agent.modelReturnedAfterLimit": "Limit użycia już nie obowiązuje. Przełączono z powrotem na {model}.",
   "status.agent.modelTriedAfterLimit":
     "Przełączono z powrotem na {model}, aby spróbować ponownie. Dostawca nie pokazał, czy limit użycia już nie obowiązuje.",
@@ -110,6 +115,8 @@ export const messages = {
     "Przenieś {agents} do profilu przeglądarki {profile}. Otrzymają jego logowania i pliki cookie. Ich otwarte karty zostaną zamknięte.",
   "status.agent.commitCoAuthorOff": "Przestań dodawać OpenBot jako współautora commitów wszystkich agentów.",
   "status.agent.commitCoAuthorOn": "Znowu dodawaj OpenBot jako współautora commitów wszystkich agentów.",
+  "status.agent.whatsappReadOnly":
+    "Ustaw {place} na tylko odczyt na numerze WhatsApp {number}. OpenBot nadal to czyta, ale nie publikuje już i nie odpowiada w tym miejscu.",
   "status.agent.browserProfileNew":
     "Utwórz nowy profil przeglądarki {profile} i przenieś do niego {agents}. Nie ma w nim logowań. Ich otwarte karty zostaną zamknięte.",
   "status.agent.browserProfileShared":

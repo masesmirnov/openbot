@@ -165,6 +165,9 @@ export function syncEventQueries(
   if (event.type === "library-folders-changed") {
     void queryClient.invalidateQueries({ queryKey: queryKeys.serverLibraryFolders(scope, serverId) });
   }
+  if (event.type === "mcp-servers-changed") {
+    void queryClient.invalidateQueries({ queryKey: queryKeys.mcpServers(scope, serverId) });
+  }
   if (event.type === "dashboard-changed" || event.type === "agent-access-changed") {
     void queryClient.invalidateQueries({ queryKey: queryKeys.serverDashboard(scope, serverId) });
   }
@@ -197,6 +200,7 @@ export function syncEventQueries(
   if (event.type === "status") {
     for (const queryKey of [
       queryKeys.providerStatus(scope, serverId),
+      queryKeys.providerUse(scope, serverId),
       queryKeys.providerModels(scope, serverId),
       queryKeys.providerPromptCache(scope, serverId),
       queryKeys.providerCacheExpiryCompaction(scope, serverId),

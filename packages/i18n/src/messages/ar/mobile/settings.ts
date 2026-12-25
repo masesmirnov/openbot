@@ -591,9 +591,10 @@ export const messages = {
   "mobile.settings.voice.interruptions.footer":
     "في المحادثة الصوتية، تكلّم أثناء رد الوكيل لإيقاف الرد، فيستمع إليك الوكيل. إذا أصدرت صوتًا قصيرًا فقط، يستمر الرد. يعمل ذلك مع سماعات الرأس، أو مع مكبر الصوت عندما يستطيع الهاتف إلغاء الصدى.",
   "mobile.settings.voice.languages.title": "اللغات المفضلة",
-  "mobile.settings.voice.languages.rowFooter": "تظهر النماذج التي تعرف هذه اللغات جيدًا أولًا في صفحات النماذج، كمقترحة.",
+  "mobile.settings.voice.languages.rowFooter":
+    "تظهر النماذج التي تعرف هذه اللغات جيدًا أولًا في صفحات النماذج، كمقترحة. ويتوقع GPT Live Voice أيضًا سماع هذه اللغات.",
   "mobile.settings.voice.languages.rowFooterDictation":
-    "تظهر النماذج التي تعرف هذه اللغات جيدًا أولًا في صفحات النماذج، كمقترحة. لتحديد اللغة التي تتحدث بها، استخدم «لغة الإملاء».",
+    "تظهر النماذج التي تعرف هذه اللغات جيدًا أولًا في صفحات النماذج، كمقترحة. لتحديد اللغة التي تتحدث بها، استخدم «لغة الإملاء». ويتوقع GPT Live Voice أيضًا سماع هذه اللغات.",
   "mobile.settings.voice.languages.search": "ابحث عن لغات",
   "mobile.settings.voice.languages.chosen": "لغاتك",
   "mobile.settings.voice.languages.all": "كل اللغات",
@@ -731,7 +732,7 @@ export const messages = {
   "mobile.settings.agents.agentLabel": "{setting} لـ {agent}",
   "mobile.settings.agents.steer": "توجيه الوكلاء أثناء عملهم",
   "mobile.settings.agents.steerFooter":
-    "تنضم الرسائل الجديدة إلى العمل الحالي للوكيل، لا إلى قائمة الانتظار. مع الوكلاء الذين لا يدعمون ذلك، تنتظر الرسائل في قائمة الانتظار.",
+    "تنضم الرسائل الجديدة إلى العمل الحالي للوكيل، لا إلى قائمة الانتظار. مع الوكلاء الذين لا يدعمون ذلك، تنتظر الرسائل في قائمة الانتظار. أثناء عمل الوكيل على طلب من وكيل آخر، تنتظر رسالتك في قائمة الانتظار.",
   "mobile.settings.agents.planCardFooter": "قبل مهمة طويلة، يعرض الوكيل خطته.",
   "mobile.settings.agents.commitSection": "إيداعات Git",
   "mobile.settings.agents.commitCoAuthor": "ذكر OpenBot في الإيداعات",

@@ -41,6 +41,7 @@ import {
 } from "@openbot/ui/features/agent-dock/AgentDock";
 import { isDockAnswer, isDockMessage } from "@openbot/ui/features/agent-dock/AgentDockChat";
 import type { UsageLimitAskCardProps } from "@openbot/ui/features/conversation/BackupModels";
+import { placeFilesBelowAnswers } from "@openbot/ui/features/conversation/file-rows";
 import { markdownPlainText } from "@openbot/ui/features/conversation/MarkdownMessageText";
 import { threadLists } from "@openbot/ui/features/conversation/threads/thread-items";
 import { DRAFT_THREAD_ID, type ThreadItem } from "@openbot/ui/features/conversation/threads/thread-types";
@@ -72,6 +73,7 @@ import {
   laterSentChannelMessageId,
   sentChannelMessageId,
 } from "../channels/channel-conversation-rows";
+import { withThreadRequests } from "../channels/channel-threads";
 import { useChannels } from "../channels/channels-context";
 import { browserSecretVault } from "../conversation/browser-secret-vault";
 import { useConversation } from "../conversation/conversation-context";
@@ -265,7 +267,12 @@ function createServerDock(serverId: string, options: { readWhenHidden: boolean }
 
   const shownAgents = createMemo(() => agentList().filter((agent) => !userHiddenAgentIds().has(agent.id)));
   const shownChannels = createMemo(() =>
-    channels.supported() ? channels.state.channels.filter((channel) => !channel.archived) : [],
+    channels.supported()
+      ? withThreadRequests(
+          channels.state.channels.filter((channel) => !channel.archived),
+          channels.state.threads,
+        )
+      : [],
   );
   const channelWaits = createMemo(() => {
     const prompts = Object.values(pendingPrompts());
@@ -430,7 +437,9 @@ function createServerDock(serverId: string, options: { readWhenHidden: boolean }
       return kept;
     }
     return latestDockRows(
-      withStepAnswers(messages, new Set(running && running !== asking ? [running] : []), () => provider),
+      placeFilesBelowAnswers(
+        withStepAnswers(messages, new Set(running && running !== asking ? [running] : []), () => provider),
+      ),
     );
   };
   const openAgentRows = createMemo(() => {

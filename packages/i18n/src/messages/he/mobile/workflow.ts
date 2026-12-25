@@ -145,6 +145,7 @@ export const messages = {
   "mobile.workflow.step.gone": "השלב הזה כבר אינו בתהליך העבודה.",
   "mobile.workflow.step.agent": "סוכן",
   "mobile.workflow.step.agentHint": "הסוכן מבצע את המשימה עם הפלט של השלב שלפניו.",
+  "mobile.workflow.step.runInThread": "הרצה בשרשור נפרד",
   "mobile.workflow.step.noAgents": "בשרת הזה אין סוכנים שאפשר להשתמש בהם.",
   "mobile.workflow.step.task": "משימה",
   "mobile.workflow.step.model": "מודל",
@@ -242,6 +243,9 @@ export const messages = {
   "mobile.workflow.run.hideOutput": "הסתרת הפלט",
   "mobile.workflow.run.answerYes": "תשובה: כן",
   "mobile.workflow.run.answerNo": "תשובה: לא",
+  "mobile.workflow.run.startWaitRetry": "{provider} לא התחיל לפעול. OpenBot ינסה שוב בשעה {time}.",
+  "mobile.workflow.run.startWaitNotReady":
+    "{provider} לא מוכן. השלב הזה יתחיל כאשר {provider} יהיה מוכן. כדי לבדוק, יש לפתוח את ספקים במחשב שמריץ את OpenBot.",
   "mobile.workflow.run.inputShortened": "הקלט היה ארוך מדי. השלב הזה לא קיבל את כולו.",
   "mobile.workflow.run.approve": "אישור",
   "mobile.workflow.run.decline": "דחייה",

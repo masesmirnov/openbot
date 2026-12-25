@@ -89,7 +89,8 @@ export const messages = {
   "settings.chatBackdrop.saveFailed": "Фон не сохранён.",
   "settings.chatBackdrop.removeFailed": "Фон не удалён.",
   "settings.chatColor.title": "Цвет чата",
-  "settings.chatColor.description": "Подкрашивает пузыри ваших сообщений. Люди на ваших серверах тоже его видят.",
+  "settings.chatColor.description":
+    "Подкрашивает пузыри ваших сообщений. Люди на ваших серверах тоже его видят. Если выбрано «Нет», ваши пузыри могут принимать цвет агента.",
   "settings.chatColor.yours": "Ваш цвет чата",
   "settings.chatColor.agentLabel": "Цвет чата {name}",
   "settings.chatColor.none": "Нет",
@@ -108,7 +109,8 @@ export const messages = {
   "settings.chatColor.green": "Зелёный",
   "settings.chatColor.blue": "Синий",
   "settings.bubbleStyle.title": "Ваши пузыри",
-  "settings.bubbleStyle.description": "В чате с агентом ваши пузыри принимают цвет агента. Это видите только вы.",
+  "settings.bubbleStyle.description":
+    "В чате с агентом «Заливка» и «Оттенок» используют ваш цвет чата. Если выбрано «Нет», они используют цвет агента. Этот стиль видите только вы.",
   "settings.bubbleStyle.solid": "Заливка",
   "settings.bubbleStyle.tint": "Оттенок",
   "settings.bubbleStyle.classic": "Классика",
@@ -176,7 +178,7 @@ export const messages = {
     "Показывает «Реакция», «Ответить» и «Ещё» рядом с сообщением, а время — между сообщениями. Если выключено, все действия и время показываются под каждым сообщением.",
   "settings.busyMessage.title": "Направлять агентов во время работы",
   "settings.busyMessage.description":
-    "Новые сообщения попадают в текущую работу агента, а не в очередь. Если агент так не умеет, новые сообщения остаются в очереди.",
+    "Новые сообщения попадают в текущую работу агента, а не в очередь. Если агент так не умеет, новые сообщения остаются в очереди. Пока агент выполняет запрос другого агента, ваше сообщение ждёт в очереди.",
   "settings.agentDefaults.title": "По умолчанию",
   "settings.agentDefaults.description": "Агенты следуют этим настройкам, если вы не измените их для агента.",
   "settings.agentDefaults.value": "По умолчанию: {value}",
@@ -1027,6 +1029,10 @@ export const messages = {
   "settings.voice.talkKey.recording": "Зажмите клавиши",
   "settings.voice.talkKey.refused": "Нужна ещё одна клавиша",
   "settings.voice.talkKey.reset": "Сброс",
+  "settings.voice.talkKey.typesNote":
+    "Эта клавиша вводит текст. Она не начинает разговор, пока курсор в текстовом поле. Добавьте ещё одну клавишу, например Ctrl, или сбросьте её.",
+  "settings.voice.talkKey.pressesNote":
+    "Эта клавиша вводит текст и нажимает кнопки. Она не начинает разговор, пока курсор в текстовом поле или на кнопке. Добавьте ещё одну клавишу, например Ctrl, или сбросьте её.",
   "settings.tab.keyboard.title": "Клавиатура",
   "settings.tab.keyboard.description": "Измените сочетания клавиш на этом устройстве.",
   "settings.tab.readAloud.title": "Чтение вслух",
@@ -1132,7 +1138,7 @@ export const messages = {
     "Lomasub-open распознаёт только тайский. Чтобы задать язык, используйте Whisper, Cohere или ElevenLabs.",
   "settings.voice.languages.title": "Предпочтительные языки",
   "settings.voice.languages.description":
-    "Модели, которые хорошо знают эти языки, показываются первыми как рекомендуемые.",
+    "Модели, которые хорошо знают эти языки, показываются первыми как рекомендуемые. Живой голос Codex тоже ожидает услышать эти языки.",
   "settings.voice.languages.edit": "Изменить предпочтительные языки",
   "settings.voice.languages.dialogDescription":
     "OpenBot предлагает речевые модели, которые лучше всего знают эти языки.",

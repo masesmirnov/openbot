@@ -20,7 +20,7 @@ computer of the user who signs in. A sign-in uses one of these kinds:
 
 | Kind | Example | On this computer | On a joined server |
 | --- | --- | --- | --- |
-| Loopback callback | URL MCP servers (`McpOAuth`), Codex browser sign-in, a page that an agent's CLI prints | The page sends the browser to `http://127.0.0.1:<port>/...`. The MCP listener uses port 28417 and takes the paths `/mcp-auth` and `/callback` ([`mcp-oauth-redirect-server.ts`](../../src/main/mcp-oauth-redirect-server.ts)). A sign-in on this computer registers `/callback` first: New Relic accepts a loopback page only on a common path such as `/callback` (#13216). A client that never finished a sign-in at `/mcp-auth` registers again. A sign-in that another computer opens (relay or live view) keeps `/mcp-auth`, because clients older than 0.70.0 take only that path. The exception is the servers in `CALLBACK_PATH_MCP_SERVERS` (New Relic, #17755), matched by resource and issuer: their sign-in page refuses `/mcp-auth`, so OpenBot registers `/callback` for them on every sign-in and does not use the hosted return address or the deep link, which that page also refuses. The web client, the phone app and a desktop client older than 0.70.0 then ask the user to paste the address. The servers in `LOCALHOST_FIRST_MCP_SERVERS` (Typeform, eToro and Gojiberry, #36832), matched the same way, get `http://localhost:<port>` on every try, and `127.0.0.1` only when the registration refuses `localhost`: a firewall in front of their sign-in page answers 403 to an address with `127.0.0.1`, after the registration was accepted, so OpenBot does not see the refusal. Their path and the hosted return address do not change. They do not use the deep link, which the Gojiberry page refuses. A new sign-in replaces a client that lists only `127.0.0.1`; the saved tokens stay until it finishes. The listener takes `127.0.0.1` and, when the computer has it, `::1`, because a browser can try IPv6 first for `localhost`. A server that refuses one path at registration gets the other. | The [callback relay](#remote-sign-in-the-callback-relay) (`sign-in-relay-v1`). MCP on an older host: the host's live view (`mcp-sign-in-v1`). |
+| Loopback callback | URL MCP servers (`McpOAuth`), Codex browser sign-in, a page that an agent's CLI prints | The page sends the browser to `http://127.0.0.1:<port>/...`. The MCP listener uses port 28417 and takes the paths `/mcp-auth` and `/callback` ([`mcp-oauth-redirect-server.ts`](../../src/main/mcp-oauth-redirect-server.ts)). A sign-in on this computer registers `/callback` first: New Relic accepts a loopback page only on a common path such as `/callback` (#13216). A client that never finished a sign-in at `/mcp-auth` registers again. A sign-in that another computer opens (relay or live view) keeps `/mcp-auth`, because clients older than 0.70.0 take only that path. The exception is the servers in `CALLBACK_PATH_MCP_SERVERS` (New Relic, #17755, and Spacemail, #13076), matched by resource and issuer: their sign-in page refuses `/mcp-auth`, so OpenBot registers `/callback` for them on every sign-in and does not use the hosted return address or the deep link, which that page also refuses. The web client, the phone app and a desktop client older than 0.70.0 then ask the user to paste the address. The servers in `LOCALHOST_FIRST_MCP_SERVERS` (Typeform, eToro and Gojiberry, #36832), matched the same way, get `http://localhost:<port>` on every try, and `127.0.0.1` only when the registration refuses `localhost`: a firewall in front of their sign-in page answers 403 to an address with `127.0.0.1`, after the registration was accepted, so OpenBot does not see the refusal. Their path and the hosted return address do not change. They do not use the deep link, which the Gojiberry page refuses. A new sign-in replaces a client that lists only `127.0.0.1`; the saved tokens stay until it finishes. The listener takes `127.0.0.1` and, when the computer has it, `::1`, because a browser can try IPv6 first for `localhost`. A server that refuses one path at registration gets the other. | The [callback relay](#remote-sign-in-the-callback-relay) (`sign-in-relay-v1`). MCP on an older host: the host's live view (`mcp-sign-in-v1`). |
 | Device code | Codex (`codex-device`), Grok, Cline, Kimi, Muse, the GitHub connector | The user types a short code on the provider's page. Nothing comes back to OpenBot. | The host starts it and the client shows the code (`providers-v1` to `providers-v5`; Kimi `providers-v8` only). Muse: the relay opens its device page with no callback. GitHub: `connectors-v1`. |
 | Pasted code | Claude on Linux (`cli` / `paste`), Cursor (`cli` / `link`) | The page shows a code, and the user pastes it into OpenBot. | The host starts it and the client takes the code (`providers-v3` to `providers-v5`). |
 | CLI-owned browser login | Claude (`auth login`), Codex, Gemini (`acp-authenticate`) | The provider's CLI opens the browser and takes its own callback. | The relay (`provider/start`): the host captures the page, and the client sends the callback query to the CLI's listener on the host. Grok, Cursor and Cline: a code kind. Mistral: the host takes the page from Vibe (`acp-delegated`) and the client shows it as a link (`providers-v8` with `mistral-code-sign-in-v1`). |
@@ -213,7 +213,7 @@ three start routes, and `provider-account-relay-v1` and `-v2` add one more each.
 | `provider-account/start` | An account after the first of Codex or Claude (`PROVIDER_ACCOUNT_RELAY_PROVIDERS`), new or signed out. The separate capability `provider-account-relay-v1` adds this route ([`provider-account-relay-v1.ts`](../../packages/contracts/src/team-protocol/provider-account-relay-v1.ts)) | It replays the query to the loopback listener of the account's CLI on the host, as for `provider/start`. |
 | `provider-account/v2/start` | An account after the first of Codex, Claude or Gemini (`PROVIDER_ACCOUNT_RELAY_V2_PROVIDERS`), new or signed out. The separate capability `provider-account-relay-v2` adds this route ([`provider-account-relay-v2.ts`](../../packages/contracts/src/team-protocol/provider-account-relay-v2.ts)). A host advertises it with v1, and a client uses the newest one that the host advertises | As for `provider-account/start`. |
 | `mcp/start-return` | As `mcp/start`, with `client` `web` or `app`. The separate capability `sign-in-relay-return-v1` adds this route ([`sign-in-relay-return-v1.ts`](../../packages/contracts/src/team-protocol/sign-in-relay-return-v1.ts)). The web client and the phone app send it. The host registers the hosted return address `https://openbot.run/mcp-sign-in/web` or `/mcp-sign-in/app` ([`mcp-sign-in-return.ts`](../../packages/contracts/src/mcp-sign-in-return.ts)) first, with the same fallback as the deep link: a server that refuses it at registration gets the loopback addresses, and the client shows the paste field. The host takes the site from its account service address (`api.openbot.run` gives `https://openbot.run`). A development stack uses its local API for the web page and the Mobile Connect API address (`OPENBOT_MOBILE_AUTH_API_URL`, a private network address) for the app address, so a real phone can reach it. The development LAN guard (`apps/auth-api/dev-network-access.ts`) lets a phone reach `/mcp-sign-in/app` only. The MCP sign-in waits 10 minutes, as long as a relay flow | The web page gives `{state, query}` to the web client tab of the same browser on the `openbot:mcp-sign-in` `BroadcastChannel`; with no tab, it shows the address to copy. The app address answers 303 to `openbot://mcp-sign-in?<query>`, which the phone's auth session takes. The client sends the query with `complete`; the host gives the code to `McpOAuth`. |
-| `mcp/start-deep-link` | As `mcp/start`. The separate capability `sign-in-relay-deep-link-v1` adds this route ([`sign-in-relay-deep-link-v1.ts`](../../packages/contracts/src/team-protocol/sign-in-relay-deep-link-v1.ts)). A desktop client sends it only while its operating system opens `openbot://` in OpenBot. After two sign-ins of the same address got no grant back on `127.0.0.1` and on `localhost`, the host registers `openbot://mcp-auth`: TradingView's firewall blocks a page that returns to a loopback name (#9209). For the servers in `HIDDEN_FRAME_RETURN_MCP_SERVERS` (Octoparse, #19918), one sign-in with no grant is enough | The client takes the callback from `openbot://mcp-auth` by `state` and sends it with `complete`; the host gives the code to `McpOAuth`. |
+| `mcp/start-deep-link` | As `mcp/start`. The separate capability `sign-in-relay-deep-link-v1` adds this route ([`sign-in-relay-deep-link-v1.ts`](../../packages/contracts/src/team-protocol/sign-in-relay-deep-link-v1.ts)). A desktop client sends it only while its operating system opens `openbot://` in OpenBot. After two sign-ins of the same address got no grant back on `127.0.0.1` and on `localhost`, the host registers `openbot://mcp-auth`, because some firewalls block a page that returns to a loopback name (#9209). TradingView refuses that link at registration, so the servers in `RELAY_RETURN_MCP_SERVERS` return through `https://openbot.run/oauth/mcp-callback` from the first sign-in (#16846). For the servers in `HIDDEN_FRAME_RETURN_MCP_SERVERS` (Octoparse, #19918), one sign-in with no grant is enough | The client takes the callback from `openbot://mcp-auth` by `state` and sends it with `complete`; the host gives the code to `McpOAuth`. |
 
 ### Sequence
 
@@ -441,6 +441,7 @@ is one folder per plugin in [`marketplace/plugin-catalog/`](../../marketplace/pl
    ```
    The build writes `src/renderer/src/features/settings/marketplace-plugin-catalog.ts`,
    `apps/auth-api/src/lib/plugin-catalog.generated.ts`,
+   `apps/auth-api/src/lib/plugin-panel.generated.ts` (the header panel of the public site),
    `apps/mobile/src/features/marketplace/model/plugin-catalog.generated.ts` and
    `resources/plugin-catalog/`. Do not edit them by hand. The mobile copy states its own types and
    leaves out the vendor icon addresses: the phone loads icons from `/plugins/icon/<slug>?app=<id>`.
@@ -492,6 +493,19 @@ servers in `KNOWN_APPS_ONLY_MCP_SERVERS`, OpenBot offers no Sign in card, a sign
 offer the service's website. The public tools and a saved sign-in app still work. Remove the entry
 when the sign-in page of GoDaddy accepts `https://openbot.run/oauth/mcp-client.json`.
 
+Xero (#25257, `https://mcp.xero.com/mcp`) is in the same list. It gives no tools without a sign-in, so
+the agent gets a different text: the service's website, or a local MCP server. Xero lists support for
+client documents and has no registration endpoint, but accepts the documents of known apps only. It
+answers `The redirect_uri is not registered for this client.` to the hosted addresses that OpenBot's
+document lists, and its firewall answers a 403 page to each request that contains `127.0.0.1`. Thus a
+saved sign-in app also ends on that page. Remove the entry when Xero's sign-in page accepts
+OpenBot's document.
+
+The list is in [`known-apps-only-mcp.ts`](../../packages/contracts/src/known-apps-only-mcp.ts),
+because the settings page of the desktop and the web client reads it too. For a listed address, the
+page shows the refusal and does not ask for a sign-in app, and a new server can still be saved. The
+error key stays `error.backend.mcpRegistrationRefused`: released phone apps and clients know it.
+
 A server that registers only the clients it approved, and that approved OpenBot's own app, gets a
 **built-in client** (`BUILT_IN_MCP_CLIENTS` in
 [`mcp-oauth-provider.ts`](../../src/backend/mcp-oauth-provider.ts)), chosen by the MCP server
@@ -510,6 +524,11 @@ address for every app (#13663). The "Sign-in app" section shows that redirect as
 The Meta app must list the relay address in "Valid OAuth Redirect URIs", and a user who has no role on the app can sign in only after Meta's
 App Review puts the app in Live mode. `bun run test:mcp-sign-in-https-relay` checks the Meta page,
 the relay, and that another server that names Meta's issuer does not get the app.
+
+TradingView registers clients, but it accepts neither a loopback address on its sign-in page nor
+`openbot://` at registration. `RELAY_RETURN_MCP_SERVERS` gives it the same `openbot.run` redirect with a
+client that OpenBot registers. The dialog of a joined server shows that OpenBot waits for the browser
+only when the listener of that computer has port 28417, and always takes a pasted address.
 
 The one exception is Google's MCP servers (Gmail, Drive, Docs, Sheets, Slides, Calendar). OpenBot brings its
 own Google sign-in app for them ([`google-mcp-sign-in.ts`](../../src/backend/google-mcp-sign-in.ts)):
@@ -828,6 +847,13 @@ pairing requests, and set them, and add the WhatsApp Orchestrator on the host's 
 client uses the same WhatsApp page through `hostWhatsAppPort`
 ([`whatsapp-connector.ts`](../../src/renderer/src/features/connectors/whatsapp-connector.ts)). No route
 carries a stored key; the QR code text holds the one-use secret of its link.
+
+The optional protocol 10 capability `whatsapp-unlink-v1`
+([`whatsapp-unlink-v1.ts`](../../packages/contracts/src/team-protocol/whatsapp-unlink-v1.ts), host route
+[`route-whatsapp-unlink.ts`](../../src/main/team-api/route-whatsapp-unlink.ts)) disconnects a number and
+keeps the WhatsApp Orchestrator. The released `disconnect` route still deletes the orchestrator of the
+last number, because an older client tells its user so. A client reads the capability into
+`keepsOrchestrator` of its overview, shows the matching text, and sends the route that matches the text.
 
 The optional capability `whatsapp-agent-connector-v1`
 ([`whatsapp-agent-connector-v1.ts`](../../packages/contracts/src/team-protocol/whatsapp-agent-connector-v1.ts),
@@ -1217,14 +1243,39 @@ The extension is a remote client, so no new data channel is necessary:
   `chrome:<member key>:<Chrome key>:<tab id>`; the member key is a short hash of the member id, and the
   Chrome key a short hash of the session that shares the tab, so a command reaches only the Chrome that
   listed the tab (else `not-found`). Only a turn with a message from a session that shares Chrome tabs
-  reaches a Chrome: the Team API request context sets `fromChrome` from the hub, the routes pass it to
+  reaches the tabs that the person opened: the Team API request context sets `fromChrome` from the hub, the routes pass it to
   `sendMessage` and `startTask`, and the agent service keeps those delivery ids in memory (the newest
   200; a message that waits through a host restart counts as an app message). Such a turn gets a note
   in its prompt to work in that Chrome, and `list_tabs` adds the shared tabs of each Chrome of the one
   person who requested it (`#turnRequesters`). `open` with `browser: "chrome"` opens a tab in that
-  person's newest shared Chrome. A message from the OpenBot app or the web app, a routine run, or a
-  message from another agent reaches no Chrome, and the agent instructions do not mention Chrome.
-  In a channel, the route passes `fromChrome` with the command, and only the first agent that gets the
+  person's newest shared Chrome.
+- **Turns from the app.** A message that the person sends in a direct chat or thread from the desktop
+  app, the web app or the phone can open pages in that person's Chrome while the extension shares tabs
+  with this host (#17281). `#chromeTurnOf` in `openbot-tool-router.ts` decides it: the turn has a
+  message of exactly one person in a person chat, and its answer goes only to that person. A turn of more than one
+  person, a routine run, a message from another agent, a channel message from the app, a chat-app message
+  and a script message with no member reach no Chrome. When a person's message and another agent's message are in
+  the same turn, the person's message decides, in each order, as in a side panel turn: a teammate's message that
+  joins the turn does not end the work in Chrome. But page text must go only to that person. So
+  `answersOnlyPerson` follows where the answer of each message goes: a teammate's request, a request that a thread
+  report still holds, and the request that a teammate's result answers, back through the agents that asked. When it ends
+  at a routine, another person or a chat app, or loses the trace, Chrome is refused in that turn, and the agent asks the
+  person to send the request again later. A note, a reminder, or a report of the agent's own thread that holds no request
+  sends no answer back, so it does not count when it is in the turn itself. Farther back, each step must lead to the
+  person: a thread that an agent started for somebody else refuses Chrome. The
+  prompt note goes only on a person's message. Such a turn uses only the tabs that the agent
+  opened there. `OpenedChromeTabs` keeps their ids in memory with the agent (the 200 that were used last on this host, also from
+  side panel turns), until the tab closes or the host restarts, and the host checks each command against
+  it. `list_tabs` says that the Chrome is connected and lists only those tabs: the titles and addresses of the
+  person's other tabs do not go to the agent. For a tab that the person opened, the agent asks the
+  person to send the request from the side panel. The prompt of each such message gets a note
+  (`APP_CHROME_NOTE`) while the extension shares tabs: Chrome is connected, and the agent uses it only when the
+  person asks for it. The OpenBot browser stays the default. Without the note, a Codex agent repeated its last
+  `open` with `browser: "chrome"` for unrelated sites, because only `list_tabs` gave the rule. The note and the
+  tools use the same check (`#chromeTurnOf`). The approvals in the extension are the same
+  for each kind of turn. There is no protocol change, so a released extension works with it. A person
+  with no connected extension gets the text of #16239, which does not name an extension.
+- **Channels and commands.** In a channel, the route passes `fromChrome` with the command, and only the first agent that gets the
   person's message gets the tabs; work that this agent gives to another agent does not. A channel turn
   that another person corrected, or a task that has a message from another person, counts as a turn of
   two people, so it reaches no Chrome.

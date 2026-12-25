@@ -87,6 +87,9 @@ export const messages = {
     "การบีบอัดแชทนี้หมดเวลา OpenBot จึงหยุดการบีบอัด แชทไม่มีการเปลี่ยนแปลง ข้อความที่รออยู่จะส่งถึงเอเจนต์ทันที",
   "error.backend.providerModelAtCapacity":
     "โมเดลใช้งานเต็มความจุ ผู้ให้บริการจะลองอีกครั้งในอีกไม่กี่นาที หากต้องการทำต่อทันที ให้หยุดรอบนี้แล้วเลือกโมเดลอื่น",
+  "error.backend.providerModelRerouted": "OpenAI ตอบด้วย {toModel} แทน {fromModel} การตั้งค่าของเอเจนต์ไม่ได้เปลี่ยน",
+  "error.backend.providerModelReroutedCyber":
+    "OpenAI ตอบด้วย {toModel} แทน {fromModel} เพราะระบุว่าบัญชีนี้อาจมีกิจกรรมไซเบอร์ที่มีความเสี่ยงสูง หากต้องการใช้โมเดลที่เลือกอีกครั้ง ให้ยืนยันบัญชีกับ OpenAI",
   "error.backend.providerRetrying": "ผู้ให้บริการทำคำขอนี้ไม่สำเร็จ {attempts} ครั้งและกำลังลองอีกครั้ง หากเอเจนต์ไม่ทำต่อ ให้หยุดรอบนี้",
   "error.backend.providerRetryingNetwork":
     "ผู้ให้บริการทำคำขอนี้ไม่สำเร็จ {attempts} ครั้งและกำลังลองอีกครั้ง ครั้งล่าสุด การเชื่อมต่อกับผู้ให้บริการล้มเหลว หากเอเจนต์ไม่ทำต่อ ให้หยุดรอบนี้",
@@ -101,6 +104,7 @@ export const messages = {
   "error.backend.providerRetryingLargeContext":
     "ผู้ให้บริการทำคำขอนี้ไม่สำเร็จ {attempts} ครั้งและกำลังลองอีกครั้ง แชทนี้ใช้ {percent}% ของหน้าต่างบริบทของโมเดล หากเอเจนต์ไม่ทำต่อ ให้หยุดรอบนี้ แล้ว OpenBot จะบีบอัดแชทก่อนข้อความถัดไป",
   "error.backend.sharedDataUnavailable": "ข้อมูลที่แชร์ไม่พร้อมใช้งาน",
+  "error.backend.sharedTableMissing": "ไม่มีตารางนี้แล้ว",
   "error.backend.shuttingDown": "OpenBot กำลังปิดตัว",
   "error.backend.channelUnconfirmedStart": "ช่องนี้มีการเริ่มงานที่มอบหมายซึ่งยังไม่ได้ยืนยัน ตรวจสอบผลลัพธ์ก่อนลบ",
   "error.backend.channelNotFound": "ไม่พบช่อง",
@@ -132,6 +136,7 @@ export const messages = {
   "error.backend.channelTaskStopped": "หยุดแล้ว ทำต่อหรือมอบหมายงานนี้ใหม่",
   "error.backend.channelSteerUnconfirmed":
     "เอเจนต์ไม่ได้ยืนยันว่าได้รับข้อความใหม่ของคุณ ตรวจสอบคำตอบล่าสุดของเอเจนต์ แล้วดำเนินการต่อหรือมอบหมายงานนี้ใหม่",
+  "error.backend.channelTaskUnconfirmed": "การทำงานรอบก่อนไม่มีผลลัพธ์ที่ยืนยันแล้ว ตรวจสอบงานก่อนทำต่อ",
   "error.backend.channelRoutingUnreadable": "หัวหน้าช่องกำหนดเส้นทางข้อความนี้ไม่ได้ มอบหมายให้สมาชิกใหม่",
   "error.backend.channelRoutingFailed": "การกำหนดเส้นทางล้มเหลว เลือกสมาชิกหรือลองอีกครั้ง",
   "error.backend.channelLeadTimedOut": "หัวหน้าช่องไม่ตอบภายในเวลาที่กำหนด เลือกสมาชิกหรือลองอีกครั้ง",
@@ -335,6 +340,8 @@ export const messages = {
     "OpenBot ไม่พบ Paper โปรดติดตั้ง Paper Desktop บนคอมพิวเตอร์ที่ใช้ OpenBot จากนั้นเปิด Paper Desktop เปิดไฟล์ แล้วเชื่อมต่ออีกครั้ง หรือเชื่อมต่อแอป Paper Cloud ซึ่งใช้งานได้โดยไม่ต้องมี Paper Desktop",
   "error.backend.mcpProviderLimit":
     "เอเจนต์นี้ใช้เซิร์ฟเวอร์ MCP ได้จำนวนจำกัด หากต้องการใช้เซิร์ฟเวอร์นี้ ให้ปิดเซิร์ฟเวอร์ MCP ที่เอเจนต์ไม่ต้องใช้",
+  "error.backend.mcpWorkingDirectoryConfined":
+    "เอเจนต์ที่ใช้ “เฉพาะเวิร์กสเปซ” เริ่มเซิร์ฟเวอร์ MCP ในไดเรกทอรีทำงานไม่ได้ ล้างไดเรกทอรีทำงานของเซิร์ฟเวอร์ หรือเลือก “เข้าถึงเต็มรูปแบบ” ในการตั้งค่าเอเจนต์",
   "error.backend.mcpRegistrationRefused":
     "เซิร์ฟเวอร์ลงชื่อเข้าใช้ยังไม่ยอมรับ OpenBot เป็นแอป สาเหตุไม่ได้อยู่ที่บัญชีของคุณ ใช้วิธีเชื่อมต่ออื่น เช่น เซิร์ฟเวอร์ MCP ในเครื่อง",
   "error.backend.mcpRegistrationUnavailable":
@@ -355,12 +362,16 @@ export const messages = {
   "error.backend.mcpSignInOtherAddress": "เซิร์ฟเวอร์นี้ลงชื่อเข้าใช้ได้ที่ {url} เท่านั้น เปลี่ยน URL เป็นที่อยู่นี้ แล้วลงชื่อเข้าใช้อีกครั้ง",
   "error.backend.mcpSignInCancelled": "การลงชื่อเข้าใช้ถูกยกเลิก",
   "error.backend.mcpSignInTimedOut": "การลงชื่อเข้าใช้ในเบราว์เซอร์ยังไม่เสร็จ",
+  "error.backend.mcpSignInReturnTaken":
+    "โปรแกรมอื่นในคอมพิวเตอร์นี้บล็อกการกลับจากหน้าลงชื่อเข้าใช้ ปิด OpenBot อื่นที่เปิดอยู่ เริ่ม OpenBot ใหม่ แล้วลงชื่อเข้าใช้อีกครั้ง คุณยังลงชื่อเข้าใช้จากแอป OpenBot บนโทรศัพท์หรือ openbot.run/app ได้ด้วย",
   "error.backend.mcpSignInRefused": "หน้าลงชื่อเข้าใช้ปฏิเสธการเข้าถึง ลงชื่อเข้าใช้อีกครั้ง",
   "error.backend.mcpSignInResponseTimedOut": "การตอบกลับของการลงชื่อเข้าใช้มาไม่ทันเวลา",
   "error.backend.mcpSignInMetadataUnreadable":
     "OpenBot ไม่สามารถอ่านข้อมูลการลงชื่อเข้าใช้ของเซิร์ฟเวอร์นี้ได้ ตรวจสอบที่อยู่เซิร์ฟเวอร์แล้วลองอีกครั้ง",
   "error.backend.mcpSignInAnswerUnreadable":
     "เซิร์ฟเวอร์ลงชื่อเข้าใช้ส่งคำตอบที่ OpenBot อ่านไม่ได้ หากบริการให้คีย์ API หรือโทเค็นแก่คุณ ให้เพิ่มในการตั้งค่าของเซิร์ฟเวอร์นี้ แล้วทดสอบการเชื่อมต่ออีกครั้ง",
+  "error.backend.mcpSignInMetadataInvalid":
+    "เซิร์ฟเวอร์นี้ส่งข้อมูลการลงชื่อเข้าใช้ที่ OpenBot ใช้ไม่ได้ เซิร์ฟเวอร์อาจไม่รู้ที่อยู่ของตัวเอง ในแอปที่เรียกใช้เซิร์ฟเวอร์ ให้ตั้งค่า URL ของเซิร์ฟเวอร์ แล้วลงชื่อเข้าใช้อีกครั้ง หรือหากบริการให้คีย์ API หรือโทเค็นแก่คุณ ให้เพิ่มใน “ส่วนหัว” แล้วทดสอบการเชื่อมต่ออีกครั้ง",
   "error.backend.mcpServerExited": "เซิร์ฟเวอร์หยุดก่อนตอบ รันคำสั่งในเทอร์มินัลเพื่อดูข้อผิดพลาด",
   "error.backend.mcpServerExitedWithOutput": "เซิร์ฟเวอร์หยุดก่อนตอบ เซิร์ฟเวอร์เขียนว่า: {detail}",
   "error.backend.mcpServerExitedWithCode": "เซิร์ฟเวอร์หยุดด้วยรหัสออก {code} ก่อนตอบ เซิร์ฟเวอร์เขียนว่า: {detail}",
@@ -368,6 +379,8 @@ export const messages = {
     "เซิร์ฟเวอร์หยุดด้วยรหัสออก {code} ก่อนตอบและไม่ได้เขียนข้อความข้อผิดพลาด OpenBot เริ่มเซิร์ฟเวอร์ด้วยตัวแปรสภาพแวดล้อมน้อยกว่าเทอร์มินัล และไม่ได้เริ่มในโฟลเดอร์ของเทอร์มินัล หากเซิร์ฟเวอร์ต้องใช้ตัวแปร เช่น คีย์ API ให้เพิ่มชื่อตัวแปรใน ส่งผ่านตัวแปรสภาพแวดล้อม แล้วเซิร์ฟเวอร์จะได้รับค่าจากคอมพิวเตอร์ที่รัน OpenBot หากเซิร์ฟเวอร์อ่านไฟล์จากโฟลเดอร์ ให้ตั้ง ไดเรกทอรีทำงาน เป็นโฟลเดอร์นั้น แล้วจะมีเพียงเอเจนต์ Claude และ Codex ที่ได้รับเซิร์ฟเวอร์นี้",
   "error.backend.mcpServerDownloadFailed":
     "เซิร์ฟเวอร์ไม่เริ่มทำงาน เพราะดาวน์โหลดไม่สำเร็จ ตรวจสอบการเชื่อมต่ออินเทอร์เน็ต แล้วลองอีกครั้ง",
+  "error.backend.mcpServerCaFileUnusable":
+    "เซิร์ฟเวอร์ไม่เริ่มทำงาน เพราะไม่พบไฟล์ใบรับรอง {path} หรือไฟล์ไม่ถูกต้อง แก้ไขหรือลบบรรทัด cafile ในไฟล์ .npmrc หรือ .bunfig.toml ในโฟลเดอร์หลักของคอมพิวเตอร์ที่รัน OpenBot แล้วลองอีกครั้ง",
   "error.backend.mcpServerFailedToStart": "เซิร์ฟเวอร์ไม่เริ่มทำงาน: {reason}",
   "error.backend.mcpServerProgramMissing":
     "OpenBot ไม่สามารถเริ่มเซิร์ฟเวอร์ MCP {name} ได้ เพราะไม่ได้ติดตั้งโปรแกรมของเซิร์ฟเวอร์บนคอมพิวเตอร์ที่รัน OpenBot ติดตั้งแอปที่ให้ {name} บนคอมพิวเตอร์เครื่องนั้น หรือปิด {name} ใน มาร์เก็ตเพลส, แอป",
@@ -392,12 +405,26 @@ export const messages = {
     "{provider} ไม่สามารถเริ่มเซิร์ฟเวอร์ MCP {name} ได้ เปิด {name} ใน มาร์เก็ตเพลส, แอป แล้วเลือก “ทดสอบการเชื่อมต่อ” เพื่อดูสาเหตุ",
   "error.backend.mcpServerFailedInProvider":
     "{provider} ไม่สามารถเริ่มเซิร์ฟเวอร์ MCP {name} ได้ เครื่องมือของเซิร์ฟเวอร์จึงใช้ไม่ได้ใน {provider} {provider} เริ่มเซิร์ฟเวอร์เอง การทดสอบการเชื่อมต่อใน OpenBot จึงอาจผ่าน เริ่มแชทใหม่เพื่อลองอีกครั้ง",
+  "error.backend.mcpServerRateLimitedInProvider":
+    "{provider} ไม่สามารถเริ่มเซิร์ฟเวอร์ MCP {name} ได้ เพราะเซิร์ฟเวอร์ได้รับคำขอมากเกินไป รอสักครู่ แล้วเริ่มแชทใหม่เพื่อลองอีกครั้ง",
   "error.backend.mcpServerTimedOutInProvider":
     "{provider} ไม่สามารถเริ่มเซิร์ฟเวอร์ MCP {name} ได้ เพราะเซิร์ฟเวอร์ไม่ตอบภายในเวลาที่กำหนด เริ่มแชทใหม่เพื่อลองอีกครั้ง",
   "error.backend.mcpServerUnavailableInProvider":
     "{provider} ไม่สามารถเริ่มเซิร์ฟเวอร์ MCP {name} ได้ เพราะเซิร์ฟเวอร์ไม่พร้อมใช้งานในขณะนี้ รอสักครู่ แล้วเริ่มแชทใหม่เพื่อลองอีกครั้ง",
   "error.backend.mcpServerUnreachableInProvider":
     "{provider} ไม่สามารถเข้าถึงเซิร์ฟเวอร์ MCP {name} ได้ เปิด {name} ใน มาร์เก็ตเพลส, แอป แล้วตรวจสอบว่าที่อยู่ถูกต้องและเซิร์ฟเวอร์กำลังทำงาน จากนั้นเริ่มแชทใหม่เพื่อลองอีกครั้ง",
+  "error.backend.mcpServerProgramNotFoundForProvider":
+    "{provider} ไม่สามารถเริ่มเซิร์ฟเวอร์ MCP {name} ได้ เพราะ OpenBot หาโปรแกรมของเซิร์ฟเวอร์ไม่พบ เริ่มแชทใหม่เพื่อลองอีกครั้ง หากยังเริ่มไม่ได้ ให้เปิด {name} ใน มาร์เก็ตเพลส, แอป เลือก “แก้ไข” แล้วตรวจสอบคำสั่ง",
+  "error.backend.mcpServerNameConflictForProvider":
+    "{provider} ใช้เซิร์ฟเวอร์ MCP {name} ไม่ได้ เพราะเซิร์ฟเวอร์ MCP อีกตัวมีชื่อเดียวกันสำหรับ {provider} เปิด {name} ใน มาร์เก็ตเพลส, แอป เลือก “แก้ไข” แล้วตั้งชื่ออื่น",
+  "error.backend.mcpServerWorkingDirectoryForProvider":
+    "{provider} เริ่มเซิร์ฟเวอร์ MCP {name} ไม่ได้ เพราะ {provider} เริ่มเซิร์ฟเวอร์ในไดเรกทอรีทำงานไม่ได้ เอเจนต์ที่ใช้ผู้ให้บริการอื่นยังใช้ {name} ได้",
+  "error.backend.mcpServerWorkingDirectoryConfinedForProvider":
+    "{provider} ไม่สามารถเริ่มเซิร์ฟเวอร์ MCP {name} ได้ เพราะเอเจนต์ที่ใช้ “เฉพาะเวิร์กสเปซ” เริ่มเซิร์ฟเวอร์ MCP ในไดเรกทอรีทำงานไม่ได้ ล้างไดเรกทอรีทำงานของ {name} หรือเลือก “เข้าถึงเต็มรูปแบบ” ในการตั้งค่าเอเจนต์",
+  "error.backend.mcpServerOverLimitForProvider":
+    "เอเจนต์ของ {provider} ไม่ได้รับเซิร์ฟเวอร์ MCP {name} เพราะใช้เซิร์ฟเวอร์ MCP ได้จำนวนจำกัด หากต้องการใช้ {name} ให้ปิดเซิร์ฟเวอร์ MCP ที่เอเจนต์ไม่ต้องใช้",
+  "error.backend.mcpServerConnectionForProvider":
+    "{provider} ใช้เซิร์ฟเวอร์ MCP {name} ไม่ได้ เพราะ OpenBot เตรียมการเชื่อมต่อของเซิร์ฟเวอร์ไม่ได้ รีสตาร์ต OpenBot แล้วลองอีกครั้ง",
   "error.backend.githubToolsNotStarted":
     "{provider} ไม่ได้รับเครื่องมือ GitHub เพราะ GitHub ไม่ตอบ เปิด GitHub ใน มาร์เก็ตเพลส, แอป แล้วเชื่อมต่ออีกครั้งหากระบบขอ จากนั้นเริ่มแชทใหม่เพื่อลองอีกครั้ง",
   "error.backend.computerUseNotStarted":
@@ -550,10 +577,13 @@ export const messages = {
   "error.backend.browserProxyComputerLocalAddress":
     "คอมพิวเตอร์ที่โปรไฟล์นี้ใช้เปิดได้เฉพาะเว็บไซต์สาธารณะ เปิดที่อยู่ในเครือข่ายภายในไม่ได้ จึงเปิดหน้าไม่ได้",
   "error.backend.browserCertificateUntrusted": "ใบรับรองความปลอดภัยของเว็บไซต์นี้ไม่น่าเชื่อถือ จึงเปิดหน้าไม่ได้",
+  "error.backend.browserPageKeptOpen": "หน้านี้ยังเปิดอยู่เพราะมีการเปลี่ยนแปลงที่ยังไม่ได้บันทึก บันทึก หรือปิดแท็บเพื่อทิ้งการเปลี่ยนแปลง",
   "error.backend.browserLowMemory":
     "เซิร์ฟเวอร์นี้มีหน่วยความจำเหลือน้อย เบราว์เซอร์จึงเปิดแท็บเพิ่มไม่ได้ ปิดแท็บ หรือรอให้เอเจนต์อื่นทำงานเสร็จ",
   "error.backend.browserNoMemory":
     "เซิร์ฟเวอร์นี้หน่วยความจำใกล้หมด เบราว์เซอร์จึงเปิดแท็บไม่ได้ในขณะนี้ รอให้เอเจนต์อื่นทำงานเสร็จ แล้วลองอีกครั้ง",
+  "error.backend.browserProcessLimit":
+    "เบราว์เซอร์เรียกใช้หน้านี้ไม่ได้ อาจเป็นเพราะเซิร์ฟเวอร์นี้ถึงขีดจำกัดของโปรเซสและเธรด {limit} รายการแล้ว ขอให้เจ้าของเซิร์ฟเวอร์เพิ่มขีดจำกัดนี้ เช่น ขีดจำกัดโปรเซสของคอนเทนเนอร์ แล้วรีสตาร์ท OpenBot {detail}",
   "error.backend.browserOpenFailed": "ไม่สามารถเปิด {url} ได้: {reason}",
   "error.backend.popupSecureInput":
     "ป๊อปอัปถูกบล็อกระหว่างการป้อนข้อมูลแบบปลอดภัย ป้อนข้อมูลแบบปลอดภัยให้เสร็จหรือยกเลิก แล้วลองอีกครั้งจากหน้าเว็บ",
@@ -578,6 +608,15 @@ export const messages = {
     "ภาพหน้าจอแสดงวิวพอร์ตที่จำลองไม่ครบ เพราะมุมมองเบราว์เซอร์เปลี่ยนขนาดระหว่างการจับภาพ ถ่ายภาพหน้าจออีกครั้ง",
   "error.backend.browserTypingSubmitSkipped":
     "ข้อความอยู่ในช่องแล้ว แต่หน้าเว็บย้ายโฟกัสออก จึงไม่ได้ส่ง Enter ห้ามพิมพ์ข้อความซ้ำ ถ่ายสแนปช็อตใหม่",
+  "error.backend.browserTypingTargetHidden":
+    "ช่องนี้ถูกซ่อนอยู่ จึงไม่ได้พิมพ์สิ่งใด คลิกตัวควบคุมที่แสดงช่องนี้ เช่น แถวหรือปุ่มรอบช่อง ถ่ายสแนปช็อตใหม่ แล้วพิมพ์อีกครั้ง",
+  "error.backend.browserTypingTargetNotFocusable":
+    "ช่องนี้รับโฟกัสไม่ได้ในขณะนี้ จึงไม่ได้พิมพ์สิ่งใด ช่องอาจถูกปิดใช้งานหรืออยู่หลังกล่องโต้ตอบที่เปิดอยู่ ถ่ายสแนปช็อตใหม่",
+  "error.backend.browserTypingValueRefused": "ช่องไม่รับข้อความนี้และยังคงค่าเดิม ใช้รูปแบบ {format}",
+  "error.backend.browserTypingReadOnly": "ช่องนี้อ่านได้อย่างเดียวและยังคงค่าเดิม",
+  "error.backend.browserTypingValueChanged": "หน้าเว็บเปลี่ยนค่าหลังจากป้อนแล้ว อ่านค่าของช่องก่อนดำเนินการต่อ",
+  "error.backend.browserTargetNoMatch":
+    "ไม่มีองค์ประกอบที่ตรงกับ {target} หากองค์ประกอบถูกซ่อนอยู่ ให้คลิกตัวควบคุมที่แสดงองค์ประกอบนั้นก่อน",
   "error.backend.mcpServerHttpCredentials": "เซิร์ฟเวอร์ตอบ {status} ตรวจสอบคีย์ API หรือข้อมูลรับรองอื่น",
   "error.backend.mcpServerHttpUrl": "เซิร์ฟเวอร์ตอบ {status} ตรวจสอบ URL ลิงก์อาจผิด หมดอายุ หรือถูกลบแล้ว",
   "error.backend.mcpServerTemporaryFailure": "{host} มีปัญหาอยู่ในขณะนี้ ลองอีกครั้งในอีกไม่กี่นาที",

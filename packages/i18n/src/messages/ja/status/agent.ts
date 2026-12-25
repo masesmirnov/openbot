@@ -10,6 +10,8 @@ export const messages = {
   "status.agent.mcpConsentAllowOnceDetail": "{name} のこのリクエストを許可します。",
   "status.agent.mcpConsentAllowAlways": "常に許可",
   "status.agent.mcpConsentAllowAlwaysDetail": "今後の {name} のリクエストでもこのアクセスを記憶します。",
+  "status.agent.mcpConsentAllowAlwaysToolDetail":
+    "このツールについては今後確認しません。{name} の他のツールは引き続き確認することがあります。",
   "status.agent.mcpConsentDecline": "許可しない",
   "status.agent.mcpConsentDeclineDetail": "アクセスはブロックされたままです。",
   "status.agent.claudeWriteOutside":
@@ -19,6 +21,9 @@ export const messages = {
   "status.agent.modelSwitchedForLimit": "使用量の上限に達しました。{model} に切り替えました。",
   "status.agent.modelSwitchedForLimitStartedWork":
     "作業の開始後に使用量の上限に達したため、バックアップモデルの順番で最初に使える {model} で作業を続けました。",
+  "status.agent.modelSwitchedForLowUsage":
+    "{previous} の使用量の残りが {percent}% 以下です。{model} に切り替えました。",
+  "status.agent.modelReturnedWithoutBackup": "使える予備モデルがありません。{model} に戻しました。",
   "status.agent.modelReturnedAfterLimit": "使用量の上限が解除されました。{model} に戻しました。",
   "status.agent.modelTriedAfterLimit":
     "{model} に戻して再試行します。使用量の上限が解除されたかどうかは、プロバイダーが示していません。",
@@ -97,6 +102,8 @@ export const messages = {
     "{agents} をブラウザープロファイル {profile} に移動します。そのログイン情報と Cookie を使えるようになります。開いているタブは閉じます。",
   "status.agent.commitCoAuthorOff": "すべてのエージェントのコミットに OpenBot を共同作成者として追加するのをやめます。",
   "status.agent.commitCoAuthorOn": "すべてのエージェントのコミットに OpenBot を共同作成者として再び追加します。",
+  "status.agent.whatsappReadOnly":
+    "WhatsApp 番号 {number} の {place} を読み取り専用にします。OpenBot は引き続き読みますが、そこへの投稿や返信はしません。",
   "status.agent.browserProfileNew":
     "新しいブラウザープロファイル {profile} を作成し、{agents} を移動します。ログイン情報はありません。開いているタブは閉じます。",
   "status.agent.browserProfileShared":

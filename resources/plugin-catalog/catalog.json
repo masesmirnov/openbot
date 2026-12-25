@@ -28,9 +28,9 @@
     },
     {
       "slug": "obsidian",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "featured": false,
-      "detailSha256": "3869f8c6df24d2ea40bdc12fe627eedc27c2fc6886b486c30dcb26a48ef1b079"
+      "detailSha256": "f45954bc8111dd8c0f26ada5649a03a1f3cfe6e26202b4bb70c9e418a5dc07ec"
     },
     {
       "slug": "atlassian",
@@ -154,9 +154,9 @@
     },
     {
       "slug": "apple-apps",
-      "version": "1.1.1",
+      "version": "1.1.2",
       "featured": false,
-      "detailSha256": "f65b7f2d31d489f42dd45f2b888959bd9d90ff6cf1abd9568ecc5fb58cf81b7b"
+      "detailSha256": "4e0a17b776f05d06e60622aa1e79df41ea8f286763b0b423b7c2c8d1ff9f8cfe"
     },
     {
       "slug": "sentry",

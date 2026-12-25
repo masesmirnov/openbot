@@ -74,7 +74,11 @@ export class ModelCatalog {
   }
 
   lists(provider: AgentProvider, id: string): boolean {
-    return this.#models.some((model) => model.provider === provider && model.id === id);
+    return this.find(provider, id) !== undefined;
+  }
+
+  find(provider: AgentProvider, id: string): Readonly<AgentModelOption> | undefined {
+    return this.#models.find((model) => model.provider === provider && model.id === id);
   }
 
   source(provider: AgentProvider): ProviderModelSource | undefined {
@@ -165,7 +169,11 @@ export class ModelCatalog {
           ? server.defaultReasoningEffort
           : (fallback?.defaultReasoningEffort ?? "medium"),
         supportedReasoningEfforts: efforts.length ? efforts : (fallback?.supportedReasoningEfforts ?? ["medium"]),
-        ...(server.reasoningEffortConfigurable === false ? { reasoningEffortConfigurable: false } : {}),
+        ...(server.reasoningEffortConfigurable === false ||
+        (catalog.emptyEffortsAreFixed && server.listsNoReasoningEffort)
+          ? { reasoningEffortConfigurable: false }
+          : {}),
+        ...(server.reasoningEffortsPending ? { reasoningEffortsPending: true } : {}),
         ...(isOlderListing(server, serverModels) ? { listing: "older" as const } : {}),
         ...(server.hearsAudio ? { hearsAudio: true } : {}),
         ...catalog.modelFields?.(server),

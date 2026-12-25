@@ -310,6 +310,10 @@ export class OpenBotDatabase {
     return this.#agentHistory.turnTrace(threadId, turnId);
   }
 
+  readHiddenTraceForPrompt(threadId: string, turnId: string, promptId: string) {
+    return this.#agentHistory.hiddenTraceForPrompt(threadId, turnId, promptId);
+  }
+
   readTurnProgressNotes(threadId: string, turnId: string) {
     return this.#agentHistory.turnProgressNotes(threadId, turnId);
   }

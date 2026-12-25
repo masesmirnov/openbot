@@ -384,6 +384,8 @@ export const messages = {
   "mobile.agent.runtime.accountApiKeyNumbered": "مفتاح API {number}",
   "mobile.agent.runtime.accountApiKey": "مفتاح API",
   "mobile.agent.runtime.accountUnsupported": "لا يستطيع هذا المضيف تغيير حساب الوكيل من جهاز بعيد.",
+  "mobile.agent.record.model.agent": "مثل الوكيل ({model}، {effort})",
+  "mobile.agent.record.model.own": "نموذج آخر",
   "mobile.agent.runtime.model": "النموذج",
   "mobile.agent.runtime.reasoning": "الاستدلال",
   "mobile.agent.runtime.effort.none": "بلا",
@@ -451,7 +453,12 @@ export const messages = {
     "عندما يبلغ {model} حد استخدامه قبل أن يبدأ {name} الكتابة، يسألك {name} عن النموذج الذي يستخدمه.",
   "mobile.agent.backupModels.introAutomatic":
     "عندما يبلغ {model} حد الاستخدام أو حد الإنفاق، ينتقل {name} إلى أول نموذج متاح في الترتيب. وقد ينتقل {name} أيضًا عندما يفشل {model} بخطأ من المزوّد.",
+  "mobile.agent.backupModels.introLowUsage":
+    "عندما يتبقى {percent} أو أقل من أحد حدود استخدام {model}، يبدأ {name} الرسالة التالية بأول نموذج متاح في الترتيب. ويعود إلى {model} بعد إعادة تعيين الحد. وقد ينتقل {name} أيضًا عندما يفشل {model} بخطأ من المزوّد.",
   "mobile.agent.backupModels.ask": "السؤال قبل التبديل",
+  "mobile.agent.backupModels.switchAt": "التبديل عند",
+  "mobile.agent.backupModels.switchAtLimit": "عند بلوغ الحد",
+  "mobile.agent.backupModels.switchAtPercent": "تبقّي {percent}",
   "mobile.agent.backupModels.order": "الترتيب",
   "mobile.agent.backupModels.empty": "لم يُحدَّد ترتيب. يعرض {name} كل نموذج متاح.",
   "mobile.agent.backupModels.add": "إضافة نموذج احتياطي",
@@ -469,7 +476,7 @@ export const messages = {
     "عندما يوقف حدّ الاستخدام {name} بعد أن يبدأ العمل، يتابع {name} العمل نفسه على أول نموذج متاح في الترتيب. يعود إلى {model} عند انتهاء الحد، أو بعد 10 دقائق من خطأ المزوّد.",
   "mobile.agent.busyMessage.label": "أثناء العمل",
   "mobile.agent.busyMessage.footer":
-    "ما تفعله رسالة منك أو من وكيل آخر تصل أثناء عمل الوكيل. «قائمة الانتظار» تحتفظ بها حتى ينتهي الدور. «توجيه» تعطيها للوكيل أثناء الدور.",
+    "ما تفعله رسالة منك أو من وكيل آخر تصل أثناء عمل الوكيل. «قائمة الانتظار» تحتفظ بها حتى ينتهي الدور. «توجيه» تعطيها للوكيل أثناء الدور. أثناء عمل الوكيل على طلب من وكيل آخر، تنتظر رسالتك في قائمة الانتظار.",
   "mobile.agent.busyMessage.queue": "قائمة الانتظار",
   "mobile.agent.busyMessage.steer": "توجيه",
   "mobile.agent.busyMessage.hostDefaultQueue": "الإعداد الافتراضي للمضيف (قائمة الانتظار)",

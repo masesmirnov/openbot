@@ -7,6 +7,7 @@ import {
   type AppSetupState,
   type ClientAgentModelOption,
   defaultProviderModel,
+  firstChatModel,
   PICKER_PROVIDERS,
   type SaveSetupInput,
 } from "@openbot/contracts/ipc";
@@ -28,6 +29,22 @@ export function savedCreationDefault(
     preferredModel,
     ...(preferredReasoningEffort === undefined ? {} : { preferredReasoningEffort }),
   };
+}
+
+export function savedDefaultRuns(
+  { preferredProvider: provider }: CreationPreference,
+  models: readonly ClientAgentModelOption[] | undefined,
+  status: AgentStatus,
+  runsSavedEndpoint: boolean,
+): boolean {
+  if (!provider) return false;
+  if (provider === "acp") return true;
+  const row = status.providers?.find((item) => item.id === provider);
+  if (!row) return true;
+  if (row.off) return false;
+  if (row.state === "checking" || row.state === "not-started" || runsSavedEndpoint) return true;
+  if (row.state !== "available") return false;
+  return !models || models.some((model) => model.provider === provider && model.listing !== "kept");
 }
 
 export interface CreationModelChoice {
@@ -78,7 +95,7 @@ export function resolveCreationModel(
           ...(effort && kept.supportedReasoningEfforts.includes(effort) ? { reasoningEffort: effort } : {}),
         };
     }
-    const fallback = options.find((option) => option.id === defaultProviderModel(provider)) ?? options[0];
+    const fallback = options.find((option) => option.id === defaultProviderModel(provider)) ?? firstChatModel(options);
     if (fallback) return { provider, model: fallback.id };
   }
   return null;

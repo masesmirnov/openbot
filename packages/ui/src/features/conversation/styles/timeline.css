@@ -72,8 +72,8 @@
 
 .virtual-chat-row[data-next-grouped="agent"]
   > .message-entry-agent.message-entry-actions-beside
-  .message-shell:not(:has(> .agent-steps-panel))
-  > .ui-bubble {
+  .message-shell
+  > .ui-bubble:not(:has(~ .agent-steps-panel)) {
   min-width: 0;
 }
 
@@ -83,6 +83,10 @@
 
 .virtual-chat-row > .chat-action-marker + .message-entry {
   margin-top: var(--openbot-chat-marker-gap);
+}
+
+.agent-thread-scroll > .virtual-chat-list {
+  display: flow-root;
 }
 
 .virtual-chat-list-static .virtual-chat-row {

@@ -15,7 +15,12 @@ import { sourceText } from "@openbot/i18n/source";
 import { Effect } from "effect";
 import { z } from "zod";
 import { runCauseEffect } from "../src/backend/effect-boundary";
-import { McpOAuth, type McpOAuthRecord, mcpOAuthAccountKey } from "../src/backend/mcp-oauth-provider";
+import {
+  MCP_OAUTH_RELAY_URL,
+  McpOAuth,
+  type McpOAuthRecord,
+  mcpOAuthAccountKey,
+} from "../src/backend/mcp-oauth-provider";
 import { inspectMcpServer, testMcpServer } from "../src/backend/mcp-probe";
 import { startMcpOAuthRedirectServer } from "../src/main/mcp-oauth-redirect-server";
 
@@ -478,6 +483,7 @@ async function newRelicCase(
     hostedRefused = false,
     localhostRefused = false,
     pageBlocksLoopbackIp = false,
+    ownPort = 28_417,
   }: {
     issuer?: string;
     mcpUrl?: string;
@@ -491,6 +497,7 @@ async function newRelicCase(
     hostedRefused?: boolean;
     localhostRefused?: boolean;
     pageBlocksLoopbackIp?: boolean;
+    ownPort?: number;
   },
 ): Promise<Case> {
   const redirects: string[] = [];
@@ -525,7 +532,10 @@ async function newRelicCase(
         const asked = registrationRequest.parse(JSON.parse(String(init.body)));
         registrations.push(asked.token_endpoint_auth_method ?? null);
         redirects.push(`register ${asked.redirect_uris.join(" ")}`);
-        const refused = [...(hostedRefused ? ["https:"] : []), ...(localhostRefused ? ["http://localhost"] : [])];
+        const refused = [
+          ...(hostedRefused ? ["https://openbot.run/mcp-sign-in/"] : []),
+          ...(localhostRefused ? ["http://localhost"] : []),
+        ];
         if (asked.redirect_uris.some((address) => refused.some((start) => address.startsWith(start))))
           return Response.json({ error: "invalid_redirect_uri" }, { status: 400 });
         return Response.json(
@@ -574,7 +584,7 @@ async function newRelicCase(
         if (!openedHere) throw new Error("A relayed sign-in opened a page on the host.");
         await relayed(page);
       },
-      redirectUrl: "http://127.0.0.1:28417/mcp-auth",
+      redirectUrl: `http://127.0.0.1:${ownPort}/mcp-auth`,
       ...(openedHere ? { deepLinkRedirectUrl: () => offeredRedirect } : {}),
       signInTimeoutMs: 10_000,
       lookup: () => Effect.succeed(["162.247.241.14"]),
@@ -630,6 +640,70 @@ async function newRelicCase(
   } finally {
     globalThis.fetch = realFetch;
   }
+}
+
+async function runTradingViewCases(): Promise<{ entry: Case; expected: string[]; error: string | null }[]> {
+  const tradingView = { mcpUrl: "https://mcp.tradingview.com/mcp", issuer: "https://www.tradingview.com" };
+  const here = { ...tradingView, offeredRedirect: "openbot://mcp-auth", openedHere: true };
+  const relay = MCP_OAUTH_RELAY_URL;
+  const { web } = MCP_SIGN_IN_RETURN_URLS;
+  const loopback = "http://127.0.0.1:28417/callback";
+  const signedIn = (address: string) => [`register ${address}`, `page ${address}`, `token ${address}`];
+  const signInCase = async (
+    name: string,
+    options: Parameters<typeof newRelicCase>[1],
+    expected: string[],
+    error: string | null = null,
+  ) => ({ entry: await newRelicCase(`tradingview-${name}`, options), expected, error });
+  return [
+    await signInCase("first-try-returns-through-the-site", here, signedIn(relay)),
+    await signInCase("every-later-try-returns-through-the-site", { ...here, attempts: 3 }, [
+      `register ${relay}`,
+      `page ${relay}`,
+      `page ${relay}`,
+      `page ${relay}`,
+      `token ${relay}`,
+    ]),
+    await signInCase(
+      "joined-desktop-returns-through-the-site",
+      { ...tradingView, offeredRedirect: "openbot://mcp-auth" },
+      signedIn(relay),
+    ),
+    await signInCase("client-without-the-link-returns-through-the-site", tradingView, signedIn(relay)),
+    await signInCase("replaces-a-loopback-client", { ...here, storedClientRedirects: [loopback] }, signedIn(relay)),
+    await signInCase(
+      "replaces-a-link-client",
+      { ...here, storedClientRedirects: ["openbot://mcp-auth"] },
+      signedIn(relay),
+    ),
+    await signInCase(
+      "keeps-the-earlier-sign-in-until-the-new-one-ends",
+      { ...here, attempts: 2, storedClientRedirects: [loopback], storedTokens: true },
+      [`register ${relay}`, `page ${relay}`, ...signedIn(relay)],
+    ),
+    await signInCase("web-client-keeps-its-return", { ...tradingView, offeredRedirect: web }, signedIn(web)),
+    await signInCase(
+      "refused-web-return-goes-through-the-site",
+      { ...tradingView, offeredRedirect: web, hostedRefused: true },
+      [`register ${web}`, ...signedIn(relay)],
+    ),
+    await signInCase(
+      "taken-return-port-opens-no-page",
+      { ...here, ownPort: 28_999 },
+      [],
+      sourceText("error.backend.mcpSignInReturnTaken"),
+    ),
+    await signInCase(
+      "taken-port-on-the-host-does-not-stop-a-joined-desktop",
+      { ...tradingView, ownPort: 28_999 },
+      signedIn(relay),
+    ),
+    await signInCase(
+      "other-issuer-keeps-loopback",
+      { ...here, issuer: "https://signin.example.com" },
+      signedIn(loopback),
+    ),
+  ];
 }
 
 function callbackStatus(address: string, port: number, host: string): Promise<number | string> {
@@ -709,6 +783,7 @@ async function heyGenCase(
     offeredRedirect,
     document = "current",
     documentSupported = true,
+    registers = true,
     stored = null,
     renew = false,
     asksOffer = false,
@@ -719,6 +794,7 @@ async function heyGenCase(
     asksOffer?: boolean;
     document?: "current" | "loopback-only" | "unreachable";
     documentSupported?: boolean;
+    registers?: boolean;
     stored?: "shared" | "document" | "app" | null;
     renew?: boolean;
   },
@@ -750,7 +826,7 @@ async function heyGenCase(
           issuer,
           authorization_endpoint: `${issuer}/v1/oauth/authorize`,
           token_endpoint: `${issuer}/v1/oauth/token`,
-          registration_endpoint: `${issuer}/v1/oauth/register`,
+          ...(registers ? { registration_endpoint: `${issuer}/v1/oauth/register` } : {}),
           client_id_metadata_document_supported: documentSupported,
           response_types_supported: ["code"],
           code_challenge_methods_supported: ["S256"],
@@ -1310,6 +1386,14 @@ async function main(): Promise<void> {
       report.cases.push(entry);
     }
 
+    for (const { entry, expected, error } of await runTradingViewCases()) {
+      check(entry, entry.attempts.at(-1)?.error === error, `the sign-in ended with ${entry.attempts.at(-1)?.error}`);
+      check(entry, entry.redirects.join() === expected.join(), `the addresses were ${entry.redirects.join()}`);
+      check(entry, entry.signedIn === (error === null), "the stored sign-in does not match the result");
+      check(entry, entry.previousSignInKept, "the earlier sign-in was lost before the new one finished");
+      report.cases.push(entry);
+    }
+
     const octoparse = {
       mcpUrl: "https://mcp.octoparse.com",
       issuer: "https://identity.octoparse.com",
@@ -1318,6 +1402,48 @@ async function main(): Promise<void> {
     const link = "openbot://mcp-auth";
     const tries = (...addresses: string[]) =>
       addresses.flatMap((address) => [`register ${address}`, `page ${address}`]).concat(`token ${addresses.at(-1)}`);
+    const spacemail = { mcpUrl: "https://mcp.spacemail.com/mcp", issuer: "https://id.service.spaceship.com" };
+    const spacemailTries = tries(newRelicCallback, newRelicLocalhost, newRelicCallback);
+    const spacemailCases = [
+      {
+        entry: await newRelicCase("spacemail-tries-after-a-cancelled-one-never-use-the-link", {
+          ...spacemail,
+          attempts: 3,
+          offeredRedirect: link,
+          openedHere: true,
+        }),
+        expected: spacemailTries,
+      },
+      {
+        entry: await newRelicCase("spacemail-opened-elsewhere-never-uses-the-link", {
+          ...spacemail,
+          attempts: 3,
+          offeredRedirect: link,
+        }),
+        expected: spacemailTries,
+      },
+      {
+        entry: await newRelicCase("spacemail-web-client-skips-hosted-return", {
+          ...spacemail,
+          offeredRedirect: MCP_SIGN_IN_RETURN_URLS.web,
+        }),
+        expected: tries(newRelicCallback),
+      },
+      {
+        entry: await newRelicCase("spacemail-phone-skips-hosted-return", {
+          ...spacemail,
+          offeredRedirect: MCP_SIGN_IN_RETURN_URLS.app,
+        }),
+        expected: tries(newRelicCallback),
+      },
+    ];
+    for (const { entry, expected } of spacemailCases) {
+      check(entry, entry.attempts.at(-1)?.error === null, `the sign-in failed: ${entry.attempts.at(-1)?.error}`);
+      check(entry, entry.redirects.join() === expected.join(), `the addresses were ${entry.redirects.join()}`);
+      check(entry, entry.signedIn, "no token is stored after the sign-in");
+      report.cases.push(entry);
+    }
+
     const octoparseCases = [
       {
         entry: await newRelicCase("octoparse-second-try-uses-the-link", {
@@ -1805,8 +1931,23 @@ async function main(): Promise<void> {
     }
 
     const goDaddy = { mcpUrl: "https://mcp.godaddy.com", issuer: "https://oauth.api.godaddy.com", asksOffer: true };
-    for (const stored of [null, "document"] as const) {
-      const entry = await heyGenCase(`godaddy-${stored ?? "new"}-client-opens-no-page`, { ...goDaddy, stored });
+    const xero = {
+      mcpUrl: "https://mcp.xero.com/mcp",
+      issuer: "https://mcp.xero.com/",
+      registers: false,
+      asksOffer: true,
+    };
+    for (const { name, options } of [
+      { name: "godaddy-new-client-opens-no-page", options: goDaddy },
+      { name: "godaddy-document-client-opens-no-page", options: { ...goDaddy, stored: "document" as const } },
+      { name: "xero-new-client-opens-no-page", options: xero },
+      { name: "xero-document-client-opens-no-page", options: { ...xero, stored: "document" as const } },
+      {
+        name: "xero-web-client-opens-no-page",
+        options: { ...xero, offeredRedirect: MCP_SIGN_IN_RETURN_URLS.web },
+      },
+    ]) {
+      const entry = await heyGenCase(name, options);
       check(entry, entry.redirects.join() === "offer known-apps-only", `the steps were ${entry.redirects.join()}`);
       check(
         entry,
@@ -1818,6 +1959,7 @@ async function main(): Promise<void> {
     }
     for (const { name, options } of [
       { name: "godaddy-sign-in-app-signs-in", options: { ...goDaddy, stored: "app" as const } },
+      { name: "xero-sign-in-app-signs-in", options: { ...xero, stored: "app" as const } },
       {
         name: "godaddy-address-with-another-sign-in-server-signs-in",
         options: { ...goDaddy, issuer: "https://sign-in.e2e.example" },

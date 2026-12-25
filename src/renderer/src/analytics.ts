@@ -438,7 +438,7 @@ type OnboardingStep =
   | "weekly"
   | "phone"
   | "agents";
-type OnboardingPath = "free" | "plan" | "existing";
+type OnboardingPath = "free" | "plan" | "existing" | "join";
 const ONBOARDING_WEEKLY_CHOICES = ["offered", "typed", "skipped", "not_asked"] as const;
 type OnboardingWeeklyChoice = (typeof ONBOARDING_WEEKLY_CHOICES)[number];
 type AttachmentKind = "image" | "document" | "spreadsheet" | "zip" | "other";
@@ -649,6 +649,7 @@ const SAFE_FAILURE_CODES = new Set([
   "large_memory_pages",
   "ipv6_missing",
   "windows_blocked",
+  "program_refused",
   "runtime_install_failed",
   "runtime_setup_failed",
   "cli_update_failed",
@@ -786,7 +787,7 @@ const PROPERTY_ENUMS: Readonly<Record<string, readonly string[]>> = {
   direction: ["up", "down"],
   outcome: ["completed", "cancelled"],
   step: ["existing", "choose", "plan", "computer", "language", "meet", "work", "name", "weekly", "phone", "agents"],
-  path: ["free", "plan", "existing"],
+  path: ["free", "plan", "existing", "join"],
   weekly: ONBOARDING_WEEKLY_CHOICES,
   weekly_focus: ONBOARDING_FOCUSES,
   connector: ["slack", "discord", "telegram", "whatsapp", "github", "onepassword", "bitwarden", "protonpass"],

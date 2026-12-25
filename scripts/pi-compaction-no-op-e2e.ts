@@ -28,6 +28,12 @@ const MODEL = "openrouter/fake/no-op";
 const CONTEXT_WINDOW = 1_000_000;
 const SUMMED_TOKENS = 1_500_000;
 const FULL_TOKENS = 900_000;
+const TOKENS_BEFORE_COMPACTION = 150_000;
+const TOKENS_AFTER_REPLY = 40_000;
+const SUMMARY_NEEDS_TOOLS =
+  'Turn prefix summarization failed: 400 {"error":{"message":"The toolcall model requires a non-empty \'tools\' array; it can only respond with a tool choice.","code":400,"metadata":{"provider_name":"ScaleDown"}}}';
+const SUMMARY_NEEDS_CREDIT =
+  'Summarization failed: 400 {"type":"error","error":{"type":"invalid_request_error","message":"Your credit balance is too low to access the Anthropic API. Please go to Plans & Billing to upgrade or purchase credits."}}';
 
 process.env.HOME = home;
 process.env.OPENBOT_PI_PATH = executable;
@@ -125,6 +131,18 @@ const report: {
     shownUsedTokens: number | null;
   };
   fullUsage?: { compactCommands: number; errors: AgentError[] };
+  unknownUsage?: {
+    status: string;
+    beforeTokens: number | null;
+    usedTokensAfterCompaction: number | null;
+    usedTokensAfterReply: number | null;
+  };
+  compactAgainWhileUnknown?: Record<
+    string,
+    { status: string | null; beforeTokens: number | null; usedTokens: number | null; errors: number }
+  >;
+  refusedSummaries?: Record<string, { status: string; messages: string[] }>;
+  piCompactsItself?: Record<string, { status: string | null; beforeTokens: number | null; usedTokens: number | null }>;
   passed: boolean;
   failures: string[];
   error?: string;
@@ -227,6 +245,126 @@ try {
   };
   if (report.fullUsage.compactCommands !== 1)
     report.failures.push(`A full session got ${report.fullUsage.compactCommands} compact commands, not 1.`);
+
+  writeFileSync(join(root, "compacts"), "");
+  setContextTokens(TOKENS_BEFORE_COMPACTION);
+  const compacted = await createAgent("Compacted");
+  const usedTokens = () => contextState(compacted.id)?.usage?.usedTokens ?? null;
+  await waitForProvider("the first reading", () => usedTokens() === TOKENS_BEFORE_COMPACTION);
+  const status = await compactByHand(compacted.id, null);
+  const beforeTokens = contextState(compacted.id)?.compaction?.beforeTokens ?? null;
+  const usedTokensAfterCompaction = usedTokens();
+  setContextTokens(TOKENS_AFTER_REPLY);
+  const promptsBefore = await logged("prompt");
+  await runCauseEffect(agents.sendMessage({ agentId: compacted.id, text: "Next message." }));
+  await waitForProvider("the next turn to start", async () => (await logged("prompt")) > promptsBefore);
+  await waitForProvider("the next turn to end", () => idle(compacted.id));
+  report.unknownUsage = { status, beforeTokens, usedTokensAfterCompaction, usedTokensAfterReply: usedTokens() };
+  if (status !== "completed") report.failures.push(`The compaction ended as ${status}.`);
+  if (beforeTokens !== TOKENS_BEFORE_COMPACTION)
+    report.failures.push(`The compaction shows ${beforeTokens} tokens before, not ${TOKENS_BEFORE_COMPACTION}.`);
+  if (usedTokensAfterCompaction !== null)
+    report.failures.push(
+      `After Pi reports no token count, the context usage is ${usedTokensAfterCompaction} tokens, not unknown.`,
+    );
+  if (report.unknownUsage.usedTokensAfterReply !== TOKENS_AFTER_REPLY)
+    report.failures.push(
+      `After the next reply, the context usage is ${report.unknownUsage.usedTokensAfterReply}, not ${TOKENS_AFTER_REPLY}.`,
+    );
+
+  setContextTokens(TOKENS_BEFORE_COMPACTION);
+  const { id: unmeasured } = await createAgent("Unmeasured");
+  await waitForProvider(
+    "the reading before the first compaction",
+    () => contextState(unmeasured)?.usage?.usedTokens === TOKENS_BEFORE_COMPACTION,
+  );
+  await compactByHand(unmeasured, null);
+  const compactedAgain: NonNullable<typeof report.compactAgainWhileUnknown> = {};
+  report.compactAgainWhileUnknown = compactedAgain;
+  const compactAgain = async (name: string, expected: { status: string; errors: number }) => {
+    const errorsBefore = errors.filter((error) => error.agentId === unmeasured).length;
+    await compactByHand(unmeasured, contextState(unmeasured)?.compaction?.id ?? null);
+    const state = contextState(unmeasured);
+    const seen = {
+      status: state?.compaction?.status ?? null,
+      beforeTokens: state?.compaction?.beforeTokens ?? null,
+      usedTokens: state?.usage?.usedTokens ?? null,
+      errors: errors.filter((error) => error.agentId === unmeasured).length - errorsBefore,
+    };
+    compactedAgain[name] = seen;
+    if (
+      seen.status !== expected.status ||
+      seen.errors !== expected.errors ||
+      seen.beforeTokens !== TOKENS_BEFORE_COMPACTION ||
+      seen.usedTokens !== null
+    )
+      report.failures.push(`Compacting again (${name}) gave ${JSON.stringify(seen)}.`);
+  };
+  await compactAgain("at once", { status: "completed", errors: 0 });
+  const promptsWithoutUsage = await logged("prompt");
+  await runCauseEffect(agents.sendMessage({ agentId: unmeasured, text: "Reply with no token usage." }));
+  await waitForProvider("the turn with no usage to start", async () => (await logged("prompt")) > promptsWithoutUsage);
+  await waitForProvider("the turn with no usage to end", () => idle(unmeasured));
+  await compactAgain("after a reply with no token usage", { status: "completed", errors: 0 });
+  writeFileSync(join(root, "compact-fails"), "");
+  await compactAgain("with a failure", { status: "failed", errors: 1 });
+  await rm(join(root, "compact-fails"));
+
+  const summaryRefusals = [
+    { name: "Tools", failure: SUMMARY_NEEDS_TOOLS, shown: sourceText("error.provider.piSummaryRefused") },
+    { name: "Credit", failure: SUMMARY_NEEDS_CREDIT, shown: SUMMARY_NEEDS_CREDIT },
+  ];
+  report.refusedSummaries = {};
+  for (const { name, failure, shown } of summaryRefusals) {
+    const { id } = await createAgent(name);
+    writeFileSync(join(root, "compact-fails"), failure);
+    const status = await compactByHand(id, null);
+    await rm(join(root, "compact-fails"));
+    const seen = { status, messages: errors.filter((error) => error.agentId === id).map((error) => error.message) };
+    report.refusedSummaries[name] = seen;
+    if (status !== "failed" || seen.messages.join() !== shown)
+      report.failures.push(`A refused summary (${name}) gave ${JSON.stringify(seen)}.`);
+  }
+
+  report.piCompactsItself = {};
+  for (const earlier of ["none", "completed", "failed"]) {
+    await rm(join(root, "compacts-itself"), { force: true });
+    setContextTokens(TOKENS_BEFORE_COMPACTION);
+    const { id } = await createAgent(`Earlier-${earlier}`);
+    await waitForProvider(
+      "the reading before Pi compacts itself",
+      () => contextState(id)?.usage?.usedTokens === TOKENS_BEFORE_COMPACTION,
+    );
+    if (earlier === "failed") writeFileSync(join(root, "compact-fails"), "");
+    if (earlier !== "none") await compactByHand(id, null);
+    if (earlier === "completed") {
+      setContextTokens(TOKENS_BEFORE_COMPACTION);
+      await runCauseEffect(agents.sendMessage({ agentId: id, text: "Message after the compaction." }));
+      await waitForProvider(
+        "the reading after the compaction",
+        () => idle(id) && contextState(id)?.usage?.usedTokens === TOKENS_BEFORE_COMPACTION,
+      );
+    }
+    const before = contextState(id)?.compaction;
+    if ((before?.status ?? "none") !== earlier)
+      report.failures.push(`The earlier compaction is ${before?.status}, not ${earlier}.`);
+    writeFileSync(join(root, "compacts-itself"), "");
+    const prompts = await logged("prompt");
+    await runCauseEffect(agents.sendMessage({ agentId: id, text: "Next message." }));
+    await waitForProvider("the turn that Pi compacts to start", async () => (await logged("prompt")) > prompts);
+    await waitForProvider("the turn that Pi compacts to end", () => idle(id));
+    const state = contextState(id);
+    const seen = {
+      status: state?.compaction?.status ?? null,
+      beforeTokens: state?.compaction?.beforeTokens ?? null,
+      usedTokens: state?.usage?.usedTokens ?? null,
+    };
+    report.piCompactsItself[earlier] = seen;
+    if (state?.compaction?.id === before?.id)
+      report.failures.push(`Pi's own compaction (earlier: ${earlier}) has no record of its own.`);
+    if (seen.status !== "completed" || seen.beforeTokens !== TOKENS_BEFORE_COMPACTION || seen.usedTokens !== null)
+      report.failures.push(`After Pi compacts itself (earlier: ${earlier}), the state is ${JSON.stringify(seen)}.`);
+  }
 
   report.passed = report.failures.length === 0;
 } catch (error) {

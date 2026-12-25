@@ -74,6 +74,7 @@ export interface AppServerRequest {
   detachAfterMs?: number;
   subagent?: true;
   answerBeforeMs?: number;
+  timedOut?: AbortSignal;
 }
 
 export const PROVIDER_STOPPED_WAITING = "provider-stopped-waiting";
@@ -101,6 +102,7 @@ export interface AccountReadResult {
     email?: string | null | undefined;
     planType?: string | null | undefined;
     organization?: string | null | undefined;
+    apiHost?: string | undefined;
   };
   requiresOpenaiAuth: boolean;
 }
@@ -161,6 +163,7 @@ export interface AccountRateLimitGroupResult {
 export interface AccountRateLimitsReadResult {
   rateLimits?: AccountRateLimitResult | null | undefined;
   groups?: AccountRateLimitGroupResult[] | undefined;
+  modelWindows?: AccountRateLimitGroupResult[] | undefined;
   tertiary?: AccountRateLimitWindowResult | undefined;
   money?: AccountUsageMoney[] | undefined;
   sharedQuotaWith?: AgentProviderId | undefined;
@@ -214,7 +217,9 @@ export interface ModelListResponse {
     displayName?: string;
     defaultReasoningEffort?: string;
     supportedReasoningEfforts?: Array<{ reasoningEffort?: string }>;
+    listsNoReasoningEffort?: true;
     reasoningEffortConfigurable?: boolean;
+    reasoningEffortsPending?: boolean;
     hidden?: boolean;
     upgrade?: string;
     serviceTiers?: Array<{ id: string; name?: string }>;
@@ -244,6 +249,7 @@ export function decodeModelListResponse(value: unknown): ModelListResponse {
       ...(isBoolean(item.reasoningEffortConfigurable)
         ? { reasoningEffortConfigurable: item.reasoningEffortConfigurable }
         : {}),
+      ...(item.reasoningEffortsPending === true ? { reasoningEffortsPending: true } : {}),
       ...(Array.isArray(item.serviceTiers)
         ? {
             serviceTiers: item.serviceTiers
@@ -263,6 +269,7 @@ export function decodeModelListResponse(value: unknown): ModelListResponse {
               .flatMap((effort) =>
                 isString(effort.reasoningEffort) ? [{ reasoningEffort: effort.reasoningEffort }] : [],
               ),
+            ...(item.supportedReasoningEfforts.length === 0 ? { listsNoReasoningEffort: true as const } : {}),
           }
         : {}),
     })),
@@ -287,12 +294,14 @@ export function decodeAccountReadResult(value: unknown): AccountReadResult {
   const email = optionalString(accountRecord, "email");
   const planType = optionalString(accountRecord, "planType");
   const organization = optionalString(accountRecord, "organization") ?? optionalString(accountRecord, "workspaceName");
+  const apiHost = optionalString(accountRecord, "apiHost");
   return {
     account: {
       type: requiredString(accountRecord, "type"),
       ...(email === undefined ? {} : { email }),
       ...(planType === undefined ? {} : { planType }),
       ...(organization === undefined ? {} : { organization }),
+      ...(apiHost ? { apiHost } : {}),
     },
     requiresOpenaiAuth: requiresOpenaiAuth === undefined ? false : recordBoolean(record, "requiresOpenaiAuth"),
   };
@@ -344,6 +353,7 @@ export function decodeAccountRateLimitsReadResult(value: unknown): AccountRateLi
   const rateLimitsByLimitId = decodeRateLimitsById(record.rateLimitsByLimitId);
   const rateLimitResetCredits = decodeRateLimitResetCredits(record.rateLimitResetCredits);
   const groups = decodeRateLimitGroups(record.groups);
+  const modelWindows = decodeRateLimitGroups(record.modelWindows);
   const signedInEmail = optionalString(record, "signedInEmail");
   const { sharedQuotaWith } = record;
   if (sharedQuotaWith !== undefined && !isAgentProvider(sharedQuotaWith))
@@ -353,6 +363,7 @@ export function decodeAccountRateLimitsReadResult(value: unknown): AccountRateLi
     ...(tertiary ? { tertiary } : {}),
     ...(rateLimitsByLimitId === undefined ? {} : { rateLimitsByLimitId }),
     ...(groups === undefined ? {} : { groups }),
+    ...(modelWindows === undefined ? {} : { modelWindows }),
     ...(sharedQuotaWith === undefined ? {} : { sharedQuotaWith }),
     ...(rateLimitResetCredits === undefined ? {} : { rateLimitResetCredits }),
     ...(signedInEmail ? { signedInEmail } : {}),

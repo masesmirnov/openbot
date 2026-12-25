@@ -67,6 +67,8 @@ let provisioning = false;
 
 let protectedTables = new Set<string>();
 
+let alteredTable: string | null = null;
+
 function authorize(
   action: number,
   first: string | null,
@@ -79,7 +81,8 @@ function authorize(
     case constants.SQLITE_DETACH:
       return constants.SQLITE_DENY;
     case constants.SQLITE_PRAGMA:
-      return second === null && first !== null && MODULE_PRAGMAS.has(first.toLowerCase())
+      return isAddedColumnCheck(first, second) ||
+        (second === null && first !== null && MODULE_PRAGMAS.has(first.toLowerCase()))
         ? constants.SQLITE_OK
         : constants.SQLITE_DENY;
     case constants.SQLITE_CREATE_VTABLE:
@@ -100,16 +103,27 @@ function authorize(
     case constants.SQLITE_DROP_VTABLE:
       return tableOwnedByAnother(first);
     case constants.SQLITE_ALTER_TABLE:
+      alteredTable = second;
       return tableOwnedByAnother(second);
+    case constants.SQLITE_CREATE_INDEX:
+    case constants.SQLITE_DROP_INDEX:
+    case constants.SQLITE_CREATE_TEMP_INDEX:
+    case constants.SQLITE_DROP_TEMP_INDEX:
     case constants.SQLITE_CREATE_TRIGGER:
     case constants.SQLITE_DROP_TRIGGER:
     case constants.SQLITE_DROP_TEMP_TRIGGER:
       return tableOwnedByAnother(second);
     case constants.SQLITE_CREATE_TEMP_TRIGGER:
+    case constants.SQLITE_CREATE_VIEW:
+    case constants.SQLITE_CREATE_TEMP_VIEW:
       return constants.SQLITE_DENY;
     default:
       return constants.SQLITE_OK;
   }
+}
+
+function isAddedColumnCheck(pragma: string | null, table: string | null): boolean {
+  return pragma === "quick_check" && table !== null && table === alteredTable;
 }
 
 function tableOwnedByAnother(table: string | null): number {
@@ -233,6 +247,7 @@ function readRows(
   limits: AgentDatabaseLimits,
 ): AgentDatabaseRows {
   statement.setReturnArrays(true);
+  statement.setReadBigInts(true);
   const iterator = statement.iterate(...parameters);
   try {
     let next = iterator.next();
@@ -324,7 +339,7 @@ function toFailure(error: unknown, request: AgentDatabaseStatement): AgentDataba
     return {
       kind: "not-authorized",
       message:
-        "SQLite refused part of this statement. ATTACH, DETACH, PRAGMA, VACUUM, extensions, and TEMP triggers are not available, and a table another agent created cannot be dropped, altered, or given a trigger.",
+        "SQLite refused part of this statement. ATTACH, DETACH, PRAGMA, VACUUM, extensions, new views, and TEMP triggers are not available, and a table another agent created cannot be dropped, altered, or have a trigger or index added or removed.",
       ...(code === undefined ? {} : { sqliteCode: code }),
     };
   }
@@ -563,6 +578,7 @@ class AgentDatabaseHost extends Context.Service<
             Effect.sync(() => {
               provisioning = false;
               protectedTables = new Set();
+              alteredTable = null;
             }),
         );
       });

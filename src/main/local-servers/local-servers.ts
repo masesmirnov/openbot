@@ -20,9 +20,11 @@ import { causeHelpers } from "../../backend/effect-boundary";
 import { stopWindowsProcessTree } from "../../backend/windows-process-tree";
 import { AuthApiError } from "../central-auth-manager";
 import type { RemoteMemberRecord } from "../central-auth-records";
+import { isTransportFailure } from "../hosted-site-service";
 import {
   formatLocalServerCommand,
   LOCAL_SERVER_CONTROL_FD,
+  LOCAL_SERVER_DAMAGED_DATABASE_EXIT_CODE,
   LOCAL_SERVER_ENVIRONMENT,
   LOCAL_SERVER_MEMBERS_REQUEST,
   LOCAL_SERVER_OWNER_USERNAME,
@@ -41,6 +43,7 @@ import { validateServerName } from "../team-store";
 import { copyTelemetryPreference } from "../telemetry-preference";
 import type { DefaultServer, DefaultServerOwner } from "./default-server";
 import { LocalServerRegistry, type StoredLocalServer } from "./local-server-registry";
+import { allowedSiteRequest, isLocalServerSiteUrl, startedSiteUpload } from "./local-server-sites";
 
 export class LocalServerFailure extends Schema.TaggedError<LocalServerFailure>()("LocalServerFailure", {
   cause: Schema.Defect(),
@@ -151,8 +154,13 @@ function startFailure(): LocalServerFailure {
   return new LocalServerFailure({ cause: new Error(sourceText("error.remote.localServerNotStarted")) });
 }
 
+function damagedDatabaseFailure(): LocalServerFailure {
+  return new LocalServerFailure({ cause: new Error(sourceText("error.remote.localServerDatabaseDamaged")) });
+}
+
 interface RunningChild {
   readonly child: ChildProcess;
+  readonly siteUploads: Set<string>;
   stopping: boolean;
 }
 
@@ -170,7 +178,7 @@ interface LocalServerAccount {
   listMembers(hostId: string): Effect.Effect<RemoteMemberRecord[], RemoteWorkflowError>;
   remove(hostId: string): Effect.Effect<void, RemoteWorkflowError>;
   apiOrigin: string;
-  requestAuthorized(path: string, init: RequestInit): Effect.Effect<unknown, RemoteWorkflowError>;
+  requestAuthorized(path: string, init: RequestInit, timeoutMs?: number): Effect.Effect<unknown, RemoteWorkflowError>;
   downloadAuthorized(path: string): Effect.Effect<Uint8Array, RemoteWorkflowError>;
 }
 
@@ -236,10 +244,11 @@ function allowedFeedbackWrite(
 
 type AccountErrorDetail = Pick<
   Extract<LocalServerCommand, { type: "marketplace" }>,
-  "status" | "code" | "retryAfterSeconds"
+  "status" | "code" | "retryAfterSeconds" | "transportFailure"
 >;
 
 function accountErrorDetail(cause: unknown): AccountErrorDetail {
+  if (isTransportFailure(cause)) return { transportFailure: cause.name };
   if (!(cause instanceof AuthApiError)) return {};
   return {
     status: cause.status,
@@ -281,18 +290,20 @@ function allowedConnectStart(
   }
 }
 
-function allowedMarketplaceRead(
-  request: LocalServerMarketplaceRequest,
-  apiOrigin: string,
-  hostId: string | null,
-): { path: string; init: RequestInit } | null {
-  let url: URL;
+function accountUrl(request: LocalServerMarketplaceRequest, apiOrigin: string): URL | null {
   try {
-    url = new URL(request.path, apiOrigin);
+    const url = new URL(request.path, apiOrigin);
+    return url.origin === apiOrigin && !url.pathname.includes("%") ? url : null;
   } catch {
     return null;
   }
-  if (url.origin !== apiOrigin || url.pathname.includes("%")) return null;
+}
+
+function allowedMarketplaceRead(
+  request: LocalServerMarketplaceRequest,
+  url: URL,
+  hostId: string | null,
+): { path: string; init: RequestInit } | null {
   if (CONNECT_STARTS.has(url.pathname))
     return url.search === "" ? allowedConnectStart(request, url.pathname, hostId) : null;
   const feedbackBody = FEEDBACK_WRITES.get(url.pathname);
@@ -362,6 +373,7 @@ export class LocalServers {
   readonly #scope = Scope.makeUnsafe("parallel");
   readonly #running = new Map<string, RunningChild>();
   readonly #exits = new Map<string, number[]>();
+  readonly #damagedDatabases = new Set<string>();
   readonly #restartPending = new Set<string>();
   readonly #deleting = new Set<string>();
   readonly #starts = new Map<string, Deferred.Deferred<ServerSummary, LocalServerFailure>>();
@@ -495,7 +507,10 @@ export class LocalServers {
   ): Effect.fn.Return<ServerSummary | null, LocalServerFailure> {
     const entry = this.#registry.findByServerId(serverId);
     if (!entry) return null;
-    if (!this.#running.has(entry.id)) this.#exits.delete(entry.id);
+    if (!this.#running.has(entry.id)) {
+      this.#exits.delete(entry.id);
+      yield* this.#clearDamagedDatabase(entry);
+    }
     return yield* this.#startIfStopped(entry);
   });
 
@@ -539,6 +554,7 @@ export class LocalServers {
     const entry = yield* this.#entry(serverId);
     yield* this.#stopChild(entry);
     this.#exits.delete(entry.id);
+    yield* this.#clearDamagedDatabase(entry);
     yield* this.#start(entry);
   });
 
@@ -654,18 +670,14 @@ export class LocalServers {
   }
 
   #readMarketplace(id: string, running: RunningChild, request: LocalServerMarketplaceRequest): void {
-    const read = allowedMarketplaceRead(
-      request,
-      this.#options.account.apiOrigin,
-      this.#ready.get(id)?.serverId ?? null,
-    );
-    if (!read)
-      this.#options.log.warn("A server on this computer asked for an account read that is not allowed.", {
-        method: request.method,
-        path: request.path,
-      });
+    const url = accountUrl(request, this.#options.account.apiOrigin);
+    if (url && isLocalServerSiteUrl(url)) {
+      this.#answerAccount(id, running, request, this.#requestSite(id, running, request, url));
+      return;
+    }
+    const read = url && allowedMarketplaceRead(request, url, this.#ready.get(id)?.serverId ?? null);
     const answer: Effect.Effect<LocalServerCommand, RemoteWorkflowError> = !read
-      ? Effect.succeed({ type: "marketplace", id: request.id, error: sourceText("error.team.requestFailed") })
+      ? Effect.sync(() => this.#refuseAccountRequest(request))
       : request.download
         ? this.#options.account.downloadAuthorized(read.path).pipe(
             Effect.map(
@@ -679,6 +691,51 @@ export class LocalServers {
         : this.#options.account
             .requestAuthorized(read.path, read.init)
             .pipe(Effect.map((value): LocalServerCommand => ({ type: "marketplace", id: request.id, value })));
+    this.#answerAccount(id, running, request, answer);
+  }
+
+  #refuseAccountRequest(request: LocalServerMarketplaceRequest): LocalServerCommand {
+    this.#options.log.warn("A server on this computer asked for an account read that is not allowed.", {
+      method: request.method,
+      path: request.path,
+    });
+    return { type: "marketplace", id: request.id, error: sourceText("error.team.requestFailed") };
+  }
+
+  #requestSite(
+    id: string,
+    running: RunningChild,
+    request: LocalServerMarketplaceRequest,
+    url: URL,
+  ): Effect.Effect<LocalServerCommand, RemoteWorkflowError> {
+    return Effect.suspend(() => {
+      const { account } = this.#options;
+      const hostId = this.#ready.get(id)?.serverId;
+      const machineToken = hostId === undefined ? null : account.credential(hostId);
+      if (hostId === undefined || machineToken === null)
+        return Effect.succeed<LocalServerCommand>({
+          type: "marketplace",
+          id: request.id,
+          error: sourceText("error.team.hostedSitesUnregistered"),
+        });
+      const allowed = allowedSiteRequest(request, url, { hostId, machineToken }, running.siteUploads);
+      if (!allowed) return Effect.succeed(this.#refuseAccountRequest(request));
+      return account.requestAuthorized(allowed.path, allowed.init, allowed.timeoutMs).pipe(
+        Effect.map((value): LocalServerCommand => {
+          const uploadId = allowed.startsUpload ? startedSiteUpload(value) : null;
+          if (uploadId !== null) running.siteUploads.add(uploadId);
+          return { type: "marketplace", id: request.id, value };
+        }),
+      );
+    });
+  }
+
+  #answerAccount(
+    id: string,
+    running: RunningChild,
+    request: LocalServerMarketplaceRequest,
+    answer: Effect.Effect<LocalServerCommand, RemoteWorkflowError>,
+  ): void {
     Effect.runFork(
       Effect.forkIn(
         answer.pipe(
@@ -838,7 +895,7 @@ export class LocalServers {
         },
       ),
     );
-    const running: RunningChild = { child, stopping: false };
+    const running: RunningChild = { child, siteUploads: new Set(), stopping: false };
     this.#running.set(entry.id, running);
     if (this.#options.telemetryOff() !== telemetryOff) this.#send(entry.id, { type: "telemetry", off: !telemetryOff });
     const ready = Deferred.makeUnsafe<LocalServerReady, LocalServerFailure>();
@@ -870,7 +927,9 @@ export class LocalServers {
       Deferred.doneUnsafe(ready, Exit.fail(startFailure()));
     });
     child.once("exit", (code, signal) => {
-      Deferred.doneUnsafe(ready, Exit.fail(startFailure()));
+      const damagedDatabase = code === LOCAL_SERVER_DAMAGED_DATABASE_EXIT_CODE;
+      if (damagedDatabase) this.#damagedDatabases.add(entry.id);
+      Deferred.doneUnsafe(ready, Exit.fail(damagedDatabase ? damagedDatabaseFailure() : startFailure()));
       this.#exited(entry, running, code, signal);
     });
 
@@ -932,8 +991,18 @@ export class LocalServers {
     this.#options.log.warn(`A server on this computer stopped (code ${code ?? "none"}, signal ${signal ?? "none"}).`);
     const serverId = this.#registry.find(entry.id)?.serverId;
     if (serverId)
-      this.#background(this.#options.remoteServers.detachLocalServer(serverId, false).pipe(toLocalServerFailure));
+      this.#background(
+        this.#options.remoteServers
+          .detachLocalServer(serverId, false, this.#damagedDatabases.has(entry.id))
+          .pipe(toLocalServerFailure),
+      );
     this.#scheduleRestart(entry);
+  }
+
+  #clearDamagedDatabase(entry: StoredLocalServer): Effect.Effect<void, LocalServerFailure> {
+    const serverId = this.#registry.find(entry.id)?.serverId;
+    if (!this.#damagedDatabases.delete(entry.id) || !serverId) return Effect.void;
+    return this.#options.remoteServers.detachLocalServer(serverId, false).pipe(toLocalServerFailure);
   }
 
   #startInBackground(entry: StoredLocalServer): void {
@@ -943,7 +1012,13 @@ export class LocalServers {
   }
 
   #scheduleRestart(entry: StoredLocalServer): void {
-    if (this.#stopped || this.#deleting.has(entry.id) || this.#restartPending.has(entry.id)) return;
+    if (
+      this.#stopped ||
+      this.#deleting.has(entry.id) ||
+      this.#restartPending.has(entry.id) ||
+      this.#damagedDatabases.has(entry.id)
+    )
+      return;
     const now = Date.now();
     const exits = (this.#exits.get(entry.id) ?? []).filter((time) => now - time < RESTART_WINDOW_MS);
     exits.push(now);
@@ -1024,7 +1099,9 @@ export class LocalServers {
     if (only && this.#running.has(entry.id)) return;
     const serverId = this.#registry.find(entry.id)?.serverId;
     if (serverId)
-      yield* this.#options.remoteServers.detachLocalServer(serverId, false).pipe(Effect.catch(() => Effect.void));
+      yield* this.#options.remoteServers
+        .detachLocalServer(serverId, false, this.#damagedDatabases.has(entry.id))
+        .pipe(Effect.catch(() => Effect.void));
   });
 
   readonly #forget = Effect.fn("LocalServers.forget")(
@@ -1034,6 +1111,7 @@ export class LocalServers {
       const serverId = this.#registry.find(entry.id)?.serverId ?? null;
       yield* this.#registry.remove(entry.id, serverId).pipe(toLocalServerFailure);
       this.#exits.delete(entry.id);
+      this.#damagedDatabases.delete(entry.id);
       this.#ready.delete(entry.id);
       if (serverId) yield* this.#options.remoteServers.detachLocalServer(serverId, true).pipe(toLocalServerFailure);
       this.#announce();

@@ -7,6 +7,8 @@ import {
   Button,
   Checkbox,
   ExternalLink,
+  Field,
+  Input,
   Item,
   ItemActions,
   ItemContent,
@@ -82,6 +84,7 @@ export interface SlackIntegrationPanelProps extends IntegrationPageSlots, Messag
   busy: boolean;
   models?: SlackOrchestratorModels | undefined;
   onConnectWorkspace: () => Promise<WorkspaceConnectResult>;
+  onFinishLink?: ((link: string) => Promise<boolean>) | undefined;
   onDisconnectWorkspace: (workspaceId: string) => void;
   onDisconnectAll: () => void;
   onReconnect: (workspaceId: string) => void;
@@ -283,13 +286,16 @@ export function slackIntegrationState(
   });
 }
 
-type DialogTarget = { kind: "new"; before: ReadonlySet<string> } | { kind: "existing"; workspaceId: string };
+type DialogTarget =
+  | { kind: "new"; before: ReadonlySet<string>; reconnects: boolean }
+  | { kind: "existing"; workspaceId: string };
 
 export function SlackIntegrationPanel(props: SlackIntegrationPanelProps) {
   const { t, format } = useText();
   const state = () => slackIntegrationState(props.connections, props.agents, props.platform, props.loadError);
-  const newTarget = (): DialogTarget => ({
+  const newTarget = (reconnects = false): DialogTarget => ({
     kind: "new",
+    reconnects,
     before: new Set(props.connections.map((connection) => connection.workspaceId)),
   });
   const needsAgent = () => props.connections.find((connection) => !slackOrchestrator(connection, props.agents)) ?? null;
@@ -310,6 +316,16 @@ export function SlackIntegrationPanel(props: SlackIntegrationPanelProps) {
   const access = () => (props.platform === "discord" ? props.access : undefined);
   const atLimit = () => props.connections.length >= MESSAGING_LIMITS.connections;
   const openNew = () => setTarget(newTarget());
+  const reconnectOpensBrowser = (connection: MessagingConnection) =>
+    connection.state === "not_linked" || (props.platform === "discord" && connection.state === "invalid_token");
+  const reconnect = (connection: MessagingConnection) => {
+    if (reconnectOpensBrowser(connection)) setTarget(newTarget(true));
+    else props.onReconnect(connection.workspaceId);
+  };
+  const startsConnecting = () => {
+    const current = target();
+    return current?.kind === "new" && current.reconnects;
+  };
   const openAddAgent = () => {
     const next = addAgentTarget();
     if (next) setTarget(next);
@@ -395,7 +411,7 @@ export function SlackIntegrationPanel(props: SlackIntegrationPanelProps) {
                       connection={connection()}
                       note={note(connection())}
                       busy={props.busy}
-                      onReconnect={() => props.onReconnect(connection().workspaceId)}
+                      onReconnect={() => reconnect(connection())}
                       onSetEnabled={(enabled) => props.onSetEnabled(connection().workspaceId, enabled)}
                       onDisconnect={() => setDisconnecting(connection())}
                     />
@@ -452,11 +468,13 @@ export function SlackIntegrationPanel(props: SlackIntegrationPanelProps) {
       <SlackConnectDialog
         platform={props.platform}
         open={target() !== null}
+        startsConnecting={startsConnecting()}
         connection={dialogConnection()}
         agents={props.agents}
         busy={props.busy}
         models={props.models}
         onConnectWorkspace={props.onConnectWorkspace}
+        onFinishLink={props.onFinishLink}
         onAddOrchestrator={props.onAddOrchestrator}
         onClose={() => setTarget(null)}
       />
@@ -708,11 +726,13 @@ type ConnectStep = 0 | 1 | 2;
 export function SlackConnectDialog(props: {
   platform?: WorkspacePlatform | undefined;
   open: boolean;
+  startsConnecting?: boolean | undefined;
   connection: MessagingConnection | null;
   agents: readonly { id: string }[];
   busy: boolean;
   models?: SlackOrchestratorModels | undefined;
   onConnectWorkspace: () => Promise<WorkspaceConnectResult>;
+  onFinishLink?: ((link: string) => Promise<boolean>) | undefined;
   onAddOrchestrator: (workspaceId: string, choice: SlackOrchestratorChoice | null) => void;
   onClose: () => void;
 }) {
@@ -736,6 +756,7 @@ export function SlackConnectDialog(props: {
       if (!open) return;
       setWaiting(false);
       setChoice(props.models?.initial ?? null);
+      if (untrack(() => props.startsConnecting)) connect();
     },
   );
   const step = (): ConnectStep => {
@@ -838,6 +859,7 @@ export function SlackConnectDialog(props: {
               {t(text().connectFailed)}
             </Text>
           </Show>
+          <Show when={waiting() && props.onFinishLink}>{(finish) => <PastedInstallLink onFinish={finish()} />}</Show>
         </Match>
         <Match when={step() === 1}>
           <ChannelOrchestratorStep
@@ -851,5 +873,51 @@ export function SlackConnectDialog(props: {
         </Match>
       </Switch>
     </WizardDialog>
+  );
+}
+
+function PastedInstallLink(props: { onFinish: (link: string) => Promise<boolean> }) {
+  const { t } = useText();
+  const [link, setLink] = createSignal("");
+  const [submitting, setSubmitting] = createSignal(false);
+  const [failed, setFailed] = createSignal(false);
+  const submit = async () => {
+    const value = link().trim();
+    if (!value || submitting()) return;
+    setSubmitting(true);
+    setFailed(false);
+    const finished = await props.onFinish(value);
+    setSubmitting(false);
+    setFailed(!finished);
+  };
+  return (
+    <form
+      class="channel-paste-link"
+      onSubmit={(event) => {
+        event.preventDefault();
+        void submit();
+      }}
+    >
+      <Field
+        class="channel-paste-link-field"
+        label={t("connector.messaging.pasteLinkLabel")}
+        description={t("connector.messaging.pasteLinkHint")}
+        error={failed() ? t("connector.messaging.pasteLinkFailed") : undefined}
+      >
+        <Input
+          value={link()}
+          autocomplete="off"
+          spellcheck={false}
+          disabled={submitting()}
+          onValueChange={(value) => {
+            setLink(value);
+            setFailed(false);
+          }}
+        />
+      </Field>
+      <Button type="submit" size="sm" variant="outline" loading={submitting()} disabled={!link().trim()}>
+        {t("connector.messaging.pasteLinkFinish")}
+      </Button>
+    </form>
   );
 }

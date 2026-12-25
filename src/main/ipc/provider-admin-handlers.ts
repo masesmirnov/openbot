@@ -14,10 +14,12 @@ import {
   decodeProviderApiKeyStatus,
   decodeProviderCodeLoginStart,
   decodeProviderHostSignInStatus,
+  decodeProviderRuntimeDownload,
   decodeProviderRuntimeSnapshot,
   decodeProviderRuntimeSnapshotV8,
   decodeSignInRelayFlow,
   decodeUnreadableCustomProviders,
+  type ManagedProviderId,
   type McpTestResult,
   type PasteProviderRelaySignInInput,
   type ProviderRelaySignInStatus,
@@ -27,6 +29,10 @@ import {
 } from "@openbot/contracts/ipc";
 import { isDynamicRecord, isString } from "@openbot/contracts/runtime-values";
 import type { TeamCurrentCapability } from "@openbot/contracts/team-protocol/current";
+import {
+  CUSTOM_PROVIDER_ALL_MODELS_CAPABILITY,
+  CUSTOM_PROVIDER_ALL_MODELS_ROUTES,
+} from "@openbot/contracts/team-protocol/custom-provider-all-models-v1";
 import {
   CUSTOM_PROVIDER_EDIT_CAPABILITY,
   CUSTOM_PROVIDER_EDIT_ROUTES,
@@ -79,6 +85,11 @@ import {
 } from "@openbot/contracts/team-protocol/provider-account-pool-v1";
 import { providerAccountRelay } from "@openbot/contracts/team-protocol/provider-account-relays";
 import {
+  decodeHostProviderAccountSpeeds,
+  PROVIDER_ACCOUNT_SPEEDS_CAPABILITY,
+  PROVIDER_ACCOUNT_SPEEDS_ROUTES,
+} from "@openbot/contracts/team-protocol/provider-account-speeds-v1";
+import {
   isProviderAccountsReload,
   type ProviderAccountsReload,
 } from "@openbot/contracts/team-protocol/provider-accounts-events-v1";
@@ -90,6 +101,10 @@ import {
   PROVIDER_DEFAULT_CAPABILITY,
   PROVIDER_DEFAULT_ROUTES,
 } from "@openbot/contracts/team-protocol/provider-default-v1";
+import {
+  PROVIDER_DOWNLOAD_CAPABILITY,
+  PROVIDER_DOWNLOAD_ROUTES,
+} from "@openbot/contracts/team-protocol/provider-download-v1";
 import {
   PROVIDER_HOST_SIGN_IN_CAPABILITY,
   PROVIDER_HOST_SIGN_IN_ERROR_LIMIT,
@@ -155,6 +170,7 @@ import {
   parseConnectProviderAccountInput,
   parseConnectProviderAccountKeyInput,
   parseDownloadableProviderId,
+  parseManagedProviderId,
   parseProviderApiKeyInput,
   parseProviderUseInput,
   parseRemoveProviderAccountInput,
@@ -239,6 +255,11 @@ export function providerAdminIpcHandlers({
         [PROVIDER_ACCOUNT_MODELS_CAPABILITY],
         PROVIDER_ACCOUNT_MODELS_ROUTES.list,
         decodeHostProviderAccountModels,
+      ),
+      speeds: optional(
+        [PROVIDER_ACCOUNT_SPEEDS_CAPABILITY],
+        PROVIDER_ACCOUNT_SPEEDS_ROUTES.list,
+        decodeHostProviderAccountSpeeds,
       ),
       pools: optional(
         [PROVIDER_ACCOUNT_POOL_CAPABILITY],
@@ -356,6 +377,17 @@ export function providerAdminIpcHandlers({
     return runCauseEffect(remoteServers.request(serverId, path, decodeProviderUseFromHost, { method: "POST", body }));
   }
 
+  function providerDownload<T>(
+    serverId: string,
+    path: string,
+    provider: ManagedProviderId,
+    decoder: ResponseDecoder<T>,
+  ) {
+    if (!remoteServers.supportsCapability(serverId, PROVIDER_DOWNLOAD_CAPABILITY))
+      throw new Error(sourceText("error.team.providersUnsupported"));
+    return runCauseEffect(remoteServers.request(serverId, path, decoder, { method: "POST", body: { provider } }));
+  }
+
   const usageResetRequest = <I, T>(
     parse: (value: unknown) => I,
     path: string,
@@ -405,12 +437,17 @@ export function providerAdminIpcHandlers({
     if (running) await Effect.runPromise(Fiber.interrupt(running.fiber));
   }
 
-  function sendsModelSettings(serverId: string): boolean {
-    return remoteServers.supportsCapability(serverId, CUSTOM_PROVIDER_MODEL_SETTINGS_CAPABILITY);
+  function modelSettingsRoutes(serverId: string) {
+    if (remoteServers.supportsCapability(serverId, CUSTOM_PROVIDER_ALL_MODELS_CAPABILITY))
+      return CUSTOM_PROVIDER_ALL_MODELS_ROUTES;
+    return remoteServers.supportsCapability(serverId, CUSTOM_PROVIDER_MODEL_SETTINGS_CAPABILITY)
+      ? CUSTOM_PROVIDER_MODEL_SETTINGS_ROUTES
+      : undefined;
   }
 
   function customRoutes(serverId: string) {
-    if (sendsModelSettings(serverId)) return CUSTOM_PROVIDER_MODEL_SETTINGS_ROUTES;
+    const settingsRoutes = modelSettingsRoutes(serverId);
+    if (settingsRoutes) return settingsRoutes;
     if (remoteServers.supportsCapability(serverId, CUSTOM_PROVIDER_HARNESS_CHOICE_CAPABILITY))
       return CUSTOM_PROVIDER_HARNESS_CHOICE_ROUTES;
     if (remoteServers.supportsCapability(serverId, CUSTOM_PROVIDER_EDIT_CAPABILITY)) return CUSTOM_PROVIDER_EDIT_ROUTES;
@@ -584,6 +621,16 @@ export function providerAdminIpcHandlers({
         local: () => Promise.reject(new Error(sourceText("error.team.providerUseUnsupported"))),
         remote: (input, serverId) => providerUse(serverId, PROVIDER_USE_ROUTES.set, input),
       }),
+      measureDownload: scopedHandler(parseManagedProviderId, {
+        local: () => Promise.reject(new Error(sourceText("error.team.providersUnsupported"))),
+        remote: (provider, serverId) =>
+          providerDownload(serverId, PROVIDER_DOWNLOAD_ROUTES.measure, provider, decodeProviderRuntimeDownload),
+      }),
+      removeDownload: scopedHandler(parseManagedProviderId, {
+        local: () => Promise.reject(new Error(sourceText("error.team.providersUnsupported"))),
+        remote: (provider, serverId) =>
+          providerDownload(serverId, PROVIDER_DOWNLOAD_ROUTES.remove, provider, acceptEmpty),
+      }),
       usageResets: usageResetRequest(
         parseProviderId,
         PROVIDER_USAGE_RESET_ROUTES.list,
@@ -697,16 +744,17 @@ export function providerAdminIpcHandlers({
             serverId,
             customRoutes(serverId).customList,
             {},
-            sendsModelSettings(serverId) ? decodeCustomProviderModelSettingsSummaries : decodeCustomProviderSummaries,
+            modelSettingsRoutes(serverId) ? decodeCustomProviderModelSettingsSummaries : decodeCustomProviderSummaries,
           ),
       }),
       saveCustomProvider: scopedHandler(parseSaveCustomProvider, {
         local: (input) => runCauseEffect(customProviders.save(input)),
         remote: (input, serverId) => {
-          if (sendsModelSettings(serverId))
+          const settingsRoutes = modelSettingsRoutes(serverId);
+          if (settingsRoutes)
             return remote(
               serverId,
-              CUSTOM_PROVIDER_MODEL_SETTINGS_ROUTES.customSave,
+              settingsRoutes.customSave,
               {
                 ...input,
                 models: input.models.map(customProviderModelSettingsBody),
@@ -725,10 +773,11 @@ export function providerAdminIpcHandlers({
       updateCustomProvider: scopedHandler(parseUpdateCustomProvider, {
         local: (input) => runCauseEffect(customProviders.update(input)),
         remote: (input, serverId) => {
-          if (sendsModelSettings(serverId))
+          const settingsRoutes = modelSettingsRoutes(serverId);
+          if (settingsRoutes)
             return remote(
               serverId,
-              CUSTOM_PROVIDER_MODEL_SETTINGS_ROUTES.customUpdate,
+              settingsRoutes.customUpdate,
               {
                 id: input.id,
                 name: input.name,
@@ -770,7 +819,7 @@ export function providerAdminIpcHandlers({
             serverId,
             customRoutes(serverId).customDelete,
             input,
-            sendsModelSettings(serverId) ? decodeCustomProviderModelSettingsResult : decodeCustomProviderResult,
+            modelSettingsRoutes(serverId) ? decodeCustomProviderModelSettingsResult : decodeCustomProviderResult,
           ),
       }),
       listUnreadableCustomProviders: scopedQueryHandler({

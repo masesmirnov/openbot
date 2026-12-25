@@ -1,3 +1,4 @@
+import { chatVisualReply } from "@openbot/contracts/chat-visual";
 import { type ChannelMessage, type ConversationMessage, isAgentAnswer } from "@openbot/contracts/ipc";
 import { markdownPreviewSource } from "@openbot/contracts/markdown-preview-text";
 import { cleanAgentMessageText } from "@openbot/team-client/agent-message-text";
@@ -156,8 +157,9 @@ function tallyTurns<T>(
       if (turn.thoughts === 0) turn.thoughtRowId = entry.rowId;
       turn.thoughts += 1;
       if (bubbles.has(message.id)) turn.bubbles += 1;
-    } else if (answer) turn.answerId ??= entry.rowId;
-    else if (silentAnswer(message)) turn.silent = true;
+    } else if (answer) {
+      if (turn.answerId === null || !chatVisualReply(message)) turn.answerId = entry.rowId;
+    } else if (silentAnswer(message)) turn.silent = true;
     const at = messageTime(message.createdAt);
     if (!Number.isFinite(at)) continue;
     tick(turn, message, at, thought || answer);

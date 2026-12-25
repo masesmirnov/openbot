@@ -23,6 +23,7 @@ export const BUILTIN_TOOL_CATALOG = [OPENBOT_DYNAMIC_TOOLS, ...BROWSER_DYNAMIC_T
 
 const DIRECT_NAMES = new Set([
   "ask_user",
+  "acknowledge_request",
   "ask_ui",
   "attach_files_to_response",
   "list_agents",
@@ -588,6 +589,21 @@ function refusedCallError(params: DynamicToolCallParams, provider: AgentProvider
     : sourceText("error.agent.toolCallUnknownTool");
 }
 
+const ANTIGRAVITY_CALL_KEYS: ReadonlySet<string> = new Set([
+  "explanation",
+  "toolSummary",
+  "toolAction",
+  "waitForPreviousTools",
+]);
+
+function withoutProviderCallKeys(args: DynamicRecord, schema: DynamicRecord, provider: AgentProviderId): DynamicRecord {
+  if (provider !== "antigravity") return args;
+  const declared = isRecord(schema.properties) ? schema.properties : {};
+  return Object.fromEntries(
+    Object.entries(args).filter(([key]) => !ANTIGRAVITY_CALL_KEYS.has(key) || Object.hasOwn(declared, key)),
+  );
+}
+
 export function resolveDeferredTool(
   params: DynamicToolCallParams,
   provider: AgentProviderId,
@@ -596,7 +612,10 @@ export function resolveDeferredTool(
   if (!parsed.success) return null;
   const entry = catalogEntry(catalogFor(provider), calledName(parsed.data));
   if (!entry) return null;
-  const args = withSchemaTypes(parsed.data.arguments, entry.inputSchema);
+  const args = withSchemaTypes(
+    withoutProviderCallKeys(parsed.data.arguments, entry.inputSchema, provider),
+    entry.inputSchema,
+  );
   return { ...params, namespace: entry.namespace, tool: entry.tool, arguments: args };
 }
 

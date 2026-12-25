@@ -250,7 +250,6 @@ export function AppStudioProject(
       sending={messages.sending()}
       attachmentMedia={props.runtime?.attachmentMedia}
       working={messages.working()}
-      helpers={messages.helpers()}
       limit={limit()}
       step={step()}
       canStop={messages.canStop()}
@@ -273,6 +272,7 @@ export function AppStudioProject(
       onOpenLink={openLink}
       onRetry={() => void messages.refresh()}
       onOlder={messages.older}
+      historyOpen={props.historyOpen}
       history={
         <Show when={props.historyOpen}>
           <StudioHistory

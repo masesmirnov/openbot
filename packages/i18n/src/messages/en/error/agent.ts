@@ -98,6 +98,8 @@ export const messages = defineMessages("error.agent", {
     'Model "{model}" does not support reasoning effort "{effort}". Supported efforts: {efforts}.',
   "error.agent.reasoningEffortNotConfigurable":
     'Model "{model}" has no reasoning effort setting, so you cannot change its effort.',
+  "error.agent.reasoningEffortsPending":
+    'OpenBot has not read the efforts of model "{model}" yet. Set the model now without an effort, and set the effort again in a few minutes.',
   "error.agent.providerNotConnected": "{provider} is not connected. Connect it in Server settings → Providers.",
   "error.agent.noStartingModelInSettings":
     "{provider} has no model available, and no other signed-in provider has one. Sign in to a provider, or change the default provider in Server settings → Providers.",
@@ -214,6 +216,8 @@ export const messages = defineMessages("error.agent", {
     "No backup model can take over now: each one reached its usage limit or failed a short time ago. Models of one account can share one limit. To continue now, add a backup model from another provider or another account, or wait for the reset.",
   "error.agent.backupModelsWorkspaceOnly":
     "No backup model can take over now: on Windows and Linux, the backup models of this agent do not work with Workspace only. To continue now, change Permissions to Full access in the agent settings, add a backup model from Claude or ChatGPT, or wait for the reset.",
+  "error.agent.backupModelsProviderPaused":
+    "No backup model can take over now: the provider of a backup model did not start several times in a row. OpenBot tries to start it again. When it starts, send your message again. If it does not start, refresh the providers or wait for the reset.",
   "error.agent.taskLimitLocalOnly": "The task limit can only be set on the computer that runs the agent.",
   "error.agent.localScriptsOff": "This agent does not allow local scripts.",
   "error.agent.localScriptsRateLimited":
@@ -246,6 +250,8 @@ export const messages = defineMessages("error.agent", {
     "Claude cannot use a sandbox on this computer, so Workspace only does not work for it. Choose Full access or another provider in the agent settings.",
   "error.agent.claudeSandboxBlocked":
     "Workspace only needs the Claude sandbox, which Claude cannot start on this computer, so the agent's commands fail. Choose Full access or another provider in the agent settings.",
+  "error.agent.claudeSandboxConnectionBlocked":
+    "A command could not connect to another computer. In Workspace only, the Claude sandbox does not let commands connect directly to other computers, for example with ssh or to a database. To allow these connections, choose Full access or another provider in the agent settings.",
   "error.agent.claudeModelRestricted": "Your organization does not allow {requested}, so Claude uses {effective}.",
   "error.agent.claudeSkillsBlocked":
     "Your organization's Claude settings do not let this agent use its skills on this computer. The agent can still chat and use its other tools.",
@@ -257,6 +263,9 @@ export const messages = defineMessages("error.agent", {
   "error.agent.screenCaptureDeclined": "The user did not allow this screen capture. Nothing was captured.",
   "error.agent.creditMediaDeclined": "The user did not allow this generation. No credits were spent.",
   "error.agent.creditMediaNotSaved": "The file was made, but OpenBot could not save it in the chat.",
+  "error.agent.cardDiskFull":
+    "The card did not show, because the disk of the computer that runs OpenBot is full. Nothing was done. Tell the user to free up disk space, then ask again.",
+  "error.agent.cardNotSaved": "The card did not show, because OpenBot could not save it. Nothing was done. Try again.",
   "error.agent.mcpServerDeclined": "The user did not allow this MCP server change. Nothing changed.",
   "error.agent.mcpToolDeclined": "The user did not allow this MCP tool call. The tool did not run.",
   "error.agent.mcpServerNotSaved": "The MCP server did not answer, so it was not saved. {error}",

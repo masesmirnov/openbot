@@ -1,4 +1,4 @@
-import { nestedMarkdownFence, settledBeforeNestedMarkdown } from "@openbot/contracts/chat-code-fence";
+import { nestedMarkdownFence } from "@openbot/contracts/chat-code-fence";
 import {
   blockChatMath,
   chatMathBlockInterrupts,
@@ -7,6 +7,7 @@ import {
   inlineChatMath,
 } from "@openbot/contracts/chat-math";
 import { chatTagReferenceAt } from "@openbot/contracts/chat-tag-references";
+import { lexStreamedMarkdown, type StreamedMarkdown } from "@openbot/contracts/markdown-stream";
 import { replyTables } from "@openbot/contracts/markdown-tables";
 import { lexWrappedReply } from "@openbot/contracts/markdown-wrapper-tags";
 import { replaceEqualDeep } from "@tanstack/react-query";
@@ -14,14 +15,8 @@ import { Marked, type MarkedExtension, type Token, type TokensList } from "marke
 import markedCjkFriendly from "marked-cjk-friendly";
 import { nextPhoneNumberIndex, phoneNumberAtStart } from "./chat-phone-number";
 
-const options: MarkedExtension = {
-  gfm: true,
-  breaks: true,
+const mathOptions: MarkedExtension = {
   tokenizer: {
-    fences(source) {
-      const fence = nestedMarkdownFence(source);
-      return fence ? { type: "code", ...fence } : false;
-    },
     lheading(source) {
       const heading = this.rules.block.lheading.exec(source);
       return heading && chatMathBlockInterrupts(source, heading[0].length) ? undefined : false;
@@ -46,6 +41,19 @@ const options: MarkedExtension = {
         if (math) return { type: "inlineMath", raw: math.raw, text: math.tex, display: math.display };
       },
     },
+  ],
+};
+
+const options: MarkedExtension = {
+  gfm: true,
+  breaks: true,
+  tokenizer: {
+    fences(source) {
+      const fence = nestedMarkdownFence(source);
+      return fence ? { type: "code", ...fence } : false;
+    },
+  },
+  extensions: [
     {
       name: "chatTag",
       level: "inline",
@@ -89,51 +97,23 @@ const options: MarkedExtension = {
     },
   ],
 };
-const markdown = new Marked(options, markedCjkFriendly());
-const replyMarkdown = new Marked(options, markedCjkFriendly(), replyTables);
+const markdown = new Marked(options, mathOptions, markedCjkFriendly());
+const markdownWithoutMath = new Marked(options, markedCjkFriendly());
+const replyMarkdown = new Marked(options, mathOptions, markedCjkFriendly(), replyTables);
 
-export function parseChatMarkdownDocument(body: string): TokensList {
-  return markdown.lexer(body);
+export function parseChatMarkdownDocument(body: string, math = true): TokensList {
+  return (math ? markdown : markdownWithoutMath).lexer(body);
 }
 
 const MAX_STREAMING_BODIES = 8;
-const REPARSED_BLOCKS = 2;
-const ENDED_BY_BLANK_LINE = new Set(["paragraph", "heading", "hr", "table", "blockquote", "html", "code", "blockMath"]);
-const LINK_DEFINITION = /^ {0,3}\[[^\]\n]+\]:/m;
-const INLINE_STATE_TAG = /<\/?(?:a|pre|code|kbd|script)[\s>]/i;
-interface StreamingBody {
-  body: string;
-  tokens: TokensList;
-  parser: Marked;
+interface StreamingBody extends StreamedMarkdown {
   agentReply: boolean;
 }
 const streamingBodies: StreamingBody[] = [];
 
-function rawLength(tokens: readonly Token[]): number {
-  return tokens.reduce((length, token) => length + token.raw.length, 0);
-}
-
-function settledLength(tokens: readonly Token[]): number {
-  let blocks = 0;
-  for (let index = tokens.length - 1; index > 0; index -= 1) {
-    if (tokens[index]?.type !== "space") {
-      blocks += 1;
-      continue;
-    }
-    const before = tokens[index - 1];
-    if (
-      blocks >= REPARSED_BLOCKS &&
-      before &&
-      ENDED_BY_BLANK_LINE.has(before.type) &&
-      !(before.type === "code" && before.codeBlockStyle === "indented")
-    )
-      return index + 1;
-  }
-  return 0;
-}
-
-export function parseStreamingChatMarkdown(body: string, looseTables = false, agentReply = false): TokensList {
+export function parseStreamingChatMarkdown(source: string, looseTables = false, agentReply = false): TokensList {
   const parser = looseTables ? replyMarkdown : markdown;
+  const body = source.replace(/\r\n?/gu, "\n");
   let index = -1;
   for (const [candidate, entry] of streamingBodies.entries()) {
     if (
@@ -146,8 +126,8 @@ export function parseStreamingChatMarkdown(body: string, looseTables = false, ag
   }
   const previous = index >= 0 ? streamingBodies.splice(index, 1)[0] : undefined;
   const unchanged = previous?.body === body ? previous.tokens : undefined;
-  const wrapped = agentReply && !unchanged ? lexWrappedReply(parser, body, { previous: previous?.tokens }) : undefined;
-  const parsed = unchanged ?? wrapped ?? (previous ? continueParse(body, previous) : parser.lexer(body));
+  const wrapped = agentReply && !unchanged ? lexWrappedReply(parser, body, { previous }) : undefined;
+  const parsed = unchanged ?? wrapped ?? lexStreamedMarkdown(parser, body, previous);
   const tokens = previous ? shareUnchanged(previous.tokens, parsed) : parsed;
   if (streamingBodies.length >= MAX_STREAMING_BODIES) streamingBodies.shift();
   streamingBodies.push({ body, tokens, parser, agentReply });
@@ -162,26 +142,11 @@ function shareUnchanged(previous: TokensList, tokens: TokensList): TokensList {
   );
 }
 
-function continueParse(body: string, previous: StreamingBody): TokensList {
-  if (body === previous.body) return previous.tokens;
-  if (
-    body.includes("\r") ||
-    LINK_DEFINITION.test(body) ||
-    chatMathBlockStart(body) !== undefined ||
-    rawLength(previous.tokens) !== previous.body.length
-  )
-    return previous.parser.lexer(body);
-  const stable = previous.tokens.slice(0, settledBeforeNestedMarkdown(previous.tokens, settledLength(previous.tokens)));
-  if (stable.some((token) => INLINE_STATE_TAG.test(token.raw))) return previous.parser.lexer(body);
-  const rest = previous.parser.lexer(body.slice(rawLength(stable)));
-  return Object.assign([...stable, ...rest], { links: rest.links });
-}
-
 const MAX_CACHED_BODIES = 600;
 const parsedBodies = new Map<string, TokensList>();
 
-function cacheKey(body: string, looseTables: boolean, agentReply: boolean) {
-  return `${looseTables ? "reply" : "text"}${agentReply ? "+agent" : ""}:${body}`;
+function cacheKey(body: string, looseTables: boolean, agentReply: boolean, math = true) {
+  return `${math ? (looseTables ? "reply" : "text") : "no-math"}${agentReply ? "+agent" : ""}:${body}`;
 }
 
 export function preloadChatMarkdown(body: string, agentReply: boolean): boolean {
@@ -190,15 +155,15 @@ export function preloadChatMarkdown(body: string, agentReply: boolean): boolean 
   return true;
 }
 
-export function parseFinishedChatMarkdown(body: string, looseTables = false, agentReply = false) {
-  const key = cacheKey(body, looseTables, agentReply);
+export function parseFinishedChatMarkdown(body: string, looseTables = false, agentReply = false, math = true) {
+  const key = cacheKey(body, looseTables, agentReply, math);
   const cached = parsedBodies.get(key);
   if (cached) {
     parsedBodies.delete(key);
     parsedBodies.set(key, cached);
     return cached;
   }
-  const parser = looseTables ? replyMarkdown : markdown;
+  const parser = math ? (looseTables ? replyMarkdown : markdown) : markdownWithoutMath;
   const tokens = (agentReply ? lexWrappedReply(parser, body) : undefined) ?? parser.lexer(body);
   const oldest = parsedBodies.keys().next().value;
   if (parsedBodies.size >= MAX_CACHED_BODIES && oldest !== undefined) parsedBodies.delete(oldest);
@@ -206,8 +171,9 @@ export function parseFinishedChatMarkdown(body: string, looseTables = false, age
   return tokens;
 }
 
-export function parseInlineChatMarkdown(body: string): Token[] {
-  const tokens = new markdown.Lexer(markdown.defaults).inlineTokens(body);
+export function parseInlineChatMarkdown(body: string, math = true): Token[] {
+  const parser = math ? markdown : markdownWithoutMath;
+  const tokens = new parser.Lexer(parser.defaults).inlineTokens(body);
   return [{ type: "paragraph", raw: body, text: body, tokens }];
 }
 

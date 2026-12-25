@@ -6,7 +6,9 @@ import {
   parseFinishedChatMarkdown,
   parseStreamingChatMarkdown,
 } from "../apps/mobile/src/features/chat/model/chat-markdown-parser";
+import { decodeHtmlEntities } from "../apps/mobile/src/features/chat/model/html-entities";
 import { messageChipFileNames } from "../apps/mobile/src/features/chat/model/message-file-target";
+import { markdownCopyText } from "../packages/contracts/src/markdown-preview-text";
 import { dockStoryOptions } from "./browser-fixture";
 import { updateStoryArgs } from "./storybook-args";
 
@@ -263,6 +265,154 @@ async function checkWrapperTags(page: Page) {
   report.checks.push("The mobile parser hides the same tags in agent replies, also while a reply arrives.");
 }
 
+function checkMessageCopy() {
+  const codeInList = "1. s\n   ```\n   a&#41;\n   ```\n   b&#41; then\n2. c&#41;";
+  const codeInQuote = "> ```\n> a&#41;\n> ```\n> b&#41;";
+  const nestedCode = "```markdown\n```bash\nls\n```\n1&#41;\n```\n\n2&#41;";
+  const cases: { body: string; desktop: string; phone?: string; sent?: string }[] = [
+    { body: "1&#41; First\n2&#x29; Second", desktop: "1) First\n2) Second" },
+    { body: "**a&#41;** `b&#41;` \\&#41; [c&#41;](u)", desktop: "**a)** `b&#41;` \\&#41; [c&#41;](u)" },
+    { body: codeInList, desktop: codeInList.replace("b&#41;", "b)").replace("c&#41;", "c)") },
+    { body: codeInQuote, desktop: codeInQuote.replace("b&#41;", "b)") },
+    { body: nestedCode, desktop: nestedCode.replace("2&#41;", "2)") },
+    { body: "a\r\nb&#41;\r\n\r\n`c&#41;`", desktop: "a\r\nb)\r\n\r\n`c&#41;`" },
+    {
+      body: "| Command | Use |\n|---|---|\n| ps &#124; grep&#41; | Find&#10;one&#92; |",
+      desktop: "| Command | Use |\n|---|---|\n| ps \\| grep) | Find&#10;one\\\\ |",
+    },
+    {
+      body: '<div dir="rtl">\n1&#41; hi\n</div>',
+      desktop: '<div dir="rtl">\n1) hi\n</div>',
+      sent: '<div dir="rtl">\n1&#41; hi\n</div>',
+    },
+    {
+      body: "Write <code>It&#39;s</code>",
+      desktop: "Write <code>It&#39;s</code>",
+      phone: "Write <code>It's</code>",
+    },
+    { body: "[a][b&#41;] &#41;\n\n[b&#41;]: https://x.test", desktop: "[a][b&#41;] )\n\n[b&#41;]: https://x.test" },
+    { body: "Tom &#38; Jerry &lt;3", desktop: "Tom &amp; Jerry &lt;3", phone: "Tom & Jerry <3" },
+  ];
+  const tokens = (author: "agent" | "user") => (text: string) =>
+    parseFinishedChatMarkdown(text, true, author === "agent");
+  for (const { body, desktop, phone = desktop, sent = desktop } of cases) {
+    assert.equal(markdownCopyText(body, tokens("agent")), desktop);
+    assert.equal(markdownCopyText(body, tokens("agent"), decodeHtmlEntities), phone);
+    assert.equal(markdownCopyText(body, tokens("user")), sent);
+  }
+  report.checks.push(
+    "A copied message has the characters that the chat shows. Code, links and tables keep their form.",
+  );
+}
+
+async function checkCellLineBreaks(page: Page) {
+  const header = "| Item | Notes<br>and more |\n| --- | --- |";
+  const rows = {
+    "| A | **First**<br>**Second** |": "First\nSecond",
+    "| B | One<br/>Two<BR />Three |": "One\nTwo\nThree",
+    "| C | **Before<br>After** |": "Before\nAfter",
+    "| D | `One<br>Two` |": "One<br>Two",
+    "| E | <br> |": "<br>",
+    '| F | One<br class="x">Two<b>Three</b> |': 'One<br class="x">Two<b>Three</b>',
+    "| G | <code>One<br>Two</code> |": "<code>One<br>Two</code>",
+  };
+  const table = [header, ...Object.keys(rows)].join("\n");
+  const cells = page.locator(".message-markdown, .message-content-blocks").locator("tbody td:last-child");
+  const expected = Object.values(rows);
+  for (const streaming of [true, false]) {
+    await reply(page, "Next reply");
+    await page.locator(".message-markdown").getByText("Next reply").waitFor();
+    await reply(page, table, streaming);
+    await cells.nth(expected.length - 1).waitFor();
+    assert.deepEqual(await cells.allInnerTexts(), expected);
+  }
+  assert.equal(await page.getByRole("columnheader", { name: "Notes" }).innerText(), "Notes\nand more");
+  assert.equal(
+    await cells
+      .first()
+      .getByText("Second", { exact: true })
+      .evaluate((node) => node.tagName),
+    "STRONG",
+  );
+  await checkCopy(page.getByRole("button", { name: "Copy as Markdown" }), table);
+  await page.getByRole("button", { name: "Copy as CSV" }).click();
+  assert.ok((await page.evaluate(() => navigator.clipboard.readText())).includes('A,"First\nSecond"'));
+  await page.screenshot({ path: resolve(OUT, "cell-line-breaks.png") });
+
+  await reply(page, `- Item\n\n${table.replace(/^/gmu, "  ")}\n\nUse <br> here.`);
+  await page.getByText("Use <br> here.").waitFor();
+  assert.deepEqual(await cells.allInnerTexts(), expected);
+
+  await updateStoryArgs(page, REVIEW, {
+    message: { id: "markdown-review", author: "user", time: "10:00", body: table, streaming: false, attachments: [] },
+  });
+  await cells.first().getByText("<br>").waitFor();
+  report.checks.push(
+    "A line break tag in a table cell of an agent reply starts a new line. All other tags stay visible.",
+  );
+}
+
+async function checkLongStreams(page: Page) {
+  const wrapper = '<div dir="rtl">';
+  const prose = ["First **bold** text.", "Second `code` text.", "Third text.", "Fourth text."].join("\n\n");
+  const replies = {
+    "open wrapper": `${wrapper}\n\n${prose}`,
+    "closed wrapper": `Before.\n\n${wrapper}\n${prose}\n</div>\n\n${prose}`,
+    "two wrappers": `${wrapper}\n${prose}\n</div>\n\n${wrapper}\n${prose}\n</div>\n\nAfter.`,
+    "sample after a wrapper": `${wrapper}\n${prose}\n\n\`\`\`html\n${wrapper}\nx\n</div>\n\`\`\`\n\n${prose}`,
+    "comment cut by a wrapper": `<!-- note\n\nMore.\n\n${wrapper}\n\nThird text.\n\nUse <kbd>K</kbd>.`,
+    "math block": `Intro.\n\n$$\nE = mc^2\n$$\n\n${prose}`,
+    "link definition": `See [guide][g].\n\n[g]: ${GUIDE}\n\n${prose}\n\nRead the [guide][g].`,
+    "late link definition": `See [guide][g].\n\n${prose}\n\n[g]: ${GUIDE}\n\n${prose}`,
+    "closed tag": `Press <kbd>K</kbd> now.\n\n${prose}\n\nOpen ${GUIDE} next.`,
+    "nested sample": `${prose}\n\n\`\`\`markdown\n# Setup\n\n\`\`\`bash\nrun\n\`\`\`\n\n${prose}\n\`\`\`\n\n${prose}`,
+    "nested sample in a wrapper": `${wrapper}\n\n${prose}\n\n\`\`\`markdown\n\`\`\`bash\nrun\n\`\`\`\n\n${prose}\n\`\`\`\n\n${prose}`,
+    "open tag": `Press <kbd>K now.\n\n${prose}\n\nOpen ${GUIDE} next.`,
+  };
+  const parsedAlone = (body: string) => {
+    for (let index = 0; index < 8; index += 1) parseStreamingChatMarkdown(`\u0001${index}`, true, true);
+    return parseStreamingChatMarkdown(body, true, true);
+  };
+  for (const [form, body] of Object.entries(replies)) {
+    for (const text of [body, body.replaceAll("\n", "\r\n")]) {
+      const alone = Array.from(text, (_, index) => parsedAlone(text.slice(0, index + 1)));
+      for (const [index, expected] of alone.entries()) {
+        const streamed = parseStreamingChatMarkdown(text.slice(0, index + 1), true, true);
+        assert.deepEqual([...streamed], [...expected], `${form}: ${text.slice(0, index + 1)}`);
+        assert.deepEqual(streamed.links, expected.links, form);
+      }
+    }
+  }
+  report.checks.push(
+    "The mobile parser gives the same blocks and links for each step of a reply as for its full text.",
+  );
+
+  const text = page.locator(".message-markdown");
+  const shown = async () => {
+    await page.waitForFunction(() =>
+      document.querySelector(".message-markdown")?.textContent?.trimEnd().endsWith("End."),
+    );
+    return (await text.textContent())?.replaceAll(/\s/gu, "");
+  };
+  for (const [form, body] of Object.entries(replies)) {
+    if (form.includes("comment") || form.includes("open tag")) continue;
+    const whole = `${body}\n\nEnd.`;
+    await reply(page, "Next reply");
+    await text.getByText("Next reply").waitFor();
+    for (let end = 20; end < whole.length; end += 20) await reply(page, whole.slice(0, end), true);
+    await reply(page, whole, true);
+    const streamed = await shown();
+    await reply(page, "Next reply");
+    await text.getByText("Next reply").waitFor();
+    await reply(page, whole, true);
+    assert.equal(streamed, await shown(), form);
+    if (form.includes("link")) {
+      assert.equal(await text.getByRole("link", { name: "guide" }).first().getAttribute("href"), GUIDE, form);
+    }
+  }
+  report.checks.push("A reply that arrives in steps shows the same text and links as the full reply.");
+}
+
 async function checkNestedMarkdown(page: Page) {
   const readme = "# Setup\n\n```bash\nnpm install\n```\n\nThen run it.\n\nOpen the app.\n\nSign in.";
   const tagged = `${readme}\n\n<p align="center">\nLogo\n</p>`;
@@ -451,10 +601,13 @@ try {
       },
     });
   });
+  checkMessageCopy();
   await checkReview(page);
   await checkStreaming(page);
   await checkTableBoundaries(page);
   await checkWrapperTags(page);
+  await checkCellLineBreaks(page);
+  await checkLongStreams(page);
   await checkNestedMarkdown(page);
   await checkLongReply(page);
   await checkImageAfterTable(page);

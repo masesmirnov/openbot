@@ -356,6 +356,8 @@ export const messages = {
   "mobile.agent.runtime.accountApiKeyNumbered": "API 密钥 {number}",
   "mobile.agent.runtime.accountApiKey": "API 密钥",
   "mobile.agent.runtime.accountUnsupported": "此主机无法通过远程设备更改智能体账号。",
+  "mobile.agent.record.model.agent": "与智能体相同（{model}，{effort}）",
+  "mobile.agent.record.model.own": "其他模型",
   "mobile.agent.runtime.model": "模型",
   "mobile.agent.runtime.reasoning": "推理强度",
   "mobile.agent.runtime.effort.none": "无",
@@ -413,7 +415,12 @@ export const messages = {
   "mobile.agent.backupModels.intro": "如果 {model} 在 {name} 开始输出之前就用完了额度，{name} 会询问你要用哪个模型。",
   "mobile.agent.backupModels.introAutomatic":
     "如果 {model} 用完了额度或达到支出上限，{name} 会按顺序切换到第一个可用模型。如果 {model} 出现服务商错误，{name} 也可能会切换。",
+  "mobile.agent.backupModels.introLowUsage":
+    "当 {model} 的某个用量上限剩余不超过 {percent} 时，{name} 会用顺序中第一个可用的模型开始下一条消息。重置后会切换回 {model}。如果 {model} 因服务商错误而失败，{name} 也可能会切换。",
   "mobile.agent.backupModels.ask": "切换前询问",
+  "mobile.agent.backupModels.switchAt": "切换时机",
+  "mobile.agent.backupModels.switchAtLimit": "达到上限时",
+  "mobile.agent.backupModels.switchAtPercent": "剩余 {percent}",
   "mobile.agent.backupModels.order": "顺序",
   "mobile.agent.backupModels.empty": "未设置顺序。{name} 会列出每个可用模型供你选择。",
   "mobile.agent.backupModels.add": "添加备用模型",
@@ -431,7 +438,7 @@ export const messages = {
     "{name} 开始工作后若因用量上限停止，会用顺序中第一个可用的模型继续同一项工作。额度重置后会回到 {model}；出现服务商错误时，则在 10 分钟后回到 {model}。",
   "mobile.agent.busyMessage.label": "工作时",
   "mobile.agent.busyMessage.footer":
-    "智能体工作时，你或其他智能体发来的消息会如何处理。“排队”会保留到这一轮结束。“引导”会在这一轮中交给智能体。",
+    "智能体工作时，你或其他智能体发来的消息会如何处理。“排队”会保留到这一轮结束。“引导”会在这一轮中交给智能体。智能体处理另一个智能体的请求时，你的消息会在队列中等待。",
   "mobile.agent.busyMessage.queue": "排队",
   "mobile.agent.busyMessage.steer": "引导",
   "mobile.agent.busyMessage.hostDefaultQueue": "主机默认值（排队）",

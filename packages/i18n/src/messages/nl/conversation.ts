@@ -102,6 +102,11 @@ export const messages = {
   "conversation.threads.toSide": "Naast de chat openen",
   "conversation.threads.toChat": "In de chat openen",
   "conversation.threads.archive": "Archiveren",
+  "conversation.threads.archiveFinished.title": "Voltooide threads archiveren",
+  "conversation.threads.archiveFinished.day": "Ouder dan 1 dag",
+  "conversation.threads.archiveFinished.threeDays": "Ouder dan 3 dagen",
+  "conversation.threads.archiveFinished.week": "Ouder dan 1 week",
+  "conversation.threads.archiveFinished.all": "Alle voltooide",
   "conversation.threads.archiveCard.done": {
     one: "{count} thread gearchiveerd",
     other: "{count} threads gearchiveerd",
@@ -151,9 +156,10 @@ export const messages = {
   "conversation.sidePanel.pane.settings": "Agentinstellingen",
   "conversation.sidePanel.pane.question": "Zijvraag",
   "conversation.sidePanel.pane.subagent": "Subagent",
+  "conversation.sidePanel.pane.teammate": "Thread van teamgenoot",
   "conversation.sideQuestion.emptyTitle": "Vraag iets over deze chat",
   "conversation.sideQuestion.emptyBody":
-    "{name} leest deze chat om te antwoorden. Niets hiervan gaat terug naar de chat.",
+    "{name} leest deze chat om te antwoorden. Niets hiervan gaat terug naar de chat. Deze vragen en antwoorden zijn tijdelijk en OpenBot bewaart ze niet. Stel de vraag in een thread om een antwoord te bewaren.",
   "conversation.sideQuestion.messages": "Berichten van zijvraag",
   "conversation.sideQuestion.placeholder": "Stel een zijvraag",
   "conversation.sideQuestion.send": "Zijvraag stellen",

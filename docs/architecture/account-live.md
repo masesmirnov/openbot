@@ -100,6 +100,10 @@ reconnect is different, the client reloads all topics.
   A late reply for an unknown request has no effect.
 - Mobile closes the socket in the background and opens it in the foreground. The version found on
   return reloads the topics that changed in the background.
+  A return after 10 s or more in the background opens the socket at once. When the app changes
+  between background and foreground faster, the client keeps a gap between two opens: 2 s, then two
+  times longer after each short connection, up to 60 s. A connection of 60 s or more removes the gap.
+  Returns inside the gap combine into one open at its end.
 - The client sends `ping` each 45 s. The object answers with an automatic `pong`, which does not
   wake it. With no answer in 15 s, the client connects again. Other messages do not reset
   either timer.

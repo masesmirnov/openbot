@@ -250,6 +250,8 @@ export const messages = {
   "mobile.chat.liveVoice.voiceModelMissing":
     "Download het spraakmodel in Instellingen > Stem om een spraakgesprek te starten.",
   "mobile.chat.liveVoice.gptFailedTitle": "GPT Live Voice kon niet starten",
+  "mobile.chat.liveVoice.wordsKept":
+    "De agent heeft je laatste woorden niet ontvangen. Ze staan in het berichtvak van zijn chat.",
   "mobile.chat.liveVoice.gptEndedTitle": "GPT Live Voice is gestopt",
   "mobile.chat.liveVoice.gptCodexMissingTitle": "GPT Live Voice is niet beschikbaar op deze server",
   "mobile.chat.liveVoice.gptCodexMissing":
@@ -306,7 +308,7 @@ export const messages = {
   "mobile.chat.sideQuestion.send": "Zijvraag stellen",
   "mobile.chat.sideQuestion.emptyTitle": "Vraag iets over deze chat",
   "mobile.chat.sideQuestion.emptyBody":
-    "{name} leest deze chat om te antwoorden. Niets hiervan gaat terug naar de chat.",
+    "{name} leest deze chat om te antwoorden. Niets hiervan gaat terug naar de chat. Deze vragen en antwoorden zijn tijdelijk en OpenBot bewaart ze niet.",
   "mobile.chat.sideQuestion.error": "De agent heeft niet geantwoord. Je vraag staat weer in het vak hieronder.",
   "mobile.chat.sideQuestion.delete": "Zijvraag verwijderen",
   "mobile.chat.sideQuestion.deleteTitle": "Deze zijvraag verwijderen?",
@@ -540,6 +542,7 @@ export const messages = {
   "mobile.chat.reply.to": "Antwoord op: {text}",
   "mobile.chat.reply.attachment": "Bijlage",
   "mobile.chat.reply.unavailable": "Bericht niet beschikbaar",
+  "mobile.chat.reply.stillWorking": "Werkt hier nog aan",
   "mobile.chat.question.inputRequired": "Invoer nodig. {question}",
   "mobile.chat.activity.waitingForAnswer": "Wacht op je antwoord",
   "mobile.chat.activity.waitingForApproval": "Wacht op je goedkeuring",
@@ -676,6 +679,11 @@ export const messages = {
   "mobile.chat.queue.deleteMessage": "De agent ontvangt het nooit.",
   "mobile.chat.queue.keep": "Behouden",
   "mobile.chat.queue.editedElsewhere": "Een ander apparaat bewerkt dit bericht.",
+  "mobile.chat.queue.waitsForAgent": "Wacht op een andere agent",
+  "mobile.chat.queue.waitsForRoutine": "Wacht op een routine",
+  "mobile.chat.queue.waitsForRoutineReason": "Er draait nu een routine, dus het bericht wacht in de wachtrij.",
+  "mobile.chat.queue.waitsForAgentReason":
+    "Er draait nu een verzoek van een andere agent, dus het bericht wacht in de wachtrij.",
   "mobile.chat.queue.steerNeedsTurn": "Bijsturen kan alleen tijdens een lopende beurt.",
   "mobile.chat.queue.sendNowNeedsTurn": "Nu verzenden kan alleen tijdens een lopende beurt.",
   "mobile.chat.queue.stillHoldingTitle": "Bericht wordt nog vastgehouden",
@@ -720,6 +728,7 @@ export const messages = {
   "mobile.chat.pullInfo.channel": "Kanaalinfo",
   "mobile.chat.threads.draftNote": "Je eerste bericht start een nieuwe thread. De hoofdchat met {name} verandert niet.",
   "mobile.chat.threads.draftPlaceholder": "Nieuwe thread met {name}",
+  "mobile.chat.threads.modelScope": "Alleen deze thread",
   "mobile.chat.threads.rename": "Hernoemen",
   "mobile.chat.threads.renameTitle": "Thread hernoemen",
   "mobile.chat.threads.renameSave": "Bewaren",

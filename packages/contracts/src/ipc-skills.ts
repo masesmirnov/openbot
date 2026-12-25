@@ -142,6 +142,15 @@ export interface LibrarySkill {
   name: string;
   description: string;
   agentIds: string[];
+  iconUrl?: string;
+}
+
+export const LIBRARY_SKILL_ICON_MAX_LENGTH = 700_000;
+
+export function libraryIconUrl(value: unknown): string | undefined {
+  return isString(value) && value.startsWith("data:image/png;base64,") && value.length <= LIBRARY_SKILL_ICON_MAX_LENGTH
+    ? value
+    : undefined;
 }
 
 export const LIBRARY_SKILL_DELETE_LIMIT = 100;
@@ -200,8 +209,14 @@ export function decodeLibrarySkills(value: unknown): LibrarySkill[] {
       name: requiredString(skill, "name"),
       description: isString(skill.description) ? skill.description : "",
       agentIds: [...skill.agentIds],
+      ...withLibraryIcon(skill.iconUrl),
     };
   });
+}
+
+export function withLibraryIcon(value: unknown): Pick<LibrarySkill, "iconUrl"> {
+  const iconUrl = libraryIconUrl(value);
+  return iconUrl ? { iconUrl } : {};
 }
 
 export function decodeLibrarySkillList(value: unknown): LibrarySkill[] {
@@ -319,6 +334,35 @@ export function decodeHostAgentSkillLimit(value: unknown): HostAgentSkillLimit {
   if (!isDynamicRecord(value) || !count(value.limit) || !Array.isArray(value.choices) || !value.choices.every(count))
     throw new Error("Invalid agent skill limit.");
   return { limit: value.limit, choices: [...value.choices] };
+}
+
+export interface HostNewAgentSkills {
+  skillIds: string[];
+}
+
+export interface SetNewAgentSkillInput {
+  skillId: string;
+  enabled: boolean;
+}
+
+const isNewAgentSkillId = (value: unknown): value is string =>
+  isString(value) && value.length > 0 && value.length <= 512;
+
+export function decodeHostNewAgentSkills(value: unknown): HostNewAgentSkills {
+  if (
+    !isDynamicRecord(value) ||
+    !Array.isArray(value.skillIds) ||
+    value.skillIds.length > INPUT_LIMITS.agentSkills ||
+    !value.skillIds.every(isNewAgentSkillId)
+  )
+    throw new Error("Invalid skills for new agents.");
+  return { skillIds: [...value.skillIds] };
+}
+
+export function decodeSetNewAgentSkillInput(value: unknown): SetNewAgentSkillInput {
+  if (!isDynamicRecord(value) || !isNewAgentSkillId(value.skillId) || !isBoolean(value.enabled))
+    throw new Error("A skill for new agents is required.");
+  return { skillId: value.skillId, enabled: value.enabled };
 }
 
 export const SKILL_LEARNING_MODES = ["automatic", "ask", "off"] as const;

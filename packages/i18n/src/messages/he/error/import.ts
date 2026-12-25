@@ -51,6 +51,7 @@ export const messages = {
   },
   "error.import.onlyFullPaths":
     "כל שמות הקבצים בייצוא הם נתיבים מלאים במחשב, לכן אי אפשר לייבא דבר. צרו את הייצוא מחדש עם סוכן הייצוא של OpenBot.",
+  "error.import.transferChannelThreadsLeftOut": "השרשורים של {name} לא מועברים, רק הצ'אט הראשי.",
   "error.import.transferFoldersLeftOut": "תיקיות כמו node_modules, .venv ו-.git לא נכללות בקבצי סביבת העבודה.",
   "error.import.empty": "הייצוא ריק.",
   "error.import.remoteZipTooLarge": "כדי לייבא לשרת שהצטרפת אליו, הייצוא חייב להיות קובץ .zip קטן מ-100 MB.",
@@ -88,8 +89,12 @@ export const messages = {
   "error.import.transferModelMissing":
     '{name}: המודל "{model}" עדיין אינו זמין כאן, ולכן הסוכן משתמש במודל ברירת המחדל. יש לבחור את המודל שוב כשהספק שלו יהיה מוכן.',
   "error.import.transferSettingSkipped": "{name} לא מיובא. {reason}",
+  "error.import.transferRoutineModelMissing":
+    '{name}: המודל "{model}" של השגרה "{routine}" עדיין לא זמין כאן, ולכן השגרה משתמשת במודל של הסוכן.',
   "error.import.transferRunsSkipped": '{name}: היסטוריית הריצות של השגרה "{routine}" לא מיובאת.',
   "error.import.transferSharedSkillsSkipped": "לא ניתן לקרוא את המיומנויות המשותפות, ולכן הן לא בקובץ.",
+  "error.import.transferThreadModelMissing":
+    '{name}: המודל "{model}" של השרשור "{thread}" עדיין לא זמין כאן, ולכן השרשור משתמש במודל של הסוכן.',
   "error.import.transferSharedSkillsNotAdded": "לא ניתן להוסיף לשרת הזה את המיומנויות המשותפות שבקובץ.",
   "error.import.transferMemberPreferencesSkipped": {
     one: "לא ניתן לשמור את הבחירות של חבר אחד.",

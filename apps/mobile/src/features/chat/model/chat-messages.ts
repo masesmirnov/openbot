@@ -74,6 +74,12 @@ import {
   usageReadingEvent,
 } from "@openbot/contracts/ipc";
 import { OUTLOOK_MCP_PLUGINS } from "@openbot/contracts/outlook-mcp";
+import {
+  AGENT_FILES_ITEM_TYPE,
+  answersAboveOlderFiles,
+  filesBelowAnswers,
+  type TurnFileRow,
+} from "@openbot/contracts/turn-file-rows";
 import type { ConversationUiBlock } from "@openbot/contracts/ui-blocks";
 import { readFeedbackCardText } from "@openbot/i18n/feedback-card";
 import type { MobileTextKey } from "@openbot/i18n/mobile";
@@ -208,6 +214,7 @@ export type ChatMessage =
       status?: ConversationMessage["status"];
       replyToMessageId?: string | null | undefined;
       attachments?: AttachmentSummary[] | undefined;
+      agentFiles?: true;
       visual?: { height?: number };
       imageGeneration?: ImageGenerationInfo | undefined;
       videoGeneration?: VideoGenerationInfo | undefined;
@@ -309,8 +316,34 @@ export function presentChatMessages(
   return result;
 }
 
+function turnRowRole(row: ChatRow): TurnFileRow["role"] {
+  if (row.kind === "question" || row.kind === "routine") return "boundary";
+  if (row.kind === "exchange") return row.exchange.direction === "incoming" ? "boundary" : "other";
+  if (row.kind !== "message") return "other";
+  if (row.author === "user") return "boundary";
+  if (row.progress || row.visual || row.imageGeneration || row.videoGeneration) return "other";
+  if (row.body.trim()) return "answer";
+  return row.agentFiles ? "files" : "other";
+}
+
+function readTurnRow(row: ChatRow): TurnFileRow {
+  return {
+    role: turnRowRole(row),
+    turnId: "turnId" in row ? row.turnId : undefined,
+    createdAt: "createdAt" in row ? row.createdAt : undefined,
+  };
+}
+
+export function answersAbovePlacedFiles<Row extends ChatRow>(rows: readonly Row[]): ReadonlyMap<string, Row> {
+  return answersAboveOlderFiles(rows, readTurnRow);
+}
+
 function afterBaseline(messages: readonly ChatMessage[], baseline: ReadonlySet<string>): number {
-  const last = messages.findLastIndex((message) => baseline.has(message.id));
+  const placedFiles = answersAbovePlacedFiles(messages);
+  const last = messages.findLastIndex((message) => {
+    const answerId = placedFiles.get(message.id)?.id;
+    return baseline.has(message.id) && (answerId === undefined || baseline.has(answerId));
+  });
   return last + 1 < messages.length ? last + 1 : -1;
 }
 
@@ -1073,7 +1106,10 @@ export function projectChatMessages(
     const kept = row?.kind === "thinking" ? keptRows.get(row) : undefined;
     if (kept) result[index] = kept;
   }
-  const projected = progressUpdates ? withStepsAfterUpdates(result, thinkingByTurn) : result;
+  const projected = filesBelowAnswers(
+    progressUpdates ? withStepsAfterUpdates(result, thinkingByTurn) : result,
+    readTurnRow,
+  );
   rememberProjection({ messages, readerKey: reader.key, progressUpdates, replacedIds, result: projected });
   return projected;
 }
@@ -1117,6 +1153,7 @@ function projectBubble(message: MobileConversationMessage, reader: Reader, repla
       ...(message.shortened ? { shortened: true } : {}),
       status: message.status,
       attachments: message.attachments,
+      ...(message.itemType === AGENT_FILES_ITEM_TYPE ? { agentFiles: true as const } : {}),
       ...visualReply(message),
       imageGeneration: message.imageGeneration,
       videoGeneration: message.videoGeneration,
@@ -1241,10 +1278,11 @@ function streamedProjection(
     if (!before || !after || !sameBubbleContext(before, after)) return null;
     const replaced = entry.replacedIds.has(after.id);
     const previous = projectBubble(before, reader, replaced);
+    const next = projectBubble(after, reader, replaced);
     const position = entry.result.indexOf(previous);
-    if (position < 0) return null;
+    if (position < 0 || turnRowRole(previous) !== turnRowRole(next)) return null;
     const result = entry.result.slice();
-    result[position] = projectBubble(after, reader, replaced);
+    result[position] = next;
     rememberProjection({ ...entry, messages, result });
     return result;
   }

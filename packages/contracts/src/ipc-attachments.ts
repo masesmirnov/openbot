@@ -74,7 +74,7 @@ export interface AttachmentImportFile {
 }
 
 export type AttachmentImportEvent =
-  | { type: "started"; requestId: string; serverId: string; files: AttachmentImportFile[] }
+  | { type: "started"; requestId: string; serverId: string; files: AttachmentImportFile[]; refused?: boolean }
   | { type: "progress"; requestId: string; serverId: string; sent: number; total: number }
   | { type: "completed"; requestId: string; serverId: string; attachments: DraftAttachment[] }
   | { type: "error"; requestId: string; serverId: string; message: string };

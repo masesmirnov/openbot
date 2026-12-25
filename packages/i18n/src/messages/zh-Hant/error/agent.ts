@@ -85,6 +85,8 @@ export const messages = {
     "你的模型「{model}」目前不在模型清單中，因此新智慧體無法使用它啟動。請幾秒後重試，或將 provider 和 model 設為 list_models 顯示的模型。",
   "error.agent.reasoningEffortUnsupported": "模型「{model}」不支援「{effort}」推理強度。可用的強度有：{efforts}。",
   "error.agent.reasoningEffortNotConfigurable": "模型「{model}」沒有推理強度設定，因此無法更改其推理強度。",
+  "error.agent.reasoningEffortsPending":
+    "OpenBot 尚未讀取模型「{model}」的推理強度。請先只設置模型、不設定推理強度，幾分鐘後再設定推理強度。",
   "error.agent.providerNotConnected": "{provider} 未連線。請在「伺服器設定 > 供應商」中連線。",
   "error.agent.noStartingModelInSettings":
     "{provider} 沒有可用的模型，其他已登入的供應商也沒有。請登入一個供應商，或在「伺服器設定 > 供應商」中更改預設供應商。",
@@ -192,6 +194,8 @@ export const messages = {
     "現在沒有備用模型可以接手：每個備用模型都已達到使用上限，或剛剛失敗。同一帳號的模型可能共用一個上限。要現在繼續，請新增來自其他供應商或其他帳號的備用模型，或等待上限重置。",
   "error.agent.backupModelsWorkspaceOnly":
     "現在沒有備用模型可以接手：在 Windows 和 Linux 上，此智慧體的備用模型不支援「僅工作區」。要現在繼續，請在智慧體設定中將權限改為「完全訪問」，新增來自 Claude 或 ChatGPT 的備用模型，或等待上限重置。",
+  "error.agent.backupModelsProviderPaused":
+    "現在沒有備用模型可以接手：一個備用模型的供應商連續多次啟動失敗。OpenBot 會再次嘗試啟動它。啟動後，請重新發送你的訊息。如果仍無法啟動，請重新整理供應商或等待重置。",
   "error.agent.taskLimitLocalOnly": "任務上限只能在執行該助手的電腦上設定。",
   "error.agent.localScriptsOff": "該助手不允許本機指令碼。",
   "error.agent.localScriptsRateLimited":
@@ -221,6 +225,8 @@ export const messages = {
     "Claude 無法在這台電腦上使用沙盒，因此「僅工作區」對它不可用。請在助手設定中選擇完全訪問或其他供應商。",
   "error.agent.claudeSandboxBlocked":
     "「僅工作區」需要 Claude 沙盒，但 Claude 無法在這台電腦上啟動它，所以助手的命令會失敗。請在助手設定中選擇完全訪問或其他供應商。",
+  "error.agent.claudeSandboxConnectionBlocked":
+    "有命令無法連線到另一台電腦。在「僅工作區」下，Claude 沙盒不允許命令直接連線其他電腦，例如透過 ssh 或連線資料庫。要允許這些連線，請在助手設定中選擇完全訪問或其他供應商。",
   "error.agent.claudeModelRestricted": "你的組織不允許使用 {requested}，因此 Claude 使用 {effective}。",
   "error.agent.claudeSkillsBlocked":
     "你所在組織的 Claude 設定不允許此智慧體在這台電腦上使用其技能。智慧體仍可聊天並使用其他工具。",

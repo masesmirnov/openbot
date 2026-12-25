@@ -199,6 +199,11 @@ export const messages = {
   "connector.discord.connectInDiscord": "前往 Discord 連線",
   "connector.discord.connectWaiting": "正在等待 Discord。請在瀏覽器中完成授權。",
   "connector.discord.connectFailed": "Discord 連線未完成。請選擇下方的按鈕重試。",
+  "connector.messaging.pasteLinkLabel": "瀏覽器頁面中的連結",
+  "connector.messaging.pasteLinkHint":
+    "OpenBot 沒有從瀏覽器開啟？在該頁面依次選擇「用 OpenBot 開啟」和「複製連結」，然後把連結貼上到這裡。",
+  "connector.messaging.pasteLinkFinish": "完成連線",
+  "connector.messaging.pasteLinkFailed": "此連結無效。請從瀏覽器頁面重新複製連結，或關閉此視窗後重新連線。",
   "connector.discord.agentStepTitle": "加入 Discord 排程助手",
   "connector.discord.agentStepDescription": "這個新助手會回覆人們在 {workspace} 中發給 @OpenBot 的所有內容。",
   "connector.discord.orchestratorName": "Discord 排程助手",
@@ -371,6 +376,8 @@ export const messages = {
   "connector.whatsapp.disconnectAllSummary": "所有號碼都將斷開，其他人無法再透過 WhatsApp 聯絡你的助手。",
   "connector.whatsapp.disconnectAllSummaryOrchestrator":
     "所有號碼都將斷開，WhatsApp 排程助手及其對話將從 OpenBot 中刪除。",
+  "connector.whatsapp.disconnectAllSummaryKept":
+    "所有號碼都將斷開。對話和 WhatsApp 排程助手會保留在 OpenBot 中。如果不再需要該智慧體，可以將其刪除。",
   "connector.whatsapp.rowAction": "{action}：{name}",
   "connector.whatsapp.ownNumber": "個人號碼",
   "connector.whatsapp.ownNumberDescription":
@@ -446,6 +453,8 @@ export const messages = {
     "OpenBot 會在 {number} 上登出 WhatsApp。如果 OpenBot 之前處於關閉狀態，還需在 WhatsApp >「已關聯的裝置」中移除該裝置。",
   "connector.whatsapp.disconnectEffect": "其他人將無法再透過 {number} 聯絡你的助手。",
   "connector.whatsapp.removeEffectKept": "對話和 WhatsApp 排程助手會保留在 OpenBot 中。",
+  "connector.whatsapp.removeEffectKeptLast":
+    "對話和 WhatsApp 排程助手會保留在 OpenBot 中。如果不再需要該智慧體，可以將其刪除。",
   "connector.whatsapp.removeEffectDeleted": "這是最後一個號碼，因此 WhatsApp 排程助手及其對話將從 OpenBot 中刪除。",
   "connector.whatsapp.keep": "保持關聯",
   "connector.whatsapp.close": "關閉",

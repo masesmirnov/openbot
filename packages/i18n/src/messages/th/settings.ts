@@ -86,7 +86,8 @@ export const messages = {
   "settings.chatBackdrop.saveFailed": "บันทึกฉากหลังไม่สำเร็จ",
   "settings.chatBackdrop.removeFailed": "ลบฉากหลังไม่สำเร็จ",
   "settings.chatColor.title": "สีแชท",
-  "settings.chatColor.description": "แต่งสีบับเบิลข้อความของคุณ คนในเซิร์ฟเวอร์ของคุณก็เห็นสีนี้ด้วย",
+  "settings.chatColor.description":
+    'แต่งสีบับเบิลข้อความของคุณ คนในเซิร์ฟเวอร์ของคุณก็เห็นสีนี้ด้วย ถ้าเลือก "ไม่มี" บับเบิลของคุณอาจใช้สีของเอเจนต์',
   "settings.chatColor.yours": "สีแชทของคุณ",
   "settings.chatColor.agentLabel": "สีแชทของ {name}",
   "settings.chatColor.none": "ไม่มี",
@@ -105,7 +106,8 @@ export const messages = {
   "settings.chatColor.green": "เขียว",
   "settings.chatColor.blue": "น้ำเงิน",
   "settings.bubbleStyle.title": "บับเบิลของคุณ",
-  "settings.bubbleStyle.description": "ในแชทกับเอเจนต์ บับเบิลของคุณจะใช้สีของเอเจนต์ มีเพียงคุณที่เห็น",
+  "settings.bubbleStyle.description":
+    'ในแชทกับเอเจนต์ "ทึบ" และ "สีอ่อน" จะใช้สีแชทของคุณ ถ้าเลือก "ไม่มี" จะใช้สีของเอเจนต์ มีเพียงคุณที่เห็นสไตล์นี้',
   "settings.bubbleStyle.solid": "ทึบ",
   "settings.bubbleStyle.tint": "สีอ่อน",
   "settings.bubbleStyle.classic": "คลาสสิก",
@@ -167,7 +169,7 @@ export const messages = {
     "แสดง “แสดงความรู้สึก” “ตอบกลับ” และ “เพิ่มเติม” ข้างข้อความ และแสดงเวลาระหว่างข้อความ เมื่อปิดไว้ การดำเนินการทั้งหมดและเวลาจะแสดงใต้แต่ละข้อความ",
   "settings.busyMessage.title": "ปรับทิศทางเอเจนต์ขณะทำงาน",
   "settings.busyMessage.description":
-    "ข้อความใหม่จะเข้าร่วมงานปัจจุบันของเอเจนต์ ไม่ใช่เข้าคิว เอเจนต์ที่ทำแบบนี้ไม่ได้จะเก็บข้อความใหม่ไว้ในคิว",
+    "ข้อความใหม่จะเข้าร่วมงานปัจจุบันของเอเจนต์ ไม่ใช่เข้าคิว เอเจนต์ที่ทำแบบนี้ไม่ได้จะเก็บข้อความใหม่ไว้ในคิว ระหว่างที่เอเจนต์ทำคำขอของเอเจนต์อื่น ข้อความของคุณจะรออยู่ในคิว",
   "settings.agentDefaults.title": "ค่าเริ่มต้น",
   "settings.agentDefaults.description": "เอเจนต์จะใช้ค่าเริ่มต้นเหล่านี้ เว้นแต่คุณเปลี่ยนสำหรับเอเจนต์นั้น",
   "settings.agentDefaults.value": "ค่าเริ่มต้น: {value}",
@@ -919,6 +921,9 @@ export const messages = {
   "settings.voice.talkKey.recording": "กดปุ่ม",
   "settings.voice.talkKey.refused": "เพิ่มอีกหนึ่งปุ่ม",
   "settings.voice.talkKey.reset": "รีเซ็ต",
+  "settings.voice.talkKey.typesNote": "ปุ่มนี้พิมพ์ข้อความ จึงไม่เริ่มพูดขณะที่เคอร์เซอร์อยู่ในช่องข้อความ เพิ่มอีกหนึ่งปุ่ม เช่น Ctrl หรือรีเซ็ตปุ่มนี้",
+  "settings.voice.talkKey.pressesNote":
+    "ปุ่มนี้พิมพ์ข้อความและกดปุ่มบนหน้าจอ จึงไม่เริ่มพูดขณะที่เคอร์เซอร์อยู่ในช่องข้อความหรือบนปุ่ม เพิ่มอีกหนึ่งปุ่ม เช่น Ctrl หรือรีเซ็ตปุ่มนี้",
   "settings.tab.keyboard.title": "แป้นพิมพ์",
   "settings.tab.keyboard.description": "เปลี่ยนปุ่มลัดแป้นพิมพ์บนอุปกรณ์นี้",
   "settings.tab.readAloud.title": "อ่านออกเสียง",
@@ -1043,7 +1048,8 @@ export const messages = {
   "settings.voice.language.lomasubThaiOnly":
     "Lomasub-open รู้จักเฉพาะภาษาไทย หากต้องการตั้งภาษา ให้ใช้ Whisper, Cohere หรือ ElevenLabs",
   "settings.voice.languages.title": "ภาษาที่ต้องการ",
-  "settings.voice.languages.description": "โมเดลที่รู้จักภาษาเหล่านี้ดีจะแสดงก่อน เป็นรายการแนะนำ",
+  "settings.voice.languages.description":
+    "โมเดลที่รู้จักภาษาเหล่านี้ดีจะแสดงก่อน เป็นรายการแนะนำ เสียงสดของ Codex จะคาดว่าได้ยินภาษาเหล่านี้ด้วย",
   "settings.voice.languages.edit": "แก้ไขภาษาที่ต้องการ",
   "settings.voice.languages.dialogDescription": "OpenBot แนะนำโมเดลเสียงพูดที่รู้จักภาษาเหล่านี้ดีที่สุด",
   "settings.voice.languages.search": "ค้นหาภาษา",

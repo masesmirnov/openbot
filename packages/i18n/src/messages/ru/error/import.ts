@@ -59,6 +59,7 @@ export const messages = {
   },
   "error.import.onlyFullPaths":
     "Все имена файлов в экспорте — полные пути на компьютере, поэтому ничего нельзя импортировать. Создайте экспорт заново с помощью агента экспорта OpenBot.",
+  "error.import.transferChannelThreadsLeftOut": "Ветки канала {name} не переносятся, только его основной чат.",
   "error.import.transferFoldersLeftOut":
     "Папки вроде node_modules, .venv и .git не входят в файлы рабочих пространств.",
   "error.import.empty": "Экспорт ничего не содержит.",
@@ -89,8 +90,12 @@ export const messages = {
   "error.import.transferModelMissing":
     "{name}: модель «{model}» здесь пока недоступна, поэтому агент использует модель по умолчанию. Выберите модель снова, когда её провайдер будет готов.",
   "error.import.transferSettingSkipped": "{name}: не импортировано. {reason}",
+  "error.import.transferRoutineModelMissing":
+    "{name}: модель «{model}» регулярной задачи «{routine}» здесь пока недоступна, поэтому задача использует модель агента.",
   "error.import.transferRunsSkipped": "{name}: история запусков регулярной задачи «{routine}» не импортирована.",
   "error.import.transferSharedSkillsSkipped": "Не удалось прочитать общие навыки, поэтому их нет в файле.",
+  "error.import.transferThreadModelMissing":
+    "{name}: модель «{model}» ветки «{thread}» здесь пока недоступна, поэтому ветка использует модель агента.",
   "error.import.transferSharedSkillsNotAdded": "Не удалось добавить на этот сервер общие навыки из файла.",
   "error.import.transferMemberPreferencesSkipped": {
     one: "Не удалось сохранить выбор {count} участника.",

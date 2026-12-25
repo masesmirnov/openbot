@@ -10,6 +10,7 @@ import {
   chatHistoryBoundaryReached,
   createChatVirtualizer,
 } from "@openbot/ui/features/conversation/createChatVirtualizer";
+import { answersAbovePlacedFiles, placeFilesBelowAnswers } from "@openbot/ui/features/conversation/file-rows";
 import { scrollToLatestMessage } from "@openbot/ui/features/conversation/MessageNavigation";
 import {
   anchorNewMessages,
@@ -26,6 +27,7 @@ import { currentText } from "@openbot/ui/text";
 import type { VirtualItem } from "@tanstack/virtual-core";
 import { createEffect, createMemo, createSignal, mapArray, onCleanup, untrack } from "solid-js";
 import { useShowAcpNotes } from "../../../acp-notes-preference";
+import { actionToast } from "../../../action-toast";
 import { foldActivityRows } from "../activity-group-timeline";
 import {
   groupAgentMessageMarkers,
@@ -90,6 +92,7 @@ export interface ScrollStoreDeps {
   arrivalPlacedSendIds: () => ReadonlySet<string>;
   ownSendTimes: () => ReadonlyMap<string, number>;
   handedOverRowKeys: () => ReadonlyMap<string, string>;
+  questionTurnId: () => string | undefined;
   elements: ScrollElements;
   sticky: ScrollStickyState;
   drawLatestFirst: () => boolean;
@@ -208,12 +211,17 @@ export function createScrollStore(deps: ScrollStoreDeps) {
         : placeUpdatesAfterSteers(listed, turnRowsList);
       const complete = progressUpdates ? shown.filter((message) => !held(message)) : shown;
       return summarizeHostedSiteMessages(
-        withQuestionContext(complete, chatMessages(), deps.props.prompt?.turnId, turnQuestionContext),
+        withQuestionContext(complete, chatMessages(), deps.questionTurnId(), turnQuestionContext),
       );
     },
     { equals: sameList },
   );
+  const placeFiles = (rows: AgentMessage[]): AgentMessage[] =>
+    deps.props.channel ? rows : placeFilesBelowAnswers(rows);
   const routineRunTurns = createMemo(() => routineRunTurnMessages(chatMessages(), shownMessages()));
+  const placedRoutineRunTurns = createMemo(
+    () => new Map([...routineRunTurns()].map(([runId, rows]) => [runId, placeFiles(rows)] as const)),
+  );
   const userRowSeenAt = new Map<string, number>();
   let waitingQuestion:
     | { key: string; owner: string; turnId: string; requestId: string; at: number; closedAt: number | undefined }
@@ -312,7 +320,7 @@ export function createScrollStore(deps: ScrollStoreDeps) {
       ...placePendingByArrival(rows, placed, rowArrivals, deps.ownSendTimes()),
       ...pending.filter((message) => !placedIds.has(message.id)),
     ];
-    return held.size === 0 ? drawn : drawn.filter((message) => !held.has(message.id));
+    return placeFiles(held.size === 0 ? drawn : drawn.filter((message) => !held.has(message.id)));
   });
   const placedPages = createPlacedPages(
     drawnMessages,
@@ -356,7 +364,8 @@ export function createScrollStore(deps: ScrollStoreDeps) {
     const rows = listedMessages();
     const meeting = rows.find((row) => row.meetTranscript?.ids.includes(firstUnreadMessageId));
     if (meeting) return meeting.id;
-    const index = rows.findIndex((row) => row.id === firstUnreadMessageId);
+    const answerId = answersAbovePlacedFiles(rows).get(firstUnreadMessageId)?.id ?? firstUnreadMessageId;
+    const index = rows.findIndex((row) => row.id === answerId);
     const answer = rows[index];
     if (answer?.turnId && isTurnAnswer(answer)) {
       let boundary = answer;
@@ -391,7 +400,7 @@ export function createScrollStore(deps: ScrollStoreDeps) {
         : messages.findIndex((message) => message.createdAt && Date.parse(message.createdAt) > startedAt);
     const rows =
       boundary < 0 ? group(messages) : [...group(messages.slice(0, boundary)), ...group(messages.slice(boundary))];
-    return expandRoutineRunGroups(rows, messages, routineRunTurns(), openRoutineRuns());
+    return expandRoutineRunGroups(rows, messages, placedRoutineRunTurns(), openRoutineRuns());
   });
   const rowKey = (message: AgentMessage): string =>
     message.meetTranscript ? message.id : (deps.handedOverRowKeys().get(message.id) ?? message.id);
@@ -670,16 +679,29 @@ export function createScrollStore(deps: ScrollStoreDeps) {
     });
   }
 
+  const shownConversation = () => `${deps.props.server?.id ?? "local"}:${conversationOwnerId(deps.props) ?? ""}`;
+
   async function jumpToLatestMessage(): Promise<void> {
     const scrollElement = deps.elements.scrollElement();
     if (!scrollElement) return;
     deps.sticky.setStickToLatest(true);
     clearNewMessages();
     if (deps.props.discontinuous) {
+      const conversation = shownConversation();
       await deps.props.onLoadLatest?.();
       await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+      if (shownConversation() !== conversation) return;
     }
     scrollToLatestMessage(scrollElement);
+  }
+
+  async function leaveOldMessages(): Promise<void> {
+    if (!deps.props.discontinuous) return;
+    try {
+      await jumpToLatestMessage();
+    } catch {
+      actionToast.error(currentText().t("app.errorStatus.messageLoad"));
+    }
   }
 
   return {
@@ -710,6 +732,7 @@ export function createScrollStore(deps: ScrollStoreDeps) {
     jumpToUnreadMessages,
     takeUnreadJump,
     jumpToLatestMessage,
+    leaveOldMessages,
   };
 }
 

@@ -10,6 +10,8 @@ export const messages = {
   "status.agent.mcpConsentAllowOnceDetail": "이 {name} 요청을 허용해요.",
   "status.agent.mcpConsentAllowAlways": "항상 허용",
   "status.agent.mcpConsentAllowAlwaysDetail": "앞으로의 {name} 요청에도 이 액세스를 기억해요.",
+  "status.agent.mcpConsentAllowAlwaysToolDetail":
+    "이 도구는 다시 묻지 않아요. 다른 {name} 도구는 계속 물어볼 수 있어요.",
   "status.agent.mcpConsentDecline": "허용 안 함",
   "status.agent.mcpConsentDeclineDetail": "액세스는 계속 차단돼요.",
   "status.agent.claudeWriteOutside": "에이전트의 워크스페이스, 공유 폴더, 임시 폴더 밖에 있는 {path}에 써요.",
@@ -18,6 +20,9 @@ export const messages = {
   "status.agent.modelSwitchedForLimit": "사용 한도에 도달했어요. {model}(으)로 전환했어요.",
   "status.agent.modelSwitchedForLimitStartedWork":
     "작업을 시작한 뒤 사용 한도에 도달해서, 백업 모델 순서에서 처음으로 사용할 수 있는 {model}(으)로 작업을 이어 갔어요.",
+  "status.agent.modelSwitchedForLowUsage":
+    "{previous}의 사용량이 {percent}% 이하로 남았어요. {model}(으)로 전환했어요.",
+  "status.agent.modelReturnedWithoutBackup": "준비된 백업 모델이 없어요. {model}(으)로 다시 전환했어요.",
   "status.agent.modelReturnedAfterLimit": "사용 한도가 끝났어요. {model}(으)로 다시 전환했어요.",
   "status.agent.modelTriedAfterLimit":
     "다시 시도하려고 {model}(으)로 전환했어요. 사용 한도가 끝났는지 제공자가 알려주지 않았어요.",
@@ -95,6 +100,8 @@ export const messages = {
     "{agents}을(를) 브라우저 프로필 {profile}(으)로 옮깁니다. 그 프로필의 로그인 정보와 쿠키를 사용하게 됩니다. 열린 탭은 닫힙니다.",
   "status.agent.commitCoAuthorOff": "모든 에이전트의 커밋에 OpenBot을 공동 작성자로 추가하지 않습니다.",
   "status.agent.commitCoAuthorOn": "모든 에이전트의 커밋에 OpenBot을 다시 공동 작성자로 추가합니다.",
+  "status.agent.whatsappReadOnly":
+    "WhatsApp 번호 {number}의 {place}을(를) 읽기 전용으로 바꿉니다. OpenBot은 계속 읽지만 더 이상 게시하거나 답하지 않습니다.",
   "status.agent.browserProfileNew":
     "새 브라우저 프로필 {profile}을(를) 만들고 {agents}을(를) 옮깁니다. 로그인 정보가 없습니다. 열린 탭은 닫힙니다.",
   "status.agent.browserProfileShared":

@@ -10,6 +10,8 @@ export const messages = {
   "status.agent.mcpConsentAllowOnceDetail": "Dit verzoek van {name} toestaan.",
   "status.agent.mcpConsentAllowAlways": "Altijd toestaan",
   "status.agent.mcpConsentAllowAlwaysDetail": "Deze toegang onthouden voor volgende verzoeken van {name}.",
+  "status.agent.mcpConsentAllowAlwaysToolDetail":
+    "Niet meer vragen voor deze tool. Andere tools van {name} kunnen nog steeds vragen.",
   "status.agent.mcpConsentDecline": "Niet toestaan",
   "status.agent.mcpConsentDeclineDetail": "De toegang blijft geblokkeerd.",
   "status.agent.claudeWriteOutside":
@@ -19,6 +21,9 @@ export const messages = {
   "status.agent.modelSwitchedForLimit": "Gebruikslimiet bereikt. Overgeschakeld naar {model}.",
   "status.agent.modelSwitchedForLimitStartedWork":
     "Gebruikslimiet bereikt nadat het werk begon. Het werk ging verder op {model}, het eerste beschikbare model in de volgorde van reservemodellen.",
+  "status.agent.modelSwitchedForLowUsage":
+    "{previous} heeft nog {percent}% of minder gebruik over. Overgeschakeld naar {model}.",
+  "status.agent.modelReturnedWithoutBackup": "Geen reservemodel is klaar. Teruggeschakeld naar {model}.",
   "status.agent.modelReturnedAfterLimit": "Gebruikslimiet voorbij. Teruggeschakeld naar {model}.",
   "status.agent.modelTriedAfterLimit":
     "Teruggeschakeld naar {model} om het opnieuw te proberen. De provider laat niet zien of de gebruikslimiet voorbij is.",
@@ -102,6 +107,8 @@ export const messages = {
     "Verplaats {agents} naar het browserprofiel {profile}. Ze krijgen de aanmeldingen en cookies ervan. Hun open tabbladen sluiten.",
   "status.agent.commitCoAuthorOff": "Stop met OpenBot als co-auteur toevoegen aan de commits van alle agenten.",
   "status.agent.commitCoAuthorOn": "Voeg OpenBot weer als co-auteur toe aan de commits van alle agenten.",
+  "status.agent.whatsappReadOnly":
+    "Zet {place} op alleen lezen op het WhatsApp-nummer {number}. OpenBot blijft het lezen, maar plaatst en antwoordt daar niet meer.",
   "status.agent.browserProfileNew":
     "Maak het nieuwe browserprofiel {profile} en verplaats {agents} ernaartoe. Het heeft geen aanmeldingen. Hun open tabbladen sluiten.",
   "status.agent.browserProfileShared":

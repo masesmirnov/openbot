@@ -46,13 +46,18 @@ const CLAUDE_FOLDER_FAILURE_KEYS: readonly string[] = [
   "error.provider.claudeFolderReadOnly",
 ];
 
+export const FREE_LIMIT_RESET_KEYS = [
+  "error.provider.opencodeFreeLimitResetMinutes",
+  "error.provider.opencodeFreeLimitResetHours",
+] as const;
+
 export function chatFailureReason(error: string | null | undefined): string | null {
   if (!error) return null;
   if (isFixedSourceText(error)) return matchingSourceKeys(error).some((key) => key.startsWith("error.")) ? error : null;
   const signInExpired = AGENT_PROVIDERS.some(
     (provider) => error === sourceText("error.provider.signInExpired", { provider: agentProviderName(provider) }),
   );
-  if (signInExpired) return error;
+  if (signInExpired || FREE_LIMIT_RESET_KEYS.some((key) => sourceTextValues(error, key) !== null)) return error;
   if (matchingSourceKeys(error).some((key) => CLAUDE_FOLDER_FAILURE_KEYS.includes(key)))
     return sourceText("error.provider.signInExpired", { provider: agentProviderName("claude") });
   const poolProvider = poolSignInProvider(error);
@@ -95,6 +100,7 @@ export interface InboundMessage {
   files: InboundFile[];
   authorRoleIds?: readonly string[] | null;
   replyTo?: InboundQuote | null;
+  quotedMessageId?: string;
 }
 
 interface InboundQuote {
@@ -104,6 +110,7 @@ interface InboundQuote {
   sentAt: string;
   messageId?: string;
   files?: InboundFile[];
+  ownPost?: boolean;
 }
 
 interface InboundActionBase {
@@ -242,6 +249,7 @@ export interface MessagingAdapter {
     filter?: HistoryFilter,
   ): Effect.Effect<RecentMessages, MessagingAdapterError>;
   download(file: InboundFile, destination: string, maxBytes: number): Effect.Effect<void, MessagingAdapterError>;
+  messageWithFiles?(messageId: string): Effect.Effect<ContextEntry | null, MessagingAdapterError>;
   authorName(userId: string): Effect.Effect<string, MessagingAdapterError>;
   placeName(platformChannelId: string): Effect.Effect<string, MessagingAdapterError>;
   places(): Effect.Effect<MessagingPlaces, MessagingAdapterError>;
@@ -331,6 +339,10 @@ export class TelegramCallError extends Error {
     return this.message === TELEGRAM_NO_TOPIC ? "no_topic" : null;
   }
 }
+
+export const WhatsAppSentIds = Context.Reference<string[] | null>("openbot/WhatsAppSentIds", {
+  defaultValue: () => null,
+});
 
 export const WhatsAppPostNeedsConfirmation = Context.Reference<boolean>("openbot/WhatsAppPostNeedsConfirmation", {
   defaultValue: () => false,

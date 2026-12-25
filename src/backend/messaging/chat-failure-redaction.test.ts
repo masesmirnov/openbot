@@ -1,4 +1,6 @@
+import { TRANSLATED_LOCALES } from "@openbot/i18n/locale";
 import { sourceText } from "@openbot/i18n/source";
+import { localizeSourceText } from "@openbot/i18n/source-languages";
 import { describe, expect, it } from "vitest";
 import { chatFailureReason } from "./messaging-types";
 import { isOtherOpenBotPost } from "./whatsapp/whatsapp-loop-guard";
@@ -57,5 +59,23 @@ describe("isOtherOpenBotPost for a stall post", () => {
 
   it("keeps a person's own message about a stall as a request", () => {
     expect(isOtherOpenBotPost("My Lab stopped responding again, can you check?")).toBe(false);
+  });
+});
+
+describe("the free OpenCode limit with a reset time", () => {
+  const minutes = (count: number) => sourceText("error.provider.opencodeFreeLimitResetMinutes", { count });
+  const hours = (count: number) => sourceText("error.provider.opencodeFreeLimitResetHours", { count });
+
+  it("posts the reset time, and no text that a provider adds", () => {
+    for (const text of [minutes(1), minutes(40), hours(2), hours(168)]) {
+      expect(chatFailureReason(text)).toBe(text);
+      expect(chatFailureReason(`${text} /home/ana`)).toBeNull();
+    }
+  });
+
+  it("finds the post of another OpenBot in each language", () => {
+    for (const locale of TRANSLATED_LOCALES)
+      for (const text of [minutes(1), minutes(2), minutes(5), minutes(21), minutes(40), hours(2), hours(3), hours(100)])
+        expect(isOtherOpenBotPost(localizeSourceText(text, locale)), `${locale}: ${text}`).toBe(true);
   });
 });

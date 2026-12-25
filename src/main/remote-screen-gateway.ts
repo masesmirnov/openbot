@@ -34,6 +34,7 @@ import {
 } from "./remote-desktop-runtime-artifact";
 import { remoteDesktopStreamWatchScript } from "./remote-desktop-stream-watch";
 import { RemoteWorkflowError, remoteCall } from "./remote-service-effects";
+import { refuseViewerRequest } from "./remote-viewer-refusal";
 import {
   RemoteRuntimeStartError,
   type RemoteRuntimeStartStage,
@@ -750,9 +751,11 @@ export class RemoteScreenGateway {
           url.pathname,
         ) ?? [];
       const session = sessionId === undefined ? null : this.#sessions.get(sessionId);
-      if (!session || route === undefined) return sendText(response, 404, "Remote session not found.");
+      if (!session || route === undefined)
+        return refuseViewerRequest(request, response, url.pathname, 404, "Remote session not found.");
       if (request.method === "GET" && route === "viewer") {
-        if (!this.#runtimeState) return sendText(response, 503, "Moonlight runtime is unavailable.");
+        if (!this.#runtimeState)
+          return refuseViewerRequest(request, response, url.pathname, 503, "Moonlight runtime is unavailable.");
         return sendViewer(response, session.snapshot.id, session.streamerSlot, this.#runtimeState);
       }
       if (request.method === "POST" && route === "viewer-state") {
@@ -819,7 +822,8 @@ export class RemoteScreenGateway {
         response.end();
         return;
       }
-      if (!this.#viewerAuthorized(request, session)) return sendText(response, 401, "Remote viewer is not authorized.");
+      if (!this.#viewerAuthorized(request, session))
+        return refuseViewerRequest(request, response, url.pathname, 401, "Remote viewer is not authorized.");
       if (!session.clientSocket && session.viewerAbsenceTimer) this.#closeWhenViewerStaysAway(session);
       if (!route.startsWith("moonlight")) return sendText(response, 404, "Remote route not found.");
       const upstreamPath = route.slice("moonlight".length) || "/";
@@ -1214,7 +1218,9 @@ export class RemoteScreenGateway {
     upstreamPath: string,
     search: string,
   ): Effect.fn.Return<void, RemoteWorkflowError> {
-    if (!this.#runtimeState) return sendText(response, 503, "Moonlight runtime is unavailable.");
+    const viewerPath = `${TEAM_API_ROUTES.remoteScreen.session(session.snapshot.id)}/moonlight${upstreamPath}`;
+    if (!this.#runtimeState)
+      return refuseViewerRequest(request, response, viewerPath, 503, "Moonlight runtime is unavailable.");
     if (upstreamPath === "/config.js") {
       response.writeHead(200, { "Content-Type": "text/javascript", "Cache-Control": "no-store" });
       response.end(
@@ -1290,7 +1296,7 @@ export class RemoteScreenGateway {
         },
       );
       upstream.once("error", () => {
-        sendText(response, 502, "Moonlight runtime request failed.");
+        refuseViewerRequest(request, response, viewerPath, 502, "Moonlight runtime request failed.");
         resolve();
       });
       const closed = () => {

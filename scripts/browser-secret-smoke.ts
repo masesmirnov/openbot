@@ -8,6 +8,7 @@ import { runCauseEffect } from "../src/backend/effect-boundary";
 import type { DynamicToolCallParams } from "../src/backend/protocol";
 import { bitwardenLoginFixture, runBitwardenBrowserSmoke } from "./bitwarden-browser-smoke";
 import { waitForPresentedFrame } from "./browser-smoke-frames";
+import type { SecretPart } from "./browser-smoke-tasks";
 
 const FRAME_HOSTS = ["login.openbot.test", "login.other-site.test"];
 const FRAME_PASSWORD = "fixture-frame-password-201938";
@@ -872,6 +873,109 @@ async function runRecordingScenario(browser: BrowserHost, downloadsRoot: string)
   if (!passed) throw new Error(`A recording before a password was wrong: ${JSON.stringify(results)}`);
 }
 
+const TRANSLATED_CODE_FIELDS = [
+  ["pt", "Código de verificação", "Introduza o código da sua app de autenticação.", true],
+  ["pt-short", "Insira o código", "Abra o aplicativo de autenticação.", true],
+  ["pt-spotify", "Insira o código do app de autenticação", "", true],
+  ["es", "Introduzca su código", "Abre tu aplicación de autenticación.", true],
+  ["fr", "Saisir le code", "Ouvrez votre application d’authentification.", true],
+  ["it", "Inserisci il codice", "Apri l’app di autenticazione.", true],
+  ["de", "Bestätigungscode", "Öffnen Sie Ihre Authentifizierungs-App.", true],
+  ["de-tan", "TAN", "Öffnen Sie Ihre Authenticator-App.", true],
+  ["nl", "Verificatiecode", "Open je authenticatie-app.", true],
+  ["pl", "Wpisz kod", "Otwórz aplikację uwierzytelniającą.", true],
+  ["tr", "Kodu girin", "Kimlik doğrulama uygulamasını açın.", true],
+  ["id", "Masukkan kode", "Buka aplikasi autentikasi.", true],
+  ["ru", "Введите код", "Откройте приложение для аутентификации.", true],
+  ["ar", "أدخل الرمز", "افتح تطبيق المصادقة.", true],
+  ["he", "הזן קוד", "פתח את אפליקציית האימות.", true],
+  ["th", "รหัส", "เปิดแอปยืนยันตัวตน", true],
+  ["ja", "コードを入力", "認証アプリを開いてください。", true],
+  ["ko", "코드 입력", "Google OTP 앱을 여세요.", true],
+  ["zh", "请输入 6 位验证码", "请输入谷歌验证器中的 6 位验证码", true],
+  ["zh-hant", "輸入驗證碼", "開啟驗證器應用程式。", true],
+  ["ja-google", "コードを入力", "Google 認証システム アプリを開いてください。", true],
+  ["ja-google-joined", "コードを入力", "Google認証システムのコードを入力", true],
+  ["tr-verifier", "Kodu girin", "Doğrulayıcı uygulamanızı açın.", true],
+  ["pt-no-app", "Código de verificação", "Digite o código.", false],
+  ["pt-email", "Código", "Enviamos um e-mail. Ou use o app de autenticação.", false],
+  ["pt-sms", "Código", "Enviamos uma mensagem de texto. Ou use o app de autenticação.", false],
+  ["es-email", "Código", "Revisa tu correo. O usa tu aplicación de autenticación.", false],
+  ["zh-sms", "验证码", "短信已发送。或使用身份验证器。", false],
+  ["ko-email", "코드 입력", "이메일을 확인하세요. 또는 인증 앱을 사용하세요.", false],
+  ["nl-email", "Code", "We hebben een code naar je e-mailadres gestuurd. Of gebruik je authenticatie-app.", false],
+  ["nl-sms", "Code", "Je krijgt een smsje. Of gebruik je authenticatie-app.", false],
+  ["pl-email", "Wpisz kod", "Kod wysłano e-mailem. Lub otwórz aplikację uwierzytelniającą.", false],
+  ["de-mail", "Code", "Wir haben den Code per Mail gesendet. Oder Authentifizierungs-App öffnen.", false],
+  ["fr-mail", "Code", "Code envoyé par mail. Ou utilisez votre application d’authentification.", false],
+  ["tr-mail", "Kodu girin", "Kodu mail adresinize gönderdik. Veya kimlik doğrulama uygulamasını açın.", false],
+  ["ja-text", "コード", "テキスト メッセージでコードを送信しました。または認証アプリを使用", false],
+  ["ja-system", "コード", "認証システムの確認です。", false],
+  ["ar-text", "الرمز", "أرسلنا الرمز في الرسالة النصية. أو استخدم تطبيق المصادقة.", false],
+  ["ar-texts", "الرمز", "نرسل الرمز عبر الرسائل النصية. أو استخدم تطبيق المصادقة.", false],
+  ["he-texts", "קוד", "שלחנו הודעות טקסט. או פתח את אפליקציית האימות.", false],
+  ["he-verb", "קוד", "אנחנו מאמתים את זהותך. שלחנו קוד למספר שלך", false],
+  ["tr-text", "Kodu girin", "Metin mesajı gönderdik. Veya kimlik doğrulama uygulamasını açın.", false],
+  ["pl-post", "Wpisz kod", "Kod wysłano pocztą elektroniczną. Lub otwórz aplikację uwierzytelniającą.", false],
+  ["pl-verb", "Wpisz kod", "Ta aplikacja uwierzytelnia użytkowników.", false],
+  ["pt-post", "Código", "Enviámos o código por correio electrónico. Ou use a app de autenticação.", false],
+  ["ru-mail", "Введите код", "Код отправлен на ваш имейл. Или откройте приложение для аутентификации.", false],
+  ["fr-text", "Code", "Code envoyé par texto. Ou utilisez votre application d’authentification.", false],
+  ["zh-hant-text", "輸入驗證碼", "已傳送文字訊息。或開啟驗證器應用程式。", false],
+  ["fr-backup", "Code de sauvegarde", "Sans votre application d’authentification ?", false],
+  ["es-backup", "Código de copia de seguridad", "¿Sin tu aplicación de autenticación?", false],
+  ["es-alternative", "Código alternativo", "¿Sin tu aplicación de autenticación?", false],
+  ["pt-alternative", "Código alternativo", "Sem o app de autenticação?", false],
+  ["nl-backup", "Back-up code", "Zonder je authenticatie-app?", false],
+  ["pl-emergency", "Kod awaryjny", "Bez aplikacji uwierzytelniającej?", false],
+  ["ru-spare", "Запасной код", "Нет приложения для аутентификации?", false],
+  ["ru-emergency", "Аварийный код", "Нет приложения для аутентификации?", false],
+  ["ar-restore", "رمز الاستعادة", "بدون تطبيق المصادقة؟", false],
+  ["zh-emergency", "应急代码", "没有身份验证器？", false],
+  ["pt-recovery", "Código de recuperação", "Sem o app de autenticação?", false],
+  ["de-recovery", "Wiederherstellung: Sicherheitscode", "Ohne Authentifizierungs-App?", false],
+  ["ja-backup", "バックアップコード", "認証アプリを使えない場合", false],
+  ["pt-comment", "Comentário", "Abra o aplicativo de autenticação.", false],
+] as const;
+
+async function runTranslatedCodeFieldScenario(browser: BrowserHost): Promise<void> {
+  const tab = await runCauseEffect(
+    browser.open("https://authentication.openbot.test/translated-codes", "secret-thread", "secret-agent"),
+  );
+  const fields: Record<string, boolean> = {};
+  try {
+    for (const [index, [id]] of TRANSLATED_CODE_FIELDS.entries()) {
+      const handoff = await runCauseEffect(
+        browser.prepareSecret({
+          namespace: "openbot_browser",
+          tool: "submit_secret",
+          threadId: "secret-thread",
+          ownerAgentId: "secret-agent",
+          turnId: "secret-turn",
+          callId: `translated-code-${id}`,
+          arguments: {
+            tabId: tab.id,
+            method: "authenticator",
+            targets: [{ kind: "css", selector: `#field-${index}` }],
+            submission: "enter",
+          },
+        }),
+      );
+      handoff.cancel();
+      fields[id] = handoff.vaultFillable;
+    }
+  } finally {
+    await runCauseEffect(browser.close(tab.id));
+  }
+  await mkdir(".openbot-build", { recursive: true });
+  const wrong = TRANSLATED_CODE_FIELDS.filter(([id, , , fillable]) => fields[id] !== fillable).map(([id]) => id);
+  await writeFile(
+    ".openbot-build/browser-secret-translated-codes.json",
+    JSON.stringify({ status: wrong.length === 0 ? "passed" : "issues_found", wrong, fields }, null, 2),
+  );
+  if (wrong.length > 0) throw new Error(`Translated code fields were classified wrongly: ${wrong.join(", ")}.`);
+}
+
 async function runNewPasswordFieldScenario(browser: BrowserHost): Promise<void> {
   const newPasswordTab = await runCauseEffect(
     browser.open("https://authentication.openbot.test/new-password", "secret-thread", "secret-agent"),
@@ -923,7 +1027,9 @@ export async function runSecretHandoffScenario(
   browser: BrowserHost,
   localOrigin: string,
   downloadsRoot?: string,
+  part?: SecretPart,
 ): Promise<void> {
+  const runs = (name: SecretPart) => part === undefined || part === name;
   const seed = await runCauseEffect(browser.open(localOrigin, "secret-thread", "secret-agent"));
   const seedContents = webContents.getAllWebContents().find((contents) => contents.getURL() === seed.url);
   if (!seedContents) throw new Error("Missing authentication fixture session.");
@@ -1058,6 +1164,14 @@ export async function runSecretHandoffScenario(
         </body>`,
         { headers: { "Content-Type": "text/html" } },
       );
+    if (url.pathname === "/translated-codes")
+      return new Response(
+        `<!doctype html><meta charset="utf-8"><body>${TRANSLATED_CODE_FIELDS.map(
+          ([, label, text], index) =>
+            `<form><p>${text}</p><label>${label}<input id="field-${index}" type="text" autocomplete="off"></label></form>`,
+        ).join("")}</body>`,
+        { headers: { "Content-Type": "text/html; charset=utf-8" } },
+      );
     if (url.pathname === "/signup")
       return new Response(
         `<!doctype html><body>
@@ -1118,6 +1232,10 @@ export async function runSecretHandoffScenario(
       <form><input id="userid" type="number" placeholder="••••••"><label for="userid">External TOTP</label></form>
       <div><h3>Two-factor authentication</h3><p>Please enter your two-factor authentication code.</p><form><label for="twofa_code">Code</label><input id="twofa_code" name="twofa_code" type="text" autocomplete="off"></form></div>
       <form><label>Code<input id="twofa-sms-code" name="twofa_sms_code" type="text"></label></form>
+      <form><h1>Enter your code</h1><p>Enter the code generated by your authenticator app.</p><input id="floatingLabelInput5" name="floatingLabelInput5" type="text"><label for="floatingLabelInput5">Code</label></form>
+      <form><p>Enter the code generated by your authenticator app.</p><input id="floatingLabelInput6" name="floatingLabelInput6" type="text"><label for="floatingLabelInput6">Recovery code</label></form>
+      <form><input id="floatingLabelInput7" name="floatingLabelInput7" type="text"><label for="floatingLabelInput7">Authenticator label</label></form>
+      <form><p>We emailed you a code.</p><input id="floatingLabelInput8" name="floatingLabelInput8" type="text"><label for="floatingLabelInput8">Code</label></form>
       <form><p>Open your Google Authenticator app.</p><label>Enter code<input id="answer" name="answer" type="text"></label><label>Promo code<input id="promo-code" type="text"></label></form>
       <form><script>const totpEnabled = true;</script><p hidden>Authenticator</p><label>Enter code<input id="plain-form-code" type="text"></label></form>
       <div><h2>Enter security code</h2><p>Go to your authentication app. Enter the 6-digit code from the app.</p><input id="page-code" aria-label="Code" type="text"><button type="button">Continue</button></div>
@@ -1147,8 +1265,21 @@ export async function runSecretHandoffScenario(
   });
   await runCauseEffect(browser.close(seed.id));
   try {
-    await runStayedCodeScenario(browser);
-    await runCaptchaAfterPasswordScenario(browser);
+    if (runs("captcha")) {
+      await runTranslatedCodeFieldScenario(browser);
+      await runStayedCodeScenario(browser);
+      await runCaptchaAfterPasswordScenario(browser);
+    }
+    if (downloadsRoot && runs("recording")) await runRecordingScenario(browser, downloadsRoot);
+    if (runs("passcode")) await runPasscodeSignsInCase(browser);
+    if (runs("stuck-submit")) await runStuckSubmitScenario(browser);
+    if (runs("sign-in-pages")) {
+      await runLiveViewScenario(browser);
+      await runFrameScenario(browser);
+      await runHashSignInScenario(browser);
+      await runNewPasswordFieldScenario(browser);
+    }
+    if (!runs("forms")) return;
     await runBitwardenBrowserSmoke(browser);
     for (const [method, path] of [
       ["password", "login"],
@@ -1210,8 +1341,6 @@ export async function runSecretHandoffScenario(
         await runCauseEffect(browser.close(tab.id));
       }
     }
-    if (downloadsRoot) await runRecordingScenario(browser, downloadsRoot);
-    await runPasscodeSignsInCase(browser);
     for (const { selector, submission, vault } of [
       { selector: "#real-password", submission: "enter", vault: true },
       { selector: "#real-password", submission: "click", vault: true },
@@ -1455,6 +1584,10 @@ export async function runSecretHandoffScenario(
         ["#page-code", true],
         ["#twofa_code", true],
         ["#twofa-sms-code", false],
+        ["#floatingLabelInput5", true],
+        ["#floatingLabelInput6", false],
+        ["#floatingLabelInput7", false],
+        ["#floatingLabelInput8", false],
         ["#heading-code", true],
         ["#dialog-code", true],
         ["#plain-dialog-code", false],
@@ -2140,11 +2273,6 @@ export async function runSecretHandoffScenario(
     await writeFile(".openbot-build/browser-secret-ended-fill.json", JSON.stringify(lostReport, null, 2));
     if (lostReport.status !== "passed")
       throw new Error(`A tab stayed locked after its saved login ended: ${JSON.stringify(lostReport)}`);
-    await runLiveViewScenario(browser);
-    await runFrameScenario(browser);
-    await runStuckSubmitScenario(browser);
-    await runHashSignInScenario(browser);
-    await runNewPasswordFieldScenario(browser);
     process.stdout.write("BrowserHost: secure password, OTP and authenticator handoff passed.\n");
   } finally {
     protocol.unhandle("https");

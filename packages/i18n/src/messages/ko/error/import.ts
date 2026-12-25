@@ -50,6 +50,7 @@ export const messages = {
   },
   "error.import.onlyFullPaths":
     "내보내기의 모든 파일 이름이 컴퓨터의 전체 경로라서 아무것도 가져올 수 없어요. OpenBot 내보내기 에이전트로 다시 내보내 주세요.",
+  "error.import.transferChannelThreadsLeftOut": "{name}의 스레드는 옮기지 않아요. 메인 채팅만 옮겨요.",
   "error.import.transferFoldersLeftOut": "node_modules, .venv, .git 같은 폴더는 워크스페이스 파일에서 제외돼요.",
   "error.import.empty": "내보내기 파일이 비어 있어요.",
   "error.import.remoteZipTooLarge": "참여 중인 서버로 가져오려면 내보내기 파일이 100 MB 이하의 .zip이어야 해요.",
@@ -89,8 +90,12 @@ export const messages = {
   "error.import.transferModelMissing":
     '{name}: 모델 "{model}"을(를) 아직 여기서 사용할 수 없어서 에이전트가 기본 모델을 사용해요. 제공자가 준비되면 모델을 다시 선택해 주세요.',
   "error.import.transferSettingSkipped": "{name}을(를) 가져오지 않았어요. {reason}",
+  "error.import.transferRoutineModelMissing":
+    '{name}: 루틴 "{routine}"의 모델 "{model}"을(를) 아직 여기서 사용할 수 없어서 에이전트의 모델을 사용해요.',
   "error.import.transferRunsSkipped": '{name}: 루틴 "{routine}"의 실행 기록은 가져오지 않아요.',
   "error.import.transferSharedSkillsSkipped": "공유 스킬을 읽을 수 없어서 파일에 포함되지 않았어요.",
+  "error.import.transferThreadModelMissing":
+    '{name}: 스레드 "{thread}"의 모델 "{model}"을(를) 아직 여기서 사용할 수 없어서 에이전트의 모델을 사용해요.',
   "error.import.transferSharedSkillsNotAdded": "파일의 공유 스킬을 이 서버에 추가할 수 없었어요.",
   "error.import.transferMemberPreferencesSkipped": {
     other: "멤버 {count}명의 선택을 저장할 수 없었어요.",

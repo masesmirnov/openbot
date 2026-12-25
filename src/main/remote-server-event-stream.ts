@@ -9,6 +9,7 @@ import type {
 import { decodeRecord } from "@openbot/contracts/ipc-decoding";
 import { isString } from "@openbot/contracts/runtime-values";
 import { TEAM_API_ROUTES } from "@openbot/contracts/team-api-routes";
+import type { AgentTaskConversationChangeEvent } from "@openbot/contracts/team-protocol/agent-task-conversation-changes-v1";
 import { addAttachmentDimensions } from "@openbot/contracts/team-protocol/attachment-dimensions-v1";
 import type { ClientComputerEvent } from "@openbot/contracts/team-protocol/client-computer-v1";
 import {
@@ -43,6 +44,7 @@ import {
   type SyncClientMessage,
   type SyncServerMessage,
 } from "@openbot/contracts/team-protocol/sync-v1";
+import { addRecipientThreads, TEAMMATE_THREADS_CAPABILITY } from "@openbot/contracts/team-protocol/teammate-threads-v1";
 import {
   addUiBlockAdminActions,
   TEAM_UI_BLOCK_ADMIN_ACTIONS_CAPABILITY,
@@ -112,7 +114,11 @@ export interface RemoteEventConnectionSink {
 
 export interface RemoteEventAgentState {
   refreshAgentState(serverId: string): Effect.Effect<void, RemoteWorkflowError>;
-  forward(serverId: string, event: AgentEvent, bufferedLive?: boolean): Effect.Effect<void, RemoteWorkflowError>;
+  forward(
+    serverId: string,
+    event: AgentEvent | AgentTaskConversationChangeEvent,
+    bufferedLive?: boolean,
+  ): Effect.Effect<void, RemoteWorkflowError>;
 }
 
 export interface RemoteEventLiveTransport {
@@ -652,7 +658,7 @@ export class RemoteEventStream {
         !!this.#appVersion && supportsQueueWelcome(compatibility.negotiatedProtocol, compatibility.capabilities);
       const socket = yield* remoteDecode(() => new WebSocket(eventsUrl, socketProtocols));
       let agentEventsReady = false;
-      const bufferedAgentEvents: AgentEvent[] = [];
+      const bufferedAgentEvents: (AgentEvent | AgentTaskConversationChangeEvent)[] = [];
       const abort = () => socket.close(1000, "Client stopped");
       controller.signal.addEventListener("abort", abort, {
         once: true,
@@ -746,6 +752,7 @@ export class RemoteEventStream {
             if (this.#advertises(serverId, TEAM_PROMPT_DETAIL_CAPABILITY)) addPromptQuestionDetails(event, value);
             if (this.#advertises(serverId, TEAM_PROMPT_CLOSE_REASON_CAPABILITY)) addPromptCloseReasons(event, value);
             if (this.#advertises(serverId, TEAM_PROMPT_ANSWERED_BY_CAPABILITY)) addPromptAnsweringAgents(event, value);
+            if (this.#advertises(serverId, TEAMMATE_THREADS_CAPABILITY)) addRecipientThreads(event, value);
             if (this.#advertises(serverId, TEAM_UI_BLOCK_ADMIN_ACTIONS_CAPABILITY))
               addUiBlockAdminActions(event, value);
             if (this.#advertises(serverId, TEAM_UI_BLOCK_ARCHIVE_THREADS_CAPABILITY))

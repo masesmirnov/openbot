@@ -147,6 +147,7 @@ export const messages = {
   "mobile.workflow.step.gone": "Bu adım artık iş akışında yok.",
   "mobile.workflow.step.agent": "Ajan",
   "mobile.workflow.step.agentHint": "Ajan, görevi önceki adımın çıktısıyla yapar.",
+  "mobile.workflow.step.runInThread": "Ayrı bir dizide çalıştır",
   "mobile.workflow.step.noAgents": "Bu sunucuda kullanabileceğiniz ajan yok.",
   "mobile.workflow.step.task": "Görev",
   "mobile.workflow.step.model": "Model",
@@ -242,6 +243,9 @@ export const messages = {
   "mobile.workflow.run.hideOutput": "Çıktıyı gizle",
   "mobile.workflow.run.answerYes": "Yanıt: evet",
   "mobile.workflow.run.answerNo": "Yanıt: hayır",
+  "mobile.workflow.run.startWaitRetry": "{provider} başlamadı. OpenBot yeniden deneyecek: {time}.",
+  "mobile.workflow.run.startWaitNotReady":
+    "{provider} hazır değil. Bu adım, {provider} hazır olduğunda başlar. Kontrol etmek için OpenBot'u çalıştıran bilgisayarda Sağlayıcılar sayfasını açın.",
   "mobile.workflow.run.inputShortened": "Girdi çok uzundu. Bu adım girdinin tamamını almadı.",
   "mobile.workflow.run.approve": "Onayla",
   "mobile.workflow.run.decline": "Reddet",

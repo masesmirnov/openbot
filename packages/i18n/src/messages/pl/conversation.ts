@@ -107,6 +107,11 @@ export const messages = {
   "conversation.threads.toSide": "Otwórz obok czatu",
   "conversation.threads.toChat": "Otwórz w czacie",
   "conversation.threads.archive": "Archiwizuj",
+  "conversation.threads.archiveFinished.title": "Archiwizuj zakończone wątki",
+  "conversation.threads.archiveFinished.day": "Starsze niż 1 dzień",
+  "conversation.threads.archiveFinished.threeDays": "Starsze niż 3 dni",
+  "conversation.threads.archiveFinished.week": "Starsze niż 1 tydzień",
+  "conversation.threads.archiveFinished.all": "Wszystkie zakończone",
   "conversation.threads.archiveCard.done": {
     one: "Zarchiwizowano {count} wątek",
     few: "Zarchiwizowano {count} wątki",
@@ -160,8 +165,10 @@ export const messages = {
   "conversation.sidePanel.pane.settings": "Ustawienia agenta",
   "conversation.sidePanel.pane.question": "Pytanie poboczne",
   "conversation.sidePanel.pane.subagent": "Subagent",
+  "conversation.sidePanel.pane.teammate": "Wątek współpracownika",
   "conversation.sideQuestion.emptyTitle": "Zapytaj o ten czat",
-  "conversation.sideQuestion.emptyBody": "{name} czyta ten czat, aby odpowiedzieć. Nic stąd nie trafia do czatu.",
+  "conversation.sideQuestion.emptyBody":
+    "{name} czyta ten czat, aby odpowiedzieć. Nic stąd nie trafia do czatu. Te pytania i odpowiedzi są tymczasowe i OpenBot ich nie zapisuje. Aby zachować odpowiedź, zadaj pytanie w wątku.",
   "conversation.sideQuestion.messages": "Wiadomości pytania pobocznego",
   "conversation.sideQuestion.placeholder": "Zadaj pytanie poboczne",
   "conversation.sideQuestion.send": "Wyślij pytanie poboczne",

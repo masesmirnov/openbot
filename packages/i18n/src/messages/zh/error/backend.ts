@@ -85,6 +85,9 @@ export const messages = {
     "压缩此对话超时，因此 OpenBot 已停止它。对话没有变化。等待中的消息现在会发送给智能体。",
   "error.backend.providerModelAtCapacity":
     "该模型已满载。提供方会在几分钟后重试。要立即继续，请停止本轮并选择其他模型。",
+  "error.backend.providerModelRerouted": "OpenAI 使用 {toModel} 而不是 {fromModel} 进行了回复。你的助手设置没有改变。",
+  "error.backend.providerModelReroutedCyber":
+    "OpenAI 将该账号标记为可能存在高风险网络安全活动，因此使用 {toModel} 而不是 {fromModel} 进行了回复。要再次使用所选模型，请在 OpenAI 验证该账号。",
   "error.backend.providerRetrying":
     "提供方已 {attempts} 次未能完成这个请求，正在重试。如果智能体没有继续，请停止本轮。",
   "error.backend.providerRetryingNetwork":
@@ -100,6 +103,7 @@ export const messages = {
   "error.backend.providerRetryingLargeContext":
     "提供方已 {attempts} 次未能完成这个请求，正在重试。这个聊天占用模型上下文窗口的 {percent}%。如果智能体没有继续，请停止本轮：OpenBot 会在下一条消息前压缩聊天。",
   "error.backend.sharedDataUnavailable": "暂时无法使用共享数据。",
+  "error.backend.sharedTableMissing": "此表已不存在。",
   "error.backend.shuttingDown": "OpenBot 即将关闭。",
   "error.backend.channelUnconfirmedStart": "该频道有一项尚未确认启动的分配。请先确认其结果，再删除频道。",
   "error.backend.channelNotFound": "找不到该频道。",
@@ -132,6 +136,7 @@ export const messages = {
   "error.backend.channelTaskStopped": "已停止。请继续或重新分派该任务。",
   "error.backend.channelSteerUnconfirmed":
     "智能体没有确认收到你的新消息。请查看它的最后一条回复，然后继续或重新分派该任务。",
+  "error.backend.channelTaskUnconfirmed": "上一次运行没有确认的结果。继续之前，请检查它完成的工作。",
   "error.backend.channelRoutingUnreadable": "负责人无法分派这条消息。请将其分派给一位成员。",
   "error.backend.channelRoutingFailed": "路由失败。请选择一位成员，或重试。",
   "error.backend.channelLeadTimedOut": "频道负责人未能及时响应。请选择一位成员，或重试。",
@@ -332,6 +337,8 @@ export const messages = {
     "OpenBot 找不到 Paper。请在运行 OpenBot 的计算机上安装 Paper Desktop。启动 Paper Desktop，打开一个文件，然后重新连接。也可以连接 Paper Cloud 应用，它无需 Paper Desktop 即可使用。",
   "error.backend.mcpProviderLimit":
     "此智能体只能使用有限数量的 MCP 服务器。要使用此服务器，请关闭智能体不需要的 MCP 服务器。",
+  "error.backend.mcpWorkingDirectoryConfined":
+    "“仅工作区”智能体无法在工作目录中启动 MCP 服务器。请清空该服务器的工作目录，或在智能体设置中选择完全访问。",
   "error.backend.mcpRegistrationRefused":
     "该登录服务器暂不接受 OpenBot 作为应用。这不是你的账户的问题。请用其他方式连接，例如本地 MCP 服务器。",
   "error.backend.mcpRegistrationUnavailable":
@@ -351,17 +358,23 @@ export const messages = {
   "error.backend.mcpSignInOtherAddress": "此服务器只能在 {url} 登录。请将 URL 改为此地址，然后重新登录。",
   "error.backend.mcpSignInCancelled": "已取消登录。",
   "error.backend.mcpSignInTimedOut": "没有在浏览器中完成登录。",
+  "error.backend.mcpSignInReturnTaken":
+    "此电脑上的另一个程序阻止了从登录页面返回。请关闭其他 OpenBot 副本，重新启动 OpenBot，然后重新登录。你也可以通过 OpenBot 手机应用或 openbot.run/app 登录。",
   "error.backend.mcpSignInRefused": "登录页面拒绝了访问。请重新登录。",
   "error.backend.mcpSignInResponseTimedOut": "登录响应未能及时到达。",
   "error.backend.mcpSignInMetadataUnreadable": "OpenBot 无法读取此服务器的登录信息。请检查服务器地址后重试。",
   "error.backend.mcpSignInAnswerUnreadable":
     "登录服务器发送了 OpenBot 无法读取的响应。如果该服务为你提供了 API 密钥或令牌，请将其添加到该服务器的设置中，然后重新测试连接。",
+  "error.backend.mcpSignInMetadataInvalid":
+    "该服务器发送了 OpenBot 无法使用的登录信息。服务器可能不知道自己的地址：请在运行该服务器的应用中设置它的 URL，然后重新登录。或者，如果该服务为你提供了 API 密钥或令牌，请将其添加到“请求头”中，然后重新测试连接。",
   "error.backend.mcpServerExited": "该服务器在响应之前就停止了。请在终端中运行该命令，查看它的错误。",
   "error.backend.mcpServerExitedWithOutput": "服务器在响应之前就停止了。它输出了：{detail}",
   "error.backend.mcpServerExitedWithCode": "服务器以退出代码 {code} 在响应之前就停止了。它输出了：{detail}",
   "error.backend.mcpServerExitedSilentlyWithCode":
     "服务器以退出代码 {code} 在响应之前就停止了，并且没有输出错误文本。OpenBot 启动它时使用的环境变量比终端少，也不在终端所在的文件夹中启动。如果它需要某个变量（例如 API 密钥），请在“环境变量传递”中添加该变量名：服务器会从运行 OpenBot 的电脑获取其值。如果它从某个文件夹读取文件，请将“工作文件夹”设为该文件夹：这样只有 Claude 和 Codex 智能体能使用此服务器。",
   "error.backend.mcpServerDownloadFailed": "服务器没有启动，因为下载失败。请检查网络连接，然后重试。",
+  "error.backend.mcpServerCaFileUnusable":
+    "服务器没有启动，因为证书文件 {path} 不存在或无效。请在运行 OpenBot 的电脑的主文件夹中，修改或删除 .npmrc 或 .bunfig.toml 文件里的 cafile 行，然后重试。",
   "error.backend.mcpServerFailedToStart": "服务器没有启动：{reason}",
   "error.backend.mcpServerProgramMissing":
     "OpenBot 无法启动 MCP 服务器 {name}，因为运行 OpenBot 的电脑上没有安装它的程序。请在那台电脑上安装提供 {name} 的应用，或在 市场、应用 中关闭 {name}。",
@@ -385,12 +398,26 @@ export const messages = {
     "{provider} 无法启动 MCP 服务器 {name}。请在 市场、应用 中打开 {name} 并选择“测试连接”查看原因。",
   "error.backend.mcpServerFailedInProvider":
     "{provider} 无法启动 MCP 服务器 {name}，{provider} 无法使用它的工具。{provider} 会自行启动服务器，因此 OpenBot 中的连接测试可能会成功。请开始新的聊天后再试一次。",
+  "error.backend.mcpServerRateLimitedInProvider":
+    "{provider} 无法启动 MCP 服务器 {name}，因为服务器收到的请求过多。请等几分钟，然后开始新的聊天再试一次。",
   "error.backend.mcpServerTimedOutInProvider":
     "{provider} 无法启动 MCP 服务器 {name}，因为服务器没有及时响应。请开始新的聊天后再试一次。",
   "error.backend.mcpServerUnavailableInProvider":
     "{provider} 无法启动 MCP 服务器 {name}，因为服务器现在不可用。请等几分钟，然后开始新的聊天再试一次。",
   "error.backend.mcpServerUnreachableInProvider":
     "{provider} 无法连接到 MCP 服务器 {name}。请在 市场、应用 中打开 {name}，确认地址正确并且服务器正在运行。然后开始新的聊天再试一次。",
+  "error.backend.mcpServerProgramNotFoundForProvider":
+    "{provider} 无法启动 MCP 服务器 {name}，因为 OpenBot 找不到它的程序。请开始新的对话后重试。如果仍无法启动，请在 市场、应用 中打开 {name}，选择“编辑”，然后检查它的命令。",
+  "error.backend.mcpServerNameConflictForProvider":
+    "{provider} 无法使用 MCP 服务器 {name}，因为另一个 MCP 服务器在 {provider} 中使用了相同的名称。请在 市场、应用 中打开 {name}，选择“编辑”，然后给它换一个名称。",
+  "error.backend.mcpServerWorkingDirectoryForProvider":
+    "{provider} 无法启动 MCP 服务器 {name}，因为 {provider} 无法在工作文件夹中启动服务器。使用其他提供方的智能体仍可使用 {name}。",
+  "error.backend.mcpServerWorkingDirectoryConfinedForProvider":
+    "{provider} 无法启动 MCP 服务器 {name}，因为“仅工作区”智能体无法在工作文件夹中启动 MCP 服务器。请清空 {name} 的工作文件夹，或在智能体设置中选择完全访问。",
+  "error.backend.mcpServerOverLimitForProvider":
+    "{provider} 智能体不会获得 MCP 服务器 {name}，因为它们只能使用有限数量的 MCP 服务器。要使用 {name}，请关闭智能体不需要的 MCP 服务器。",
+  "error.backend.mcpServerConnectionForProvider":
+    "{provider} 无法使用 MCP 服务器 {name}，因为 OpenBot 无法准备它的连接。请重启 OpenBot 后重试。",
   "error.backend.githubToolsNotStarted":
     "{provider} 无法获取 GitHub 工具，因为 GitHub 没有响应。请在 市场、应用 中打开 GitHub，如果它提示，请重新连接。然后开始新的聊天再试一次。",
   "error.backend.computerUseNotStarted":
@@ -531,9 +558,12 @@ export const messages = {
   "error.backend.browserProxyComputerLocalAddress":
     "此配置文件使用的计算机只打开公共网站。它不打开本地网络上的地址，因此页面没有打开。",
   "error.backend.browserCertificateUntrusted": "此网站的安全证书不受信任，因此页面没有打开。",
+  "error.backend.browserPageKeptOpen": "页面保持打开：有未保存的更改。请保存更改，或关闭标签页以放弃更改。",
   "error.backend.browserLowMemory":
     "该服务器内存不足，因此浏览器无法再打开标签页。请关闭一个标签页，或等其他助手完成。",
   "error.backend.browserNoMemory": "该服务器内存几乎耗尽，浏览器现在无法打开标签页。请等其他助手结束后再试。",
+  "error.backend.browserProcessLimit":
+    "浏览器无法运行此页面，可能是因为该服务器已达到 {limit} 个进程和线程的上限。请让服务器所有者提高此上限，例如其容器的进程上限，然后重启 OpenBot。{detail}",
   "error.backend.browserOpenFailed": "打不开 {url}：{reason}",
   "error.backend.popupSecureInput": "安全输入期间会阻止弹出窗口。请完成或取消安全输入，然后在页面上重试。",
   "error.backend.popupUnsupportedType": "不支持此类弹出窗口。请使用页面上的普通链接或登录按钮。",
@@ -551,6 +581,9 @@ export const messages = {
   "error.backend.browserInputProtected": "认证期间，浏览器输入受到保护。",
   "error.backend.browserScreenshotViewportCut":
     "截图无法显示完整的模拟视口，因为浏览器视图在截取时改变了大小。重新截图。",
+  "error.backend.browserTypingValueRefused": "该字段未接受此文本，其值保持不变。请使用格式 {format}。",
+  "error.backend.browserTypingReadOnly": "该字段为只读，其值保持不变。",
+  "error.backend.browserTypingValueChanged": "输入后，页面更改了该值。继续之前，请读取该字段的值。",
   "error.backend.mcpServerHttpCredentials": "该服务器返回了 {status}。请检查 API 密钥或其他凭据。",
   "error.backend.mcpServerHttpUrl": "该服务器返回了 {status}。请检查 URL。链接可能有误、已过期或已被删除。",
   "error.backend.mcpServerTemporaryFailure": "{host} 当前出现问题。请几分钟后再试。",

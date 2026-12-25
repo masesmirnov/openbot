@@ -56,6 +56,7 @@ export function remoteServerSummaries(
         ...(server.licenseRaisesMemberLimit === undefined
           ? {}
           : { licenseRaisesMemberLimit: server.licenseRaisesMemberLimit }),
+        ...(server.planRaisesMemberLimit === undefined ? {} : { planRaisesMemberLimit: server.planRaisesMemberLimit }),
         ...(server.hosted === undefined ? {} : { hosted: server.hosted }),
         ...(server.restartAvailable === undefined ? {} : { restartAvailable: server.restartAvailable }),
         ...(server.storageGb === undefined ? {} : { storageGb: server.storageGb }),

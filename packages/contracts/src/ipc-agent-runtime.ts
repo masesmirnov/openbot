@@ -177,6 +177,15 @@ export interface AgentContextState {
   } | null;
 }
 
+export function contextWindowAssumed(
+  usage: Pick<NonNullable<AgentContextState["usage"]>, "autoCompactAt"> & {
+    nativeManaged?: boolean | undefined;
+    estimated?: boolean | undefined;
+  },
+): boolean {
+  return usage.estimated === true && usage.autoCompactAt === null && !usage.nativeManaged;
+}
+
 function isContextCount(value: unknown): value is number {
   return typeof value === "number" && Number.isFinite(value) && value >= 0;
 }
@@ -246,6 +255,7 @@ export interface AgentRuntimeSnapshot {
   subagentTurns?: Array<{ agentId: string; turnId: string }>;
   backgroundWork?: Array<{ agentId: string; taskId: string | null; since: number }>;
   planSteps?: AgentRuntimePlanStep[];
+  workingAgents?: Array<{ agentId: string }>;
 }
 
 export type AgentFailedModel = AgentModelChoice & { agentId: string };
@@ -371,7 +381,11 @@ export function isAgentRuntimeSnapshot(value: unknown): value is AgentRuntimeSna
     (value.planSteps === undefined ||
       (Array.isArray(value.planSteps) &&
         value.planSteps.length <= INPUT_LIMITS.hostAgents &&
-        value.planSteps.every(isAgentRuntimePlanStep)))
+        value.planSteps.every(isAgentRuntimePlanStep))) &&
+    (value.workingAgents === undefined ||
+      (Array.isArray(value.workingAgents) &&
+        value.workingAgents.length <= INPUT_LIMITS.hostAgents &&
+        value.workingAgents.every((entry) => isDynamicRecord(entry) && isIdentifier(entry.agentId))))
   );
 }
 

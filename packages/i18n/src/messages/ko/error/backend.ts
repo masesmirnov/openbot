@@ -96,6 +96,10 @@ export const messages = {
     "이 채팅의 압축 시간이 너무 오래 걸려 OpenBot이 중지했습니다. 채팅은 변경되지 않았습니다. 대기 중인 메시지가 이제 에이전트로 전송됩니다.",
   "error.backend.providerModelAtCapacity":
     "모델 용량이 가득 찼습니다. 제공업체가 몇 분 후에 다시 시도합니다. 지금 계속하려면 턴을 중지하고 다른 모델을 선택하세요.",
+  "error.backend.providerModelRerouted":
+    "OpenAI가 {fromModel} 대신 {toModel}(으)로 답했어요. 에이전트 설정은 바뀌지 않았어요.",
+  "error.backend.providerModelReroutedCyber":
+    "OpenAI가 이 계정에서 위험도가 높은 사이버 활동 가능성을 감지해서 {fromModel} 대신 {toModel}(으)로 답했어요. 선택한 모델을 다시 사용하려면 OpenAI에서 계정을 인증하세요.",
   "error.backend.providerRetrying":
     "제공자가 이 요청에 {attempts}번 실패해서 다시 시도하고 있어요. 에이전트가 계속하지 않으면 턴을 중지하세요.",
   "error.backend.providerRetryingNetwork":
@@ -111,6 +115,7 @@ export const messages = {
   "error.backend.providerRetryingLargeContext":
     "제공자가 이 요청에 {attempts}번 실패해서 다시 시도하고 있어요. 이 채팅은 모델 컨텍스트 창의 {percent}%를 사용해요. 에이전트가 계속하지 않으면 턴을 중지하세요. 그러면 OpenBot이 다음 메시지 전에 채팅을 압축해요.",
   "error.backend.sharedDataUnavailable": "공유 데이터를 사용할 수 없어요.",
+  "error.backend.sharedTableMissing": "이 표는 더 이상 존재하지 않습니다.",
   "error.backend.shuttingDown": "OpenBot이 종료되는 중이에요.",
   "error.backend.channelUnconfirmedStart":
     "채널에 시작을 확인하지 못한 배정이 있어요. 삭제하기 전에 결과를 확인하세요.",
@@ -150,6 +155,8 @@ export const messages = {
   "error.backend.channelTaskStopped": "중지됨. 이 작업을 계속하거나 다시 배정하세요.",
   "error.backend.channelSteerUnconfirmed":
     "에이전트가 새 메시지를 받았는지 확인하지 않았습니다. 마지막 답변을 확인한 다음 이 작업을 계속하거나 다시 배정하세요.",
+  "error.backend.channelTaskUnconfirmed":
+    "이전 실행의 결과가 확인되지 않았어요. 다시 시작하기 전에 작업 내용을 확인하세요.",
   "error.backend.channelRoutingUnreadable": "리더가 이 메시지를 배정하지 못했어요. 멤버에게 다시 배정하세요.",
   "error.backend.channelRoutingFailed": "라우팅에 실패했어요. 멤버를 선택하거나 다시 시도해 주세요.",
   "error.backend.channelLeadTimedOut": "채널 리더가 제시간에 답하지 않았어요. 멤버를 선택하거나 다시 시도해 주세요.",
@@ -374,6 +381,8 @@ export const messages = {
     "OpenBot이 Paper를 찾지 못했어요. OpenBot을 실행하는 컴퓨터에 Paper Desktop을 설치하세요. Paper Desktop을 실행하고 파일을 연 다음 다시 연결하세요. 또는 Paper Desktop 없이 작동하는 Paper Cloud 앱을 연결하세요.",
   "error.backend.mcpProviderLimit":
     "이 에이전트는 정해진 수의 MCP 서버만 쓸 수 있어요. 이 서버를 쓰려면 에이전트에 필요 없는 MCP 서버를 꺼 주세요.",
+  "error.backend.mcpWorkingDirectoryConfined":
+    "워크스페이스 전용 에이전트는 작업 디렉터리에서 MCP 서버를 시작할 수 없어요. 서버의 작업 디렉터리를 비우거나 에이전트 설정에서 전체 접근 권한을 선택하세요.",
   "error.backend.mcpRegistrationRefused":
     "로그인 서버가 아직 OpenBot을 앱으로 허용하지 않아요. 계정 문제가 아니에요. 로컬 MCP 서버처럼 다른 방법으로 연결하세요.",
   "error.backend.mcpRegistrationUnavailable":
@@ -395,12 +404,16 @@ export const messages = {
     "이 서버는 {url}에서만 로그인할 수 있습니다. URL을 이 주소로 바꾼 다음 다시 로그인하세요.",
   "error.backend.mcpSignInCancelled": "로그인이 취소되었어요.",
   "error.backend.mcpSignInTimedOut": "브라우저에서 로그인을 마치지 않았어요.",
+  "error.backend.mcpSignInReturnTaken":
+    "이 컴퓨터의 다른 프로그램이 로그인 페이지에서 돌아오는 것을 차단합니다. 다른 OpenBot을 닫고 OpenBot을 다시 시작한 다음 다시 로그인하세요. OpenBot 휴대폰 앱이나 openbot.run/app에서도 로그인할 수 있습니다.",
   "error.backend.mcpSignInRefused": "로그인 페이지에서 접근을 거부했어요. 다시 로그인하세요.",
   "error.backend.mcpSignInResponseTimedOut": "로그인 응답이 제시간에 도착하지 않았어요.",
   "error.backend.mcpSignInMetadataUnreadable":
     "OpenBot이 이 서버의 로그인 정보를 읽을 수 없었어요. 서버 주소를 확인한 후 다시 시도해 주세요.",
   "error.backend.mcpSignInAnswerUnreadable":
     "로그인 서버가 OpenBot이 읽을 수 없는 응답을 보냈어요. 서비스에서 API 키나 토큰을 제공한다면 이 서버의 설정에 추가한 후 다시 연결을 테스트해 주세요.",
+  "error.backend.mcpSignInMetadataInvalid":
+    "이 서버가 OpenBot이 사용할 수 없는 로그인 정보를 보냈어요. 서버가 자신의 주소를 모를 수 있어요. 서버를 실행하는 앱에서 서버의 URL을 설정한 후 다시 로그인해 주세요. 또는 서비스에서 API 키나 토큰을 제공한다면 헤더에 추가한 후 다시 연결을 테스트해 주세요.",
   "error.backend.mcpServerExited": "서버가 응답하기 전에 중지되었어요. 터미널에서 명령을 실행해 오류를 확인하세요.",
   "error.backend.mcpServerExitedWithOutput": "서버가 응답하기 전에 중지되었어요. 출력: {detail}",
   "error.backend.mcpServerExitedWithCode": "서버가 종료 코드 {code}(으)로 응답하기 전에 중지되었어요. 출력: {detail}",
@@ -408,6 +421,8 @@ export const messages = {
     "서버가 종료 코드 {code}(으)로 응답하기 전에 중지되었고 오류 텍스트를 출력하지 않았어요. OpenBot은 터미널보다 적은 환경 변수로, 터미널의 폴더가 아닌 곳에서 서버를 시작해요. API 키 같은 변수가 필요하면 환경 변수 전달에 그 이름을 추가하세요. 그러면 서버는 OpenBot을 실행하는 컴퓨터에서 값을 받아요. 폴더의 파일을 읽는다면 작업 디렉터리를 그 폴더로 설정하세요. 그러면 Claude와 Codex 에이전트만 이 서버를 사용해요.",
   "error.backend.mcpServerDownloadFailed":
     "다운로드에 실패해서 서버가 시작되지 않았어요. 인터넷 연결을 확인한 다음 다시 시도하세요.",
+  "error.backend.mcpServerCaFileUnusable":
+    "인증서 파일 {path}이 없거나 올바르지 않아서 서버가 시작되지 않았어요. OpenBot을 실행하는 컴퓨터의 홈 폴더에 있는 .npmrc 또는 .bunfig.toml 파일에서 cafile 줄을 고치거나 삭제한 다음 다시 시도하세요.",
   "error.backend.mcpServerFailedToStart": "서버가 시작되지 않았어요: {reason}",
   "error.backend.mcpServerProgramMissing":
     "OpenBot을 실행하는 컴퓨터에 MCP 서버 {name}의 프로그램이 설치되어 있지 않아서 OpenBot이 시작할 수 없었어요. 그 컴퓨터에 {name}을(를) 제공하는 앱을 설치하거나, 마켓플레이스, 앱에서 {name}을(를) 끄세요.",
@@ -432,12 +447,26 @@ export const messages = {
     "{provider}이(가) MCP 서버 {name}을(를) 시작할 수 없었어요. 마켓플레이스, 앱에서 {name}을(를) 열고 연결 테스트를 선택하면 원인을 확인할 수 있어요.",
   "error.backend.mcpServerFailedInProvider":
     "{provider}이(가) MCP 서버 {name}을(를) 시작할 수 없었어요. {provider}은(는) 이 서버의 도구를 사용할 수 없어요. {provider}은(는) 서버를 직접 시작하므로 OpenBot의 연결 테스트는 성공할 수 있어요. 새 채팅을 시작해 다시 시도하세요.",
+  "error.backend.mcpServerRateLimitedInProvider":
+    "서버에 요청이 너무 많아 {provider}이(가) MCP 서버 {name}을(를) 시작할 수 없었어요. 몇 분 기다린 후 새 채팅을 시작해 다시 시도하세요.",
   "error.backend.mcpServerTimedOutInProvider":
     "서버가 제시간에 응답하지 않아 {provider}이(가) MCP 서버 {name}을(를) 시작할 수 없었어요. 새 채팅을 시작해 다시 시도하세요.",
   "error.backend.mcpServerUnavailableInProvider":
     "서버를 지금 사용할 수 없어 {provider}이(가) MCP 서버 {name}을(를) 시작할 수 없었어요. 몇 분 기다린 후 새 채팅을 시작해 다시 시도하세요.",
   "error.backend.mcpServerUnreachableInProvider":
     "{provider}이(가) MCP 서버 {name}에 연결할 수 없었어요. 마켓플레이스, 앱에서 {name}을(를) 열고 주소가 올바른지, 서버가 실행 중인지 확인하세요. 그런 다음 새 채팅을 시작해 다시 시도하세요.",
+  "error.backend.mcpServerProgramNotFoundForProvider":
+    "OpenBot이 프로그램을 찾지 못해서 {provider}이(가) MCP 서버 {name}을(를) 시작할 수 없었어요. 새 채팅을 시작해서 다시 시도해 주세요. 그래도 시작되지 않으면 마켓플레이스, 앱에서 {name}을(를) 열고 편집을 선택한 뒤 명령을 확인해 주세요.",
+  "error.backend.mcpServerNameConflictForProvider":
+    "다른 MCP 서버가 {provider}에서 같은 이름을 쓰고 있어서 {provider}은(는) MCP 서버 {name}을(를) 사용할 수 없어요. 마켓플레이스, 앱에서 {name}을(를) 열고 편집을 선택한 뒤 다른 이름을 지정해 주세요.",
+  "error.backend.mcpServerWorkingDirectoryForProvider":
+    "{provider}은(는) 작업 디렉터리에서 서버를 시작할 수 없어서 MCP 서버 {name}을(를) 시작할 수 없어요. 다른 제공자의 에이전트는 계속 {name}을(를) 사용할 수 있어요.",
+  "error.backend.mcpServerWorkingDirectoryConfinedForProvider":
+    "워크스페이스 전용 에이전트는 작업 디렉터리에서 MCP 서버를 시작할 수 없어서 {provider}이(가) MCP 서버 {name}을(를) 시작할 수 없었어요. {name}의 작업 디렉터리를 비우거나 에이전트 설정에서 전체 접근 권한을 선택해 주세요.",
+  "error.backend.mcpServerOverLimitForProvider":
+    "{provider} 에이전트는 정해진 수의 MCP 서버만 쓸 수 있어서 MCP 서버 {name}을(를) 받지 못해요. {name}을(를) 쓰려면 에이전트에 필요 없는 MCP 서버를 꺼 주세요.",
+  "error.backend.mcpServerConnectionForProvider":
+    "OpenBot이 연결을 준비할 수 없어서 {provider}이(가) MCP 서버 {name}을(를) 사용할 수 없었어요. OpenBot을 다시 시작한 후 시도해 주세요.",
   "error.backend.githubToolsNotStarted":
     "GitHub가 응답하지 않아 {provider}이(가) GitHub 도구를 가져올 수 없었어요. 마켓플레이스, 앱에서 GitHub를 열고, 요청하면 다시 연결하세요. 그런 다음 새 채팅을 시작해 다시 시도하세요.",
   "error.backend.computerUseNotStarted":
@@ -584,10 +613,14 @@ export const messages = {
   "error.backend.browserProxyComputerLocalAddress":
     "이 프로필이 사용하는 컴퓨터는 공개 사이트만 열어요. 로컬 네트워크의 주소는 열지 않아 페이지를 열지 못했어요.",
   "error.backend.browserCertificateUntrusted": "이 사이트의 보안 인증서를 신뢰할 수 없어 페이지를 열지 못했어요.",
+  "error.backend.browserPageKeptOpen":
+    "저장하지 않은 변경사항이 있어 페이지가 그대로 열려 있어요. 저장하거나, 탭을 닫아 변경사항을 버리세요.",
   "error.backend.browserLowMemory":
     "이 서버의 메모리가 부족해서 브라우저에서 탭을 더 열 수 없어요. 탭을 닫거나 다른 에이전트가 끝날 때까지 기다리세요.",
   "error.backend.browserNoMemory":
     "이 서버의 메모리가 거의 없어서 지금은 브라우저에서 탭을 열 수 없어요. 다른 에이전트가 끝난 뒤 다시 시도하세요.",
+  "error.backend.browserProcessLimit":
+    "브라우저가 이 페이지를 실행하지 못했어요. 이 서버가 프로세스 및 스레드 한도({limit}개)에 도달했기 때문일 수 있어요. 서버 소유자에게 컨테이너의 프로세스 한도 등 이 한도를 늘려 달라고 요청한 다음 OpenBot을 다시 시작하세요. {detail}",
   "error.backend.browserOpenFailed": "{url}을(를) 열 수 없어요: {reason}",
   "error.backend.popupSecureInput":
     "보안 입력 중에는 팝업이 차단돼요. 보안 입력을 마치거나 취소한 후 페이지에서 다시 시도하세요.",
@@ -608,6 +641,11 @@ export const messages = {
   "error.backend.browserInputProtected": "인증 중에는 브라우저 입력이 보호돼요.",
   "error.backend.browserScreenshotViewportCut":
     "캡처 중에 브라우저 보기 크기가 바뀌어서 스크린샷에 에뮬레이션된 뷰포트 전체를 표시하지 못했어요. 스크린샷을 다시 찍어 주세요.",
+  "error.backend.browserTypingValueRefused":
+    "필드가 텍스트를 받아들이지 않아 값이 그대로입니다. {format} 형식을 사용하세요.",
+  "error.backend.browserTypingReadOnly": "필드가 읽기 전용이라 값이 그대로입니다.",
+  "error.backend.browserTypingValueChanged":
+    "값을 입력한 후 페이지가 값을 변경했습니다. 계속하기 전에 필드 값을 확인하세요.",
   "error.backend.mcpServerHttpCredentials": "서버가 {status}(으)로 응답했어요. API 키나 다른 자격 증명을 확인하세요.",
   "error.backend.mcpServerHttpUrl":
     "서버가 {status}(으)로 응답했어요. URL을 확인하세요. 링크가 잘못되었거나 만료되었거나 삭제되었을 수 있어요.",

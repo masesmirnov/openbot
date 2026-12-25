@@ -18,7 +18,7 @@ import type { AgentStore } from "../agent-store";
 import type { ChannelAssignment } from "../channel-store";
 import { promptMessage } from "../conversation-snapshots";
 import { causeHelpers } from "../effect-boundary";
-import { type MailboxStore, QUEUE_EDIT_HOLD_MS } from "../mailbox-store";
+import { type DeliveryContext, type MailboxStore, QUEUE_EDIT_HOLD_MS } from "../mailbox-store";
 import { decodeRecordResponse } from "../protocol";
 import { isSlashCommand } from "../slash-command";
 import type { ConversationRuntime } from "./conversation-runtime";
@@ -42,9 +42,11 @@ import { providerForAgent } from "./thread-items";
 export interface QueueControlsHooks {
   channelAssignment(deliveryId: string): ChannelAssignment | null;
   taskThreadId(deliveryId: string): string | null;
+  threadAgent(agent: AgentSummary, threadId: string | null): AgentSummary;
   tagReferences(agentId: string, threadId: string | null): TagReferenceSource;
   liveVoiceRelayed(deliveryId: string): LiveVoiceRelayed | null;
   fromChrome(deliveryId: string): boolean;
+  appChrome(agentId: string, threadId: string | null, deliveries: readonly DeliveryContext[]): boolean;
   sendsVoiceAudio(provider: string): boolean;
   sharedComputers(memberId: string | undefined): readonly ClientComputerInfo[];
   senderRole(memberId: string | undefined): TeamRole | null;
@@ -269,11 +271,12 @@ export class QueueControls {
     input: SteerQueuedMessageInput,
     busyModeSteer = false,
   ) {
-    const agent = yield* this.#store.existing(input.agentId).pipe(toQueueOperationFailed);
-    const { client, session, snapshot, context, turnId, routineTurn, routineRun, publicThreadId, turnModel } =
+    const savedAgent = yield* this.#store.existing(input.agentId).pipe(toQueueOperationFailed);
+    const { agent, client, session, snapshot, context, turnId, routineTurn, routineRun, publicThreadId, turnModel } =
       yield* queueStep(() => {
-        const client = this.#providers.requireReadyClientForAgent(agent);
         const taskThreadId = this.#hooks.taskThreadId(input.deliveryId);
+        const agent = this.#hooks.threadAgent(savedAgent, taskThreadId);
+        const client = this.#providers.requireReadyClientForAgent(agent);
         const publicThreadId = taskThreadId ?? agent.threadId;
         const snapshot = this.#conversation.ensureSnapshot(agent.id, taskThreadId ?? agent.threadId);
         const turnId = snapshot.activeTurnId;
@@ -298,7 +301,18 @@ export class QueueControls {
         const turnModel = this.#drain.modelForTurn(agent.id, turnId) ?? agent.model;
         if (!this.#endpoints.servesClient(turnModel, client.provider, this.#providers.configRevision(client)))
           throw new Error(REMOVED_ENDPOINT_MESSAGE);
-        return { client, session, snapshot, context, turnId, routineTurn, routineRun, publicThreadId, turnModel };
+        return {
+          agent,
+          client,
+          session,
+          snapshot,
+          context,
+          turnId,
+          routineTurn,
+          routineRun,
+          publicThreadId,
+          turnModel,
+        };
       });
     const unsupported =
       routineTurn ||
@@ -397,6 +411,10 @@ export class QueueControls {
               tags: this.#hooks.tagReferences(agent.id, publicThreadId),
               liveVoice: this.#hooks.liveVoiceRelayed(input.deliveryId),
               fromChrome: this.#hooks.fromChrome(input.deliveryId),
+              appChrome: this.#hooks.appChrome(agent.id, publicThreadId, [
+                ...this.#mailbox.findDeliveriesByTurn(agent.id, turnId),
+                context,
+              ]),
               sendsVoiceAudio: this.#hooks.sendsVoiceAudio(providerForAgent(agent)),
               provider: providerForAgent(agent),
               sharedComputers: this.#hooks.sharedComputers(this.#mailbox.senderMember(context.delivery.messageId)?.id),

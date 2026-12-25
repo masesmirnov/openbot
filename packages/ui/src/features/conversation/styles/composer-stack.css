@@ -151,7 +151,8 @@
   margin-inline-end: var(--openbot-space-1-5);
 }
 
-.composer-stack .composer-notice .ui-button {
+.composer-stack .composer-notice .ui-button,
+.composer-stack .composer-notice .ui-select-trigger {
   height: var(--openbot-control-xs);
   min-height: 0;
   padding-inline: var(--openbot-space-2);

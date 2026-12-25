@@ -179,6 +179,7 @@ export function createMockMessaging(orchestrator: () => string): MessagingDeskto
     reconnectSlackWorkspace: slack.reconnect,
     setSlackEnabled: slack.setEnabled,
     addSlackOrchestrator: slack.addOrchestrator,
+    finishMessagingInstall: async () => false,
     getDiscordOverview: discord.overview,
     connectDiscordGuild: discord.connect,
     disconnectDiscordGuild: discord.disconnect,
@@ -233,7 +234,8 @@ export function createMockMessaging(orchestrator: () => string): MessagingDeskto
       for (const workspaceId of chats.keys()) changeChat(workspaceId, { orchestratorAgentId: agentId });
       return { agentId, sectionId: null };
     },
-    getWhatsAppOverview: async () => clone({ connections: [...numbers.values()], accounts: [...accounts.values()] }),
+    getWhatsAppOverview: async () =>
+      clone({ connections: [...numbers.values()], accounts: [...accounts.values()], keepsOrchestrator: true }),
     startWhatsAppLink: async (input) => {
       link = {
         input: clone(input),

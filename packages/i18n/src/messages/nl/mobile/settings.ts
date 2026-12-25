@@ -505,9 +505,9 @@ export const messages = {
     "Praat in een spraakgesprek terwijl de agent antwoordt om het antwoord te stoppen. De agent luistert dan naar je. Bij alleen een kort geluid gaat het antwoord verder. Dit werkt met een koptelefoon, of op de luidspreker als de telefoon de echo kan onderdrukken.",
   "mobile.settings.voice.languages.title": "Voorkeurstalen",
   "mobile.settings.voice.languages.rowFooter":
-    "Modellen die deze talen goed kennen, staan bovenaan op de modelpagina's, als voorgesteld.",
+    "Modellen die deze talen goed kennen, staan bovenaan op de modelpagina's, als voorgesteld. GPT live voice verwacht ook deze talen.",
   "mobile.settings.voice.languages.rowFooterDictation":
-    "Modellen die deze talen goed kennen, staan bovenaan op de modelpagina's, als voorgesteld. Stel de taal die je spreekt in bij Dicteertaal.",
+    "Modellen die deze talen goed kennen, staan bovenaan op de modelpagina's, als voorgesteld. Stel de taal die je spreekt in bij Dicteertaal. GPT live voice verwacht ook deze talen.",
   "mobile.settings.voice.languages.search": "Talen zoeken",
   "mobile.settings.voice.languages.chosen": "Jouw talen",
   "mobile.settings.voice.languages.all": "Alle talen",
@@ -606,7 +606,7 @@ export const messages = {
   "mobile.settings.agents.agentLabel": "{setting} voor {agent}",
   "mobile.settings.agents.steer": "Stuur agents bij terwijl ze werken",
   "mobile.settings.agents.steerFooter":
-    "Nieuwe berichten gaan naar het huidige werk van de agent, niet naar de wachtrij. Bij agents die dit niet kunnen, wachten ze in de wachtrij.",
+    "Nieuwe berichten gaan naar het huidige werk van de agent, niet naar de wachtrij. Bij agents die dit niet kunnen, wachten ze in de wachtrij. Terwijl de agent aan een verzoek van een andere agent werkt, wacht je bericht in de wachtrij.",
   "mobile.settings.agents.planCardFooter": "Vóór een lange taak toont de agent zijn plan.",
   "mobile.settings.agents.commitSection": "Git-commits",
   "mobile.settings.agents.commitCoAuthor": "OpenBot vermelden in commits",

@@ -2,6 +2,7 @@ import type { AttachmentSummary } from "@openbot/contracts/ipc";
 import type { AppFormat, MobileTranslate } from "@openbot/i18n/mobile";
 import { chatDayLabels } from "./chat-day-markers";
 import {
+  answersAbovePlacedFiles,
   type ChatMarkerGroup,
   type ChatMessage,
   groupActivityRows,
@@ -57,7 +58,9 @@ function listImages(rows: readonly ChatListRow[], viewable: ChatListViewInput["v
 }
 
 function listDayLabels(rows: readonly ChatListRow[], input: ChatListViewInput, now: Date) {
-  return chatDayLabels(rows, input.text, { hasOlder: input.hasOlder, now });
+  const placedFiles = answersAbovePlacedFiles(rows);
+  const timed = placedFiles.size === 0 ? rows : rows.filter((row) => !placedFiles.has(row.id));
+  return chatDayLabels(timed, input.text, { hasOlder: input.hasOlder, now });
 }
 
 function fullView(input: ChatListViewInput, now: Date): ChatListView {

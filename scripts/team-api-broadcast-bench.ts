@@ -315,6 +315,7 @@ const fakeAgents: TeamApiAgents = {
     return runtimeSnapshot();
   },
   getUsage: unused("getUsage"),
+  refreshUsage: unused("refreshUsage"),
   getAnalytics: unused("getAnalytics"),
   getHostAnalytics: unused("getHostAnalytics"),
   getMemberMessageStats: unused("getMemberMessageStats"),
@@ -348,7 +349,9 @@ const fakeAgents: TeamApiAgents = {
   archiveMemory: unused("archiveMemory"),
   restoreMemory: unused("restoreMemory"),
   listRoutines: unused("listRoutines"),
+  listRoutineModels: unused("listRoutineModels"),
   mainChatRoutineIds: unused("mainChatRoutineIds"),
+  setRoutineModel: unused("setRoutineModel"),
   createRoutine: unused("createRoutine"),
   updateRoutine: unused("updateRoutine"),
   deleteRoutine: unused("deleteRoutine"),

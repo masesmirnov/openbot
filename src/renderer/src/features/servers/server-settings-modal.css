@@ -214,6 +214,20 @@
   margin-top: var(--openbot-space-2);
 }
 
+.server-settings-invite-full {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--openbot-space-2);
+  margin-top: var(--openbot-space-2);
+}
+
+.server-settings-invite-full-text {
+  display: grid;
+  gap: var(--openbot-space-1);
+}
+
 .server-settings-role-select {
   width: 100%;
 }

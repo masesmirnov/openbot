@@ -102,6 +102,11 @@ export const messages = {
   "conversation.threads.toSide": "Sohbetin yanında aç",
   "conversation.threads.toChat": "Sohbette aç",
   "conversation.threads.archive": "Arşivle",
+  "conversation.threads.archiveFinished.title": "Biten dizileri arşivle",
+  "conversation.threads.archiveFinished.day": "1 günden eski",
+  "conversation.threads.archiveFinished.threeDays": "3 günden eski",
+  "conversation.threads.archiveFinished.week": "1 haftadan eski",
+  "conversation.threads.archiveFinished.all": "Bitenlerin tümü",
   "conversation.threads.archiveCard.done": {
     one: "{count} mesaj dizisi arşivlendi",
     other: "{count} mesaj dizisi arşivlendi",
@@ -152,9 +157,10 @@ export const messages = {
   "conversation.sidePanel.pane.settings": "Ajan ayarları",
   "conversation.sidePanel.pane.question": "Yan soru",
   "conversation.sidePanel.pane.subagent": "Alt ajan",
+  "conversation.sidePanel.pane.teammate": "Ekip arkadaşının mesaj dizisi",
   "conversation.sideQuestion.emptyTitle": "Bu sohbet hakkında sor",
   "conversation.sideQuestion.emptyBody":
-    "{name} yanıt vermek için bu sohbeti okur. Buradaki hiçbir şey sohbete eklenmez.",
+    "{name} yanıt vermek için bu sohbeti okur. Buradaki hiçbir şey sohbete eklenmez. Bu sorular ve yanıtlar geçicidir ve OpenBot bunları kaydetmez. Bir yanıtı saklamak için soruyu bir mesaj dizisinde sor.",
   "conversation.sideQuestion.messages": "Yan soru mesajları",
   "conversation.sideQuestion.placeholder": "Yan soru sor",
   "conversation.sideQuestion.send": "Yan soruyu gönder",

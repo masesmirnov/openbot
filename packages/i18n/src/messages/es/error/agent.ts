@@ -101,6 +101,8 @@ export const messages = {
     "El modelo «{model}» no admite el nivel de razonamiento «{effort}». Niveles admitidos: {efforts}.",
   "error.agent.reasoningEffortNotConfigurable":
     "El modelo «{model}» no tiene ajuste de nivel de razonamiento, así que no puedes cambiarlo.",
+  "error.agent.reasoningEffortsPending":
+    "OpenBot aún no ha leído los niveles de razonamiento del modelo «{model}». Configura ahora el modelo sin nivel y vuelve a configurar el nivel en unos minutos.",
   "error.agent.providerNotConnected": "{provider} no está conectado. Conéctalo en Ajustes del servidor → Proveedores.",
   "error.agent.noStartingModelInSettings":
     "{provider} no tiene ningún modelo disponible, y ningún otro proveedor conectado tiene uno. Inicia sesión en un proveedor o cambia el proveedor predeterminado en Ajustes del servidor → Proveedores.",
@@ -227,6 +229,8 @@ export const messages = {
     "Ningún modelo de respaldo puede tomar el relevo ahora: cada uno llegó a su límite de uso o falló hace poco. Los modelos de una cuenta pueden compartir un límite. Para continuar ahora, añade un modelo de respaldo de otro proveedor o de otra cuenta, o espera al reinicio.",
   "error.agent.backupModelsWorkspaceOnly":
     "Ningún modelo de respaldo puede tomar el relevo: en Windows y Linux, los respaldos de este agente no funcionan con Solo espacio de trabajo. Cambia Acceso a Acceso completo en los ajustes del agente, añade un respaldo de Claude o ChatGPT, o espera al reinicio.",
+  "error.agent.backupModelsProviderPaused":
+    "Ningún modelo de respaldo puede tomar el relevo ahora: el proveedor de un modelo de respaldo no se inició varias veces seguidas. OpenBot intenta iniciarlo de nuevo. Cuando se inicie, envía tu mensaje otra vez. Si no se inicia, actualiza los proveedores o espera al reinicio.",
   "error.agent.taskLimitLocalOnly": "El límite de tareas solo se puede configurar en el equipo que ejecuta el agente.",
   "error.agent.localScriptsOff": "Este agente no permite scripts locales.",
   "error.agent.localScriptsRateLimited":
@@ -259,6 +263,8 @@ export const messages = {
     "Claude no puede usar un sandbox en este ordenador, así que «Solo espacio de trabajo» no funciona con él. Elige Acceso completo u otro proveedor en los ajustes del agente.",
   "error.agent.claudeSandboxBlocked":
     "«Solo espacio de trabajo» necesita el sandbox de Claude, que Claude no puede iniciar en este ordenador, así que los comandos del agente fallan. Elige Acceso completo u otro proveedor en los ajustes del agente.",
+  "error.agent.claudeSandboxConnectionBlocked":
+    "Un comando no pudo conectarse a otro ordenador. En «Solo espacio de trabajo», el sandbox de Claude no deja que los comandos se conecten directamente a otros ordenadores, por ejemplo con ssh o a una base de datos. Para permitir estas conexiones, elige Acceso completo u otro proveedor en los ajustes del agente.",
   "error.agent.claudeModelRestricted": "Tu organización no permite {requested}, así que Claude usa {effective}.",
   "error.agent.claudeSkillsBlocked":
     "La configuración de Claude de tu organización no permite que este agente use sus habilidades en este ordenador. El agente puede seguir chateando y usar sus otras herramientas.",

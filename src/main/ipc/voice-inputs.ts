@@ -45,6 +45,7 @@ import {
   decodeGeminiLiveVoiceStart,
   decodeGeminiLiveVoiceStop,
 } from "@openbot/contracts/team-protocol/gemini-live-voice-v1";
+import { isLiveVoiceLanguages } from "@openbot/contracts/team-protocol/live-voice-v1";
 import { sourceText } from "@openbot/i18n/source";
 import { parseBaseUrl } from "./custom-provider-inputs";
 import { isObject } from "./validation";
@@ -183,7 +184,7 @@ export function parseSpeechSettings(input: unknown): SpeechSettings {
 }
 
 export function parseGeminiLiveStart(input: unknown): GeminiLiveStart {
-  return { agentId: decodeGeminiLiveVoiceStart(input) };
+  return decodeGeminiLiveVoiceStart(input);
 }
 
 export function parseGeminiLiveAsk(input: unknown): GeminiLiveAsk {
@@ -202,7 +203,16 @@ export function parseVoiceLiveStart(input: unknown): VoiceLiveStart {
   if (!isObject(input) || !isString(input.agentId) || !input.agentId || !isString(input.sdp) || !input.sdp)
     throw new Error("Live voice needs an agent and an offer.");
   if (input.sdp.length > VOICE_LIVE_LIMITS.maximumSdpLength) throw new Error("The live voice offer is too long.");
-  return { agentId: input.agentId, sdp: input.sdp };
+  if (input.taskId !== undefined && (!isString(input.taskId) || !input.taskId))
+    throw new Error("Live voice needs a valid thread.");
+  if (input.languages !== undefined && !isLiveVoiceLanguages(input.languages))
+    throw new Error("Live voice needs valid language codes.");
+  return {
+    agentId: input.agentId,
+    sdp: input.sdp,
+    ...(input.taskId ? { taskId: input.taskId } : {}),
+    ...(input.languages ? { languages: input.languages } : {}),
+  };
 }
 
 export function parseVoiceLiveStop(input: unknown): VoiceLiveStop {

@@ -56,6 +56,8 @@ plugin({
 });
 
 const { CentralAuthOperationError } = await import("../src/main/central-auth-effects");
+const { AuthApiError, authApiErrorCode } = await import("../src/main/central-auth-manager");
+const { MissingLinkHosts } = await import("../src/main/missing-link-hosts");
 const { OpenBotMcpServer } = await import("../src/main/openbot-mcp-server");
 const { RemoteWorkflowError } = await import("../src/main/remote-service-effects");
 const { TeamStore } = await import("../src/main/team-store");
@@ -231,6 +233,12 @@ const address = compatibility.address();
 assert.ok(address && typeof address === "object");
 const localApiPort = address.port;
 
+function hostNotFound() {
+  return new CentralAuthOperationError({
+    cause: new AuthApiError(404, "host_not_found", "The remote host does not exist."),
+  });
+}
+
 async function linkedServers() {
   const dir = await mkdtemp(join(root, "pair-"));
   const own = randomUUID();
@@ -240,7 +248,16 @@ async function linkedServers() {
   const identity = team.getIdentity();
   assert.ok(identity);
   const target = identity.serverId;
-  const state = { sessionMs: HOUR_MS, workMs: 0, ran: 0, tooLarge: false, started: Promise.withResolvers<void>() };
+  const state = {
+    sessionMs: HOUR_MS,
+    workMs: 0,
+    ran: 0,
+    tooLarge: false,
+    hostGone: false,
+    keyRequests: 0,
+    sessionRequests: 0,
+    started: Promise.withResolvers<void>(),
+  };
   const linked = mcpServer(join(dir, "linked"), target);
   const wire = new LinkWire(target, (owner, peerId) => {
     return new TeamWebRtcHostPeer(
@@ -274,7 +291,9 @@ async function linkedServers() {
     bridge: wire.client,
     listHosts: () => Effect.succeed([]),
     startSession: (hostId, clientPublicKey) =>
-      Effect.sync(() => {
+      Effect.suspend(() => {
+        state.sessionRequests += 1;
+        if (state.hostGone) return Effect.fail(hostNotFound());
         const ticket = randomUUID();
         const sessionId = randomUUID();
         const expiresAt = Date.now() + state.sessionMs;
@@ -290,7 +309,12 @@ async function linkedServers() {
           peerHostId: own,
         });
         const signalUrl = "wss://signal.invalid/v1/connect";
-        return { sessionId, hostId, expiresAt, ticket: { ticket, expiresAt: Date.now() + 60_000, signalUrl } };
+        return Effect.succeed({
+          sessionId,
+          hostId,
+          expiresAt,
+          ticket: { ticket, expiresAt: Date.now() + 60_000, signalUrl },
+        });
       }),
     issueTicket: () => Effect.fail(new CentralAuthOperationError({ cause: new EndedSession() })),
     endSession: () => Effect.void,
@@ -310,10 +334,24 @@ async function linkedServers() {
     transferDirectory: join(dir, "client-transfers"),
     finishRequestsBeforeExpiry: true,
   });
-  transport.on("error", () => undefined);
+  const pinned = new Set<string>();
+  transport.on("error", (hostId) => pinned.delete(hostId));
+  transport.on("connectFailed", (hostId, cause) => {
+    if (authApiErrorCode(cause) === "host_not_found") pinned.delete(hostId);
+  });
   transport.pinHostKey(target, identity.publicKey);
+  const missing = new MissingLinkHosts();
+  const askHostKey = Effect.suspend(() => {
+    state.keyRequests += 1;
+    return state.hostGone ? Effect.fail(hostNotFound()) : Effect.succeed(identity.publicKey);
+  });
+  const pinHostKey = (hostId: string) =>
+    pinned.has(hostId)
+      ? Effect.void
+      : missing.check(hostId, askHostKey).pipe(Effect.andThen(Effect.sync(() => pinned.add(hostId))));
   const calling = mcpServer(join(dir, "calling"), own, {
-    linkConnect: (hostId, joinExpiringSession) => transport.connect(hostId, false, joinExpiringSession),
+    linkConnect: (hostId, joinExpiringSession) =>
+      pinHostKey(hostId).pipe(Effect.andThen(transport.connect(hostId, false, joinExpiringSession))),
     linkRequest: (hostId, body, joinExpiringSession) =>
       transport
         .request(hostId, OPENBOT_MCP_LINK_ROUTE, {
@@ -351,7 +389,7 @@ async function linkedServers() {
     return { answer };
   };
   const unlink = () => Effect.runPromise(linked.server.manage({ action: "unlink", peerHostId: own }));
-  return { state, wire, post, call, startCall, unlink };
+  return { state, wire, missing, post, call, startCall, unlink };
 }
 
 type LinkedServers = Awaited<ReturnType<typeof linkedServers>>;
@@ -399,6 +437,35 @@ const cases: Record<string, (servers: LinkedServers) => Promise<unknown>> = {
     assert.equal(wire.dials, 2, "New calls share one new session.");
     assert.equal(state.ran, 3);
     return { ran: state.ran, dials: wire.dials, listMs };
+  },
+  "a removed server gets few key requests and answers at once after a change": async ({ state, missing, call }) => {
+    state.hostGone = true;
+    const calls = 40;
+    for (let index = 0; index < calls; index += 1) {
+      assert.equal(await call(), sourceText("error.mcp.linkCallNotSent"));
+      await sleep(150);
+    }
+    const whileGone = state.keyRequests;
+    assert.ok(whileGone >= 2 && whileGone <= 5, `${calls} calls sent ${whileGone} key requests.`);
+    state.hostGone = false;
+    missing.forgetAll();
+    assert.equal(await call(), "ok");
+    assert.equal(state.keyRequests, whileGone + 1);
+    return { calls, keyRequests: whileGone };
+  },
+  "a used server that is removed after its session gets few requests": async ({ state, call }) => {
+    state.sessionMs = RENEWAL_IN_3_SECONDS_MS;
+    assert.equal(await call(), "ok");
+    state.hostGone = true;
+    await sleep(4_000);
+    const calls = 40;
+    for (let index = 0; index < calls; index += 1) {
+      assert.equal(await call(), sourceText("error.mcp.linkCallNotSent"));
+      await sleep(150);
+    }
+    assert.equal(state.sessionRequests, 2);
+    assert.ok(state.keyRequests >= 2 && state.keyRequests <= 5, `${state.keyRequests} key requests.`);
+    return { calls, sessionRequests: state.sessionRequests, keyRequests: state.keyRequests };
   },
   "a too large answer says so": async ({ state, call }) => {
     state.tooLarge = true;

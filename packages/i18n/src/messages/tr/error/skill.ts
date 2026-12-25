@@ -29,6 +29,8 @@ export const messages = {
   "error.skill.replaceModified": "Bu becerinin yerel değişiklikleri var. Devam etmek için değiştirmeyi onaylayın.",
   "error.skill.removeModified": "Bu becerinin yerel değişiklikleri var. Onları silmek için kaldırmayı onaylayın.",
   "error.skill.notFound": "Böyle bir beceri yok.",
+  "error.skill.folderSkillToggle":
+    "OpenBot bu beceriyi yüklemedi, bu yüzden açıp kapatamaz. {location} içinde düzenleyin veya kaldırın.",
   "error.skill.disableModified":
     "Bu becerinin yerel değişiklikleri var. Devre dışı bırakmadan önce her iki sağlayıcı kopyasını kaydedin veya uzlaştırın.",
   "error.skill.disableDifferentChanges":
@@ -40,6 +42,7 @@ export const messages = {
   "error.skill.chooseLocalAgent": "Önce bir yerel ajan seçin.",
   "error.skill.localLibraryUnavailable": "Yerel beceri kitaplığına ulaşılamıyor.",
   "error.skill.lockInvalid": "Yüklü beceri kaydı geçersiz. Değiştirilmeden bırakıldı.",
+  "error.skill.recordDamaged": "Bu becerinin kurulum kaydı bozuk. Beceriyi onarın veya kaldırın.",
   "error.skill.installPathSymlink": "Beceri kurulum yolları sembolik bağlantılar içeremez.",
   "error.skill.duplicateSlug": 'İki beceri "{slug}" olarak adlandırılmış. Yayımlamadan önce birini yeniden adlandırın.',
   "error.skill.publishNeedsRepair": "{name} yerel değişikliklere sahip veya yayımlanmadan önce onarılması gerekiyor.",
@@ -48,6 +51,8 @@ export const messages = {
   "error.skill.tooManySkills": "Bir ajana en çok {limit} beceri eklenebilir.",
   "error.skill.ownSkillExists":
     "Bu ajanın zaten {slug} adlı kendi becerisi var. Ajandan o beceriyi yeniden adlandırmasını veya silmesini isteyin, ardından bu beceriyi yeniden ekleyin.",
+  "error.skill.ownCopyOlder":
+    "Bu ajanın kendi {slug} becerisi bu becerinin daha eski bir revizyonu. Dosyalarını bu revizyonla değiştirin, ardından beceriyi yeniden ekleyin.",
   "error.skill.managedSlug": "OpenBot her ajana kendi {slug} becerisini verir. Bu beceriye başka bir ad verin.",
   "error.skill.templateMarkdownTooLarge": "{name}: SKILL.md 64 KB'tan daha büyük. Yayımlamadan önce kısaltın.",
   "error.skill.localNoRevisions": "Yerel becerinin yayımlanmış revizyonu yok.",

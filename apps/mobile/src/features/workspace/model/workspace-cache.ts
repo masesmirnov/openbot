@@ -465,7 +465,7 @@ function pagesDecoder(pagesId: string) {
 function decodeCachedHost(value: unknown): RemoteTeamHost {
   if (!isDynamicRecord(value)) throw new Error("The cached server list is invalid.");
   const { hostId, name, logoKey, devicePublicKey, membershipId, role, memberLimit, hosted, keyChangedAt } = value;
-  const { restartAvailable, storageGb, appearance, hidden } = value;
+  const { restartAvailable, storageGb, appearance, hidden, planRaisesMemberLimit } = value;
   if (
     !isString(hostId) ||
     !isString(name) ||
@@ -487,6 +487,7 @@ function decodeCachedHost(value: unknown): RemoteTeamHost {
     membershipId,
     role,
     ...(memberLimit === undefined ? {} : { memberLimit }),
+    ...(isBoolean(planRaisesMemberLimit) ? { planRaisesMemberLimit } : {}),
     ...(hosted === undefined ? {} : { hosted }),
     ...(hidden === true ? { hidden } : {}),
     ...(isBoolean(restartAvailable) ? { restartAvailable } : {}),

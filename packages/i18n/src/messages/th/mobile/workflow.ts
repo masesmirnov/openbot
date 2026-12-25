@@ -144,6 +144,7 @@ export const messages = {
   "mobile.workflow.step.gone": "ขั้นตอนนี้ไม่อยู่ในเวิร์กโฟลว์แล้ว",
   "mobile.workflow.step.agent": "เอเจนต์",
   "mobile.workflow.step.agentHint": "เอเจนต์ทำงานด้วยเอาต์พุตของขั้นตอนก่อนหน้า",
+  "mobile.workflow.step.runInThread": "ทำงานในเธรดแยก",
   "mobile.workflow.step.noAgents": "เซิร์ฟเวอร์นี้ไม่มีเอเจนต์ที่คุณใช้ได้",
   "mobile.workflow.step.task": "งาน",
   "mobile.workflow.step.model": "โมเดล",
@@ -230,6 +231,9 @@ export const messages = {
   "mobile.workflow.run.hideOutput": "ซ่อนเอาต์พุต",
   "mobile.workflow.run.answerYes": "คำตอบ: ใช่",
   "mobile.workflow.run.answerNo": "คำตอบ: ไม่ใช่",
+  "mobile.workflow.run.startWaitRetry": "{provider} ไม่เริ่มทำงาน OpenBot จะลองอีกครั้งเวลา {time}",
+  "mobile.workflow.run.startWaitNotReady":
+    "{provider} ยังไม่พร้อม ขั้นตอนนี้จะเริ่มเมื่อ {provider} พร้อม หากต้องการตรวจสอบ ให้เปิด “ผู้ให้บริการ” บนคอมพิวเตอร์ที่รัน OpenBot",
   "mobile.workflow.run.inputShortened": "ข้อมูลนำเข้ายาวเกินไป ขั้นตอนนี้ได้รับไม่ครบ",
   "mobile.workflow.run.approve": "อนุมัติ",
   "mobile.workflow.run.decline": "ปฏิเสธ",

@@ -561,9 +561,9 @@ export const messages = {
     "Sesli konuşmada, ajan yanıt verirken konuşarak yanıtı durdurun; ajan sizi dinler. Yalnızca kısa bir ses çıkarırsanız yanıt devam eder. Kulaklıkla veya telefon yankıyı giderebildiğinde hoparlörle çalışır.",
   "mobile.settings.voice.languages.title": "Tercih edilen diller",
   "mobile.settings.voice.languages.rowFooter":
-    "Bu dilleri iyi bilen modeller, model sayfalarında önerilen olarak en üstte gösterilir.",
+    "Bu dilleri iyi bilen modeller, model sayfalarında önerilen olarak en üstte gösterilir. GPT Live Voice da bu dilleri duymayı bekler.",
   "mobile.settings.voice.languages.rowFooterDictation":
-    "Bu dilleri iyi bilen modeller, model sayfalarında önerilen olarak en üstte gösterilir. Konuştuğun dili ayarlamak için Dikte dili'ni kullan.",
+    "Bu dilleri iyi bilen modeller, model sayfalarında önerilen olarak en üstte gösterilir. Konuştuğun dili ayarlamak için Dikte dili'ni kullan. GPT Live Voice da bu dilleri duymayı bekler.",
   "mobile.settings.voice.languages.search": "Dil ara",
   "mobile.settings.voice.languages.chosen": "Dilleriniz",
   "mobile.settings.voice.languages.all": "Tüm diller",
@@ -703,7 +703,7 @@ export const messages = {
   "mobile.settings.agents.agentLabel": "{setting}: {agent}",
   "mobile.settings.agents.steer": "Ajanları çalışırken yönlendir",
   "mobile.settings.agents.steerFooter":
-    "Yeni mesajlar kuyruğa değil, ajanın mevcut işine eklenir. Bunu desteklemeyen ajanlarda kuyrukta bekler.",
+    "Yeni mesajlar kuyruğa değil, ajanın mevcut işine eklenir. Bunu desteklemeyen ajanlarda kuyrukta bekler. Ajan başka bir ajanın isteği üzerinde çalışırken mesajınız kuyrukta bekler.",
   "mobile.settings.agents.planCardFooter": "Uzun bir görevden önce ajan planını gösterir.",
   "mobile.settings.agents.commitSection": "Git commit'leri",
   "mobile.settings.agents.commitCoAuthor": "Commit'lerde OpenBot'u belirt",

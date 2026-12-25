@@ -1,6 +1,7 @@
 import { decodeMessagingInstallFinished } from "@openbot/contracts/ipc";
 import { describe, expect, it } from "vitest";
 import {
+  decodeMessagingInstallFinishedReply,
   decodeTelegramLinkReply,
   decodeWhatsAppGroupsReply,
   decodeWhatsAppLinkStateReply,
@@ -137,5 +138,14 @@ describe("Slack and Discord install results from main", () => {
     { ...finished, accepted: "yes" },
   ])("drops an invalid result", (value) => {
     expect(decodeMessagingInstallFinished(value)).toBeNull();
+  });
+});
+
+describe("Messaging install replies from main", () => {
+  it("accepts only a boolean", () => {
+    expect(decodeMessagingInstallFinishedReply(true)).toBe(true);
+    expect(decodeMessagingInstallFinishedReply(false)).toBe(false);
+    expect(() => decodeMessagingInstallFinishedReply("true")).toThrow();
+    expect(() => decodeMessagingInstallFinishedReply({ accepted: true })).toThrow();
   });
 });

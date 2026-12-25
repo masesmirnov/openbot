@@ -243,6 +243,14 @@ function providerAccounts(store: ProviderAccountStore): TeamApiProviderAccounts 
         },
       ],
     }),
+    speeds: () => ({
+      providers: [
+        {
+          provider: PROVIDER,
+          accounts: accountIds(store).map((accountId) => ({ accountId, models: [{ id: "e2e-model" }] })),
+        },
+      ],
+    }),
     pools: () => {
       const pool = store.pool(PROVIDER);
       return { pools: pool ? [{ provider: PROVIDER, leftOut: [...pool.leftOut], inUse: null }] : [] };
@@ -310,6 +318,8 @@ function providersAdmin(store: ProviderAccountStore, agents: AgentService): Team
         cancel: unused,
         checkForUpdates: unused,
         startKeyProviderCli: () => Effect.succeed(false),
+        measureDownload: () => Effect.succeed({ bytes: 0, versions: 0 }),
+        removeDownload: () => Effect.die("unused"),
       },
       customProviders: {
         list: notUsed,

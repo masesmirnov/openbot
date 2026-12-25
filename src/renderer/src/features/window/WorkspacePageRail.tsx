@@ -1,7 +1,8 @@
-import { isUpdateActivePhase } from "@openbot/contracts/ipc";
+import { type AgentProviderId, isUpdateActivePhase } from "@openbot/contracts/ipc";
 import { AGENT_TASKS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-tasks-v1";
 import { CRM_CAPABILITY } from "@openbot/contracts/team-protocol/crm-v1";
 import { MACHINE_RESOURCES_CAPABILITY } from "@openbot/contracts/team-protocol/machine-resources-v1";
+import { SHARED_TABLE_ROWS_CAPABILITY } from "@openbot/contracts/team-protocol/shared-table-rows-v1";
 import { STORAGE_USER_FILES_CAPABILITY } from "@openbot/contracts/team-protocol/storage-user-files-v1";
 import { createRailCreditMove, creditsRailMenu, serverCreditPayment } from "@openbot/ui/features/credits/credits-store";
 import { RailMoveCreditsDialog } from "@openbot/ui/features/credits/MoveCreditsDialog";
@@ -15,6 +16,7 @@ import { useLayout } from "../../layout";
 import { AgentUsagePanel, LibraryPanel, WorkflowsPage } from "../../lazy-views";
 import { usePlatform } from "../../platform";
 import { useAuth } from "../account/account-context";
+import { accountPort } from "../account/account-port";
 import { useAgents } from "../agents/agents-context";
 import { useCreditModels } from "../credits/credits-context";
 import { useCustomAgents } from "../custom-agents/custom-agents-context";
@@ -89,9 +91,11 @@ export function WorkspacePageRail(props: { hidden: boolean }) {
   );
   const auth = useAuth();
   const { refreshHostAccountUsage } = useAgents();
-  async function refreshUsage() {
+  async function refreshUsage(provider: AgentProviderId) {
+    const { failed } = await accountPort().agent.refreshUsage(provider);
     const key = auth.accountUsageTargetKey();
     await Promise.all([refreshHostAccountUsage(), key && auth.refreshAccountUsage(key)]);
+    if (failed) throw new Error(text.t("account.usage.readFailed"));
   }
   const mediaCredits = createWorkflowMediaCredits(
     () => (windowPage.page() === "workflows" ? usage.state.serverId : null),
@@ -140,6 +144,10 @@ export function WorkspacePageRail(props: { hidden: boolean }) {
   const crmShown = () => serverCanAdminister(activeServer(), CRM_CAPABILITY) && usage.crmEnabled() === true;
   function crmRailAction(): ((button: HTMLElement) => void) | undefined {
     return crmShown() ? windowPage.openCrm : undefined;
+  }
+  function tablesRailAction(): ((button: HTMLElement) => void) | undefined {
+    if (!serverCanAdminister(activeServer(), SHARED_TABLE_ROWS_CAPABILITY)) return undefined;
+    return (button) => windowPage.openTables(button);
   }
   function emailRailAction(): ((button: HTMLElement) => void) | undefined {
     return serverHasEmail(activeServer()) && usage.emailEnabled() === true ? windowPage.openEmail : undefined;
@@ -249,6 +257,7 @@ export function WorkspacePageRail(props: { hidden: boolean }) {
       onProviders={openProviders()}
       onCrm={crmRailAction()}
       onCrmConnectors={crmConnectorsAction()}
+      onTables={tablesRailAction()}
       onEmail={emailRailAction()}
       onEmailWindow={emailWindowAction()}
       emailNotice={emailNotice()}
@@ -296,6 +305,7 @@ export function WorkspacePageRail(props: { hidden: boolean }) {
                 credits={move().credits}
                 server={move().server}
                 direction={move().direction}
+                serverPictures={windowPage.creditServerPictures}
                 onChange={windowPage.adoptCredits}
                 onClose={creditMove.close}
               />

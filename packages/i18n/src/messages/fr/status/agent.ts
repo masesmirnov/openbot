@@ -10,6 +10,8 @@ export const messages = {
   "status.agent.mcpConsentAllowOnceDetail": "Autoriser cette demande de {name}.",
   "status.agent.mcpConsentAllowAlways": "Toujours autoriser",
   "status.agent.mcpConsentAllowAlwaysDetail": "Mémoriser cet accès pour les prochaines demandes de {name}.",
+  "status.agent.mcpConsentAllowAlwaysToolDetail":
+    "Ne plus demander pour cet outil. D’autres outils de {name} peuvent encore demander.",
   "status.agent.mcpConsentDecline": "Ne pas autoriser",
   "status.agent.mcpConsentDeclineDetail": "L’accès reste bloqué.",
   "status.agent.claudeWriteOutside":
@@ -19,6 +21,9 @@ export const messages = {
   "status.agent.modelSwitchedForLimit": "Limite d’utilisation atteinte. Passage à {model}.",
   "status.agent.modelSwitchedForLimitStartedWork":
     "Limite d’utilisation atteinte après le début du travail. Le travail a continué sur {model}, le premier modèle disponible dans l’ordre des modèles de secours.",
+  "status.agent.modelSwitchedForLowUsage":
+    "Il reste {percent} % d’utilisation ou moins à {previous}. Passage à {model}.",
+  "status.agent.modelReturnedWithoutBackup": "Aucun modèle de secours n’est prêt. Retour à {model}.",
   "status.agent.modelReturnedAfterLimit": "Limite d’utilisation terminée. Retour à {model}.",
   "status.agent.modelTriedAfterLimit":
     "Retour à {model} pour un nouvel essai. Le fournisseur n’indique pas si la limite d’utilisation est terminée.",
@@ -100,6 +105,8 @@ export const messages = {
     "Déplacer {agents} vers le profil de navigateur {profile}. Ils reçoivent ses connexions et ses cookies. Leurs onglets ouverts se ferment.",
   "status.agent.commitCoAuthorOff": "Ne plus ajouter OpenBot comme coauteur des commits de tous les agents.",
   "status.agent.commitCoAuthorOn": "Ajouter de nouveau OpenBot comme coauteur des commits de tous les agents.",
+  "status.agent.whatsappReadOnly":
+    "Mettre {place} en lecture seule sur le numéro WhatsApp {number}. OpenBot continue de le lire, mais n'y publie et n'y répond plus.",
   "status.agent.browserProfileNew":
     "Créer le nouveau profil de navigateur {profile} et y déplacer {agents}. Il n'a aucune connexion. Leurs onglets ouverts se ferment.",
   "status.agent.browserProfileShared":

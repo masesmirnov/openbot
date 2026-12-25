@@ -132,6 +132,9 @@ export const messages = {
   "provider.picker.customCounts": "{endpoints} · {agents}",
   "provider.picker.agentModel": "Modello dell’agente",
   "provider.picker.model": "Modello",
+  "provider.picker.threadModel": "Modello del thread",
+  "provider.picker.threadOnly": "Solo questo thread",
+  "provider.picker.sameAsAgent": "Come l’agente",
   "provider.picker.title": "Scegli il modello dell’agente",
   "provider.picker.providers": "Provider dei modelli",
   "provider.picker.downloading": "Download al {percent}",
@@ -419,8 +422,7 @@ export const messages = {
   "provider.settings.deleteTitle": "Elimina {name}",
   "provider.settings.deleteOn":
     "Disattiva {name} ed elimina la CLI scaricata da OpenBot. Account, accessi e agenti restano.",
-  "provider.settings.deleteOff":
-    "Elimina la CLI che OpenBot ha scaricato per {name} ({size}). Account, accessi e agenti restano.",
+  "provider.settings.deleteOff": "Elimina la CLI che OpenBot ha scaricato ({size}). Account, accessi e agenti restano.",
   "provider.settings.removeDownloadFailed": "Impossibile rimuovere il download.",
   "provider.settings.disconnectLocalOnly":
     "OpenBot disconnette {provider} su questo computer. La CLI di {provider} nel tuo terminale mantiene il proprio accesso.",

@@ -205,6 +205,11 @@ export const messages = {
     "{provider}이(가) 제시간에 응답하지 않았어요. 컴퓨터가 바쁜 것 같아요. 제공자를 새로 고쳐 다시 시도해 주세요.",
   "error.provider.stoppedBeforeStart":
     "이 메시지가 시작되기 전에 {provider}이(가) 멈췄어요. 메시지를 다시 보내 주세요.",
+  "error.provider.acpNotReadyBeforeStart":
+    "{provider}이(가) 준비되지 않아 이 메시지가 시작되지 않았어요. 잠시 기다린 다음 메시지를 다시 보내 주세요.",
+  "error.provider.taskStartFailed":
+    "{provider}이(가) 이 작업을 시작하지 못했어요. 다시 시도하거나 제공자에서 {provider}을(를) 다시 시작하세요.",
+  "error.provider.taskTurnEnded": "{provider}이(가) 이 작업을 끝내기 전에 멈췄어요. 다시 시도해 주세요.",
   "error.provider.sessionStartTimedOut":
     "{provider}이(가) 제시간에 새 채팅을 열지 못해서 이 메시지가 시작되지 않았어요. OpenBot을 실행하는 컴퓨터에서 제공자를 열고 {provider}을(를) 선택한 다음 다시 시작을 클릭하세요. 그런 다음 다시 시도해 주세요.",
   "error.provider.sessionResumeTimedOut":
@@ -253,8 +258,10 @@ export const messages = {
   "error.provider.noMainlandChinaSignIn": "{provider}에는 중국 본토용 로그인이 없습니다.",
   "error.provider.cliNewVersionNotStarted": "새 버전이 시작되지 않았어요.",
   "error.provider.cliBusyReconnect": "{provider} CLI가 턴을 처리하는 중이에요. 끝날 때까지 기다린 후 다시 연결하세요.",
-  "error.provider.cliBusySignOut":
-    "{provider} CLI가 턴을 처리하고 있습니다. 끝날 때까지 기다린 다음 연결을 해제하세요.",
+  "error.provider.signOutBusyAgents":
+    "다음 에이전트가 아직 {provider}을(를) 사용하고 있어요: {agents}. 작업을 중지하거나 끝날 때까지 기다린 다음 연결을 해제하세요. 에이전트는 자신이 사용하는 제공자의 연결을 해제할 수 없어요.",
+  "error.provider.signOutBusyBackground":
+    "OpenBot이 아직 백그라운드 작업에 {provider}을(를) 사용하고 있어요. 잠시 기다린 다음 연결을 해제하세요.",
   "error.provider.opencodeCredentialsRejected":
     "모델 제공자가 API 키를 거부했어요. 설정에서 OpenCode 키를 수정하거나 `opencode auth login`으로 제공자 키를 수정하세요. 그런 다음 다시 시도하거나 다른 모델을 선택하세요.\n{detail}",
   "error.provider.opencodeAuthRequired":
@@ -277,6 +284,8 @@ export const messages = {
     '엔드포인트 "{provider}"에는 API 키가 필요해요. 서버 설정 → 제공자에서 키를 추가한 다음 다시 시도해 주세요.',
   "error.provider.customEndpointEffortRefused":
     '엔드포인트 "{provider}"가 이 모델의 추론 강도를 거부했어요. 서버 설정 → 제공자에서 "{provider}"를 편집해 주세요. 추론 강도에서 이 모델이 받는 강도만 남기거나, 추론 안 함을 선택해 주세요. 그런 다음 다시 시도해 주세요.',
+  "error.provider.customEndpointEffortNeeded":
+    '이 모델에는 다음 추론 강도 중 하나가 필요해요: {levels}. 서버 설정 → 제공자에서 "{provider}"를 편집해 주세요. 추론 강도에서 이 강도만 선택해 주세요. 그런 다음 다시 시도해 주세요.',
   "error.provider.customEndpointNotFound":
     'OpenBot이 엔드포인트 "{provider}"의 주소 {host}을(를) 찾을 수 없어요. 서버 설정 → 제공자에서 기본 URL을 확인해 주세요. 주소가 맞다면 OpenBot을 실행하는 컴퓨터의 네트워크 연결을 확인해 주세요. 그런 다음 다시 시도해 주세요.\n{detail}',
   "error.provider.customEndpointRefused":
@@ -316,10 +325,20 @@ export const messages = {
     "모델 서버의 메모리가 이 채팅에 부족합니다. 새 채팅을 시작하거나, 더 작은 컨텍스트 길이로 모델을 불러오고 OpenBot의 제공자 설정에 같은 창을 입력하세요.",
   "error.provider.opencodeContextTooSmall":
     "이 채팅이 모델의 컨텍스트 창에 맞지 않습니다. Ollama 또는 LM Studio에서 더 큰 컨텍스트 길이로 모델을 불러오고, OpenBot의 제공자 설정에 같은 창을 입력하세요. 또는 더 큰 모델을 선택하세요.",
+  "error.provider.customEndpointContextTooSmall":
+    "이 채팅이 모델의 컨텍스트 창에 맞지 않습니다. OpenBot의 제공자 설정에 모델의 실제 컨텍스트 창을 입력하거나, 더 큰 창을 가진 모델을 선택하세요.",
   "error.provider.opencodeTokensPerMinuteTooSmall":
     "모델 제공자의 요금제는 분당 {limit}개 토큰만 받아요. 이 메시지에는 에이전트의 지침과 도구도 들어 있어서 {requested}개 토큰이 필요해요. 기다리거나 메시지를 줄여도 해결되지 않아요. 다른 모델을 선택하거나 제공자 계정에서 더 큰 요금제를 선택하세요.",
   "error.provider.opencodeFreeLimit":
     "OpenCode 무료 모델이 사용 한도에 도달했어요. 모든 무료 모델이 이 한도를 함께 사용해요. 계속하려면 OpenCode 설정에 OpenCode Go 키를 붙여넣거나 다른 제공자의 모델을 선택하세요.",
+  "error.provider.opencodeFreeLimitResetMinutes": {
+    other:
+      "OpenCode 무료 모델이 사용 한도에 도달했어요. 모든 무료 모델이 이 한도를 함께 사용하며, 이 한도는 계정과 연결되어 있지 않아요. 약 {count}분 후에 초기화돼요. 지금 계속하려면 OpenCode 설정에 OpenCode Go 키를 붙여넣거나 다른 제공자의 모델을 선택하세요.",
+  },
+  "error.provider.opencodeFreeLimitResetHours": {
+    other:
+      "OpenCode 무료 모델이 사용 한도에 도달했어요. 모든 무료 모델이 이 한도를 함께 사용하며, 이 한도는 계정과 연결되어 있지 않아요. 약 {count}시간 후에 초기화돼요. 지금 계속하려면 OpenCode 설정에 OpenCode Go 키를 붙여넣거나 다른 제공자의 모델을 선택하세요.",
+  },
   "error.provider.opencodeProviderFailed":
     "모델 제공자 쪽에서 오류가 났어요. 회원님의 연결 문제가 아니에요. 나중에 다시 시도하거나 다른 모델을 선택하세요.\n{detail}",
   "error.provider.opencodeModelUnavailable":
@@ -348,28 +367,40 @@ export const messages = {
     "모델 제공자가 안전 규칙 때문에 이 메시지를 차단했습니다. 다른 표현으로 요청을 다시 보내세요. 다음 메시지도 차단되면 새 채팅을 시작하거나 다른 모델을 선택하세요.",
   "error.provider.opencodeNetwork":
     "OpenCode가 모델 제공자에 연결할 수 없었어요. OpenBot을 실행하는 컴퓨터의 네트워크 연결을 확인한 후 다시 시도해 주세요.\n{detail}",
+  "error.provider.opencodeConnectionClosed":
+    "모델 제공자가 응답하기 전에 연결을 닫았어요. 아주 긴 채팅에서 더 자주 일어나요. 몇 분 기다린 후 메시지를 다시 보내 주세요. 다시 실패하면 새 채팅을 시작하거나 에이전트 설정에서 백업 모델을 추가해 주세요.\n{detail}",
   "error.provider.codexStateBusy":
     "ChatGPT가 이전 시작 후 아직 로컬 기록을 준비하고 있어요. 몇 분 기다린 후 다시 시도해 주세요.",
   "error.provider.codexWorkspaceMissing":
     "{provider}에서 선택한 워크스페이스를 받아들이지 않았어요. 다시 로그인하고 개인 계정이나 다른 워크스페이스를 선택하세요.",
   "error.provider.codexThreadInUse":
     "다른 Codex 앱(Codex 데스크톱 앱, Codex CLI, IDE 확장 프로그램 등)이 이 채팅을 열어 두었어요. Codex 채팅에는 한 번에 하나의 앱만 쓸 수 있어요. 그 앱에서 채팅을 닫은 후 메시지를 다시 보내 주세요.",
+  "error.provider.codexManagedPolicyRefused":
+    "조직의 Codex 정책이 이 에이전트가 쓰는 접근 권한을 허용하지 않아요. 관리자에게 정책 변경을 요청하거나 이 에이전트에 다른 제공업체를 선택하세요.",
   "error.provider.realtimeLimitZero":
     "OpenBot의 실시간 CPU 제한이 0이어서 Linux가 공급자를 중지했습니다. 이 제한은 시스템에서 옵니다. rtkit을 설치하고 시작한 다음(`rtkit-daemon`), `systemctl --user restart xdg-desktop-portal`을 실행하고 OpenBot을 다시 시작하세요. rtkit이 없으면 xdg-desktop-portal만 다시 시작해서는 해결되지 않습니다.",
   "error.provider.cpuUnsupported":
     "이 컴퓨터의 프로세서에서는 이 제공자를 실행할 수 없어요. 다른 제공자를 사용해 주세요.",
+  "error.provider.programRefused":
+    "이 컴퓨터의 운영 체제에서는 이 제공자를 시작할 수 없어요. 다른 제공자를 사용해 주세요.",
+  "error.provider.programRefusedUpdate":
+    "이 컴퓨터의 운영 체제에서는 {provider} 새 버전을 시작할 수 없어요. OpenBot은 현재 버전을 계속 사용해요.",
   "error.provider.largeMemoryPages":
     "이 Linux 커널은 4 KiB보다 큰 메모리 페이지를 사용해서 이 제공자를 실행할 수 없어요. Raspberry Pi 5나 Asahi Linux가 그래요. 4 KiB 페이지 커널이나 다른 제공자를 사용해 주세요.",
   "error.provider.ipv6Missing":
     "이 제공자에는 IPv6가 필요한데, 이 컴퓨터에서 IPv6가 꺼져 있어요. IPv6를 켠 다음 다시 시도해 주세요. WSL에서는 .wslconfig에서 ipv6.disable=1을 지우고 wsl --shutdown을 실행해 주세요.",
   "error.provider.windowsBlocked":
     "스마트 앱 컨트롤 같은 Windows 보안 설정 때문에 이 공급자를 시작할 수 없습니다. 다른 공급자를 사용하세요.",
+  "error.provider.windowsBlockedStart":
+    "OpenBot을 실행하는 컴퓨터의 Windows 또는 보안 프로그램(스마트 앱 컨트롤이나 백신 프로그램 등)이 {provider} 시작을 막았을 수 있습니다. 다시 시도하세요. 또 실패하면 다른 공급자를 사용하세요.",
   "error.provider.windowsBlockedUpdate":
     "Windows 또는 이 컴퓨터의 보안 프로그램(스마트 앱 컨트롤이나 백신 프로그램 등)이 {provider} 새 버전의 파일을 차단했습니다. OpenBot은 현재 버전을 계속 사용합니다.",
   "error.provider.opencodeDatabaseNewer":
     "더 새로운 OpenCode 버전이 데이터베이스를 변경해서 OpenCode가 데이터베이스를 열 수 없었어요. OpenCode를 버전 2 이상으로 업데이트한 후 다시 시도해 주세요.",
   "error.provider.grokDefaultModelNotAllowed":
     "Grok 설정의 allowed_models에 기본 모델이 없어서 Grok이 시작되지 않았습니다. 기본 모델을 allowed_models에 추가하거나 allowed_models를 삭제한 다음 다시 시도하세요.",
+  "error.provider.hermesContextTooSmall":
+    "Hermes 기본 모델의 컨텍스트 창이 Hermes에 필요한 64,000 토큰보다 작아서 Hermes가 시작되지 않았습니다. Ollama, LM Studio 또는 다른 로컬 서버에서 더 큰 컨텍스트 길이로 모델을 불러오세요. 또는 Hermes에서 다른 기본 모델을 선택하세요. 그런 다음 다시 시도하세요.",
   "error.provider.opencodeNoAnswer": "OpenCode 모델이 답변 없이 턴을 끝냈어요. 다시 시도하거나 다른 모델을 선택하세요.",
   "error.provider.opencodeSubagentNoAnswer":
     "하위 에이전트가 답변 없이 끝났어요. 에이전트에게 다시 실행해 달라고 요청하세요.",
@@ -491,6 +522,8 @@ export const messages = {
   "error.provider.kimiMissing": "Kimi가 다운로드되지 않았어요. 계속하려면 OpenBot에서 다운로드하세요.",
   "error.provider.kimiOutdated": "Kimi CLI {version}이(가) 너무 오래되었어요. OpenBot에는 1.52.0 이상이 필요해요.",
   "error.provider.kimiNotStarted": "Kimi를 시작할 수 없었어요. 터미널에서 `kimi --version`을 실행해 보세요.",
+  "error.provider.kimiNeedsGit":
+    "Kimi에는 Git for Windows가 필요해서 시작하지 못했어요. OpenBot을 실행하는 컴퓨터에 gitforwindows.org에서 Git for Windows를 설치한 다음 다시 시도해 주세요.",
   "error.provider.kimiVersionUnreadable": "Kimi CLI 버전을 읽을 수 없어요.",
   "error.provider.kimiSignIn": "Kimi를 사용하려면 Kimi Code로 로그인하세요.",
   "error.provider.kimiAccessDenied":
@@ -543,14 +576,22 @@ export const messages = {
     "Anthropic API 키에 API 크레딧이 없어요. Claude 플랜은 API 키로 보낸 요청에 사용되지 않아요. Anthropic Console에서 크레딧을 추가하거나, 설정에서 Claude에 로그인한 다음 에이전트의 모델 메뉴에서 Claude 계정을 선택하세요.",
   "error.provider.claudeAccountNoCredit":
     "Claude 계정의 크레딧 잔액이 너무 적어요. 빠른 모드 같은 일부 요청은 Claude 플랜에 사용량이 남아 있어도 사용 크레딧을 써요. Claude 계정에서 사용 크레딧을 추가하거나, 에이전트의 모델 메뉴에서 다른 모델을 선택하세요.",
+  "error.provider.claudeSpendLimitReached":
+    "Claude 조직이 Claude 계정에 지출 한도를 정했고, 그 한도에 도달했어요. Claude 조직의 관리자에게 한도를 올려 달라고 요청하세요. 지금 계속하려면 에이전트의 모델 메뉴에서 다른 제공자나 다른 Claude 계정의 모델을 선택할 수 있어요.",
   "error.provider.claudeEnvTokenRefused":
     "Claude가 CLAUDE_CODE_OAUTH_TOKEN의 로그인 토큰을 거부했습니다. 다시 로그인해도 이 토큰은 바뀌지 않습니다. OpenBot을 실행하는 컴퓨터의 환경 또는 Claude Code 설정에서 변수를 제거하거나 바꾼 다음 OpenBot을 다시 시작하세요.",
   "error.provider.claudeEnvTokenRefusedSetting":
     "Claude가 Claude 설정의 환경 섹션에 있는 CLAUDE_CODE_OAUTH_TOKEN의 로그인 토큰을 거부했습니다. 다시 로그인해도 이 토큰은 바뀌지 않습니다. 그곳에서 변수를 제거하거나 바꾼 다음 메시지를 다시 보내세요.",
+  "error.provider.codexWorkspaceNoCredit":
+    "ChatGPT 워크스페이스의 크레딧이 모두 소진되었습니다. 이는 OpenBot 크레딧이 아니라 ChatGPT 크레딧입니다. ChatGPT 계정에서 워크스페이스에 크레딧을 추가하거나, 에이전트의 모델 메뉴에서 다른 모델을 선택하세요.",
+  "error.provider.codexWorkspaceMemberNoCredit":
+    "ChatGPT 워크스페이스의 크레딧이 모두 소진되었습니다. 이는 OpenBot 크레딧이 아니라 ChatGPT 크레딧입니다. ChatGPT 워크스페이스 소유자에게 크레딧 추가를 요청하거나, 에이전트의 모델 메뉴에서 다른 모델을 선택하세요.",
   "error.provider.claudeExternalApiKeyRefused":
     "Claude Code가 Claude 플랜 대신 유효하지 않은 Anthropic API 키를 사용하고 있습니다. Claude Code 설정 또는 환경 변수에서 키를 제거한 다음 OpenBot을 다시 시작하세요.",
   "error.provider.claudeCustomEndpointBilling":
     "Claude Code가 Anthropic이 아닌 {host}(으)로 요청을 보내요. Claude Code 설정 또는 환경 변수에서 이 API 주소를 지정했어요. {host}에서 계정 잔액 때문에 요청을 거부했어요. Claude 플랜의 문제가 아니에요. {host} 계정에 잔액을 추가하거나, 에이전트의 모델 메뉴에서 다른 모델을 선택하세요.\n{detail}",
+  "error.provider.claudeCustomEndpointAccountBilling":
+    "이 에이전트의 Claude 계정은 {host}을(를) 사용하며, {host}에서 잔액 때문에 요청을 거부했어요. 그곳에 잔액을 추가하거나, 모델 메뉴에서 다른 Claude 계정을 선택하세요. 계정은 제공자 > Claude에서 추가하세요.\n{detail}",
   "error.provider.claudeServiceBlocked":
     "Claude 서비스가 이 요청을 차단했어요. 보통 Claude 쪽의 일시적인 문제이며, 계정 문제가 아니에요. 몇 분 후에 메시지를 다시 보내세요.",
   "error.provider.foreignReasoning":
@@ -648,6 +689,10 @@ export const messages = {
   "error.provider.acpSignInFailedReason": "로그인이 완료되지 않았어요: {reason}",
   "error.provider.acpSignInNetwork":
     "로그인 중 제공업체 서버에 연결하지 못했어요. OpenBot을 실행하는 컴퓨터의 네트워크 연결과 DNS 설정을 확인한 다음 다시 시도하세요.",
+  "error.provider.cursorBrowserOpenFailed":
+    "Cursor가 브라우저에서 로그인 페이지를 열 수 없었어요. ‘코드로 로그인’을 선택해 OpenBot에서 페이지를 열거나, Cursor API 키로 연결하세요.",
+  "error.provider.cursorSignInUnfinished":
+    "Cursor 로그인이 완료되지 않았어요. 다시 시도하세요. 다시 실패하면 VPN이나 백신 프로그램이 이 컴퓨터에서 Cursor를 차단하지 않는지 확인하세요.",
   "error.provider.acpSignOutFailed": "로그아웃이 완료되지 않았어요.",
   "error.provider.acpSignOutFailedReason": "로그아웃이 완료되지 않았어요: {reason}",
   "error.provider.acpSignInMethodMissing":
@@ -708,6 +753,8 @@ export const messages = {
   "error.provider.customAgentProtocolVersion":
     "에이전트가 ACP 버전 {version}을(를) 사용해요. OpenBot은 버전 1을 사용해요.",
   "error.provider.customAgentCheckFailed": "에이전트가 ACP 에이전트로 응답하지 않았어요.",
+  "error.provider.customAgentRequestRefused":
+    "{agent}이(가) OpenBot의 세션 요청을 받아들이지 않았어요. {agent}을(를) 업데이트하거나 사용자 지정 에이전트에서 명령을 바꾸세요.",
   "error.provider.customAgentRemoveBusy":
     "이 사용자 지정 에이전트를 제거하기 전에 진행 중인 턴과 대기열이 끝날 때까지 기다려 주세요.",
   "error.provider.customAgentNone": "저장된 사용자 지정 에이전트가 없어요.",
@@ -720,6 +767,10 @@ export const messages = {
   "error.provider.customAgentNotSaved":
     "이 사용자 지정 에이전트는 저장되지 않았어요. 목록을 새로 고친 후 다시 시도해 주세요.",
   "error.provider.customAgentWorkspaceOnly": "{reason}. '워크스페이스만'이 이를 막습니다. '전체 접근'을 사용해 보세요.",
+  "error.provider.qoderSessionFolder":
+    "‘워크스페이스만’ 설정으로 인해 Qoder가 이 채팅을 저장하지 못했습니다. 에이전트 설정 > 폴더 > 폴더 추가…에서 ‘~/{home}/projects/{folder}’만 선택하거나 입력하세요. Qoder를 신뢰하는 경우에만 ‘전체 접근’을 사용하세요.",
+  "error.provider.qoderSessionBlocked":
+    "‘워크스페이스만’ 설정으로 인해 Qoder가 이 채팅을 저장하지 못했습니다. 에이전트 설정 > 폴더 > 폴더 추가…에서 ‘~/{home}/projects’에서 이 프로젝트의 폴더만 선택하거나 입력하세요. Qoder를 신뢰하는 경우에만 ‘전체 접근’을 사용하세요.",
   "error.provider.customAgentModelsNotListed": "{agent}이(가) 모델 목록을 보여 주지 않았어요. {reason}",
   "error.provider.customAgentTooMany": "사용자 지정 에이전트는 최대 {count}개까지 저장할 수 있어요.",
   "error.provider.customAgentEnvValueMissing": "{name}의 값을 입력하세요.",
@@ -745,6 +796,12 @@ export const messages = {
     "이 {provider} 계정은 이미 목록에 있지만({account}) 다시 로그인해야 해요. 서버 설정 → 제공자에서 이 계정의 다시 로그인을 선택하세요.",
   "error.provider.accountNeedsSignInFromBrowser":
     "Google이 이미 목록에 있는 {provider} 계정({account})으로 로그인했지만, 이 계정은 다시 로그인해야 해요. 이 계정의 다시 로그인을 선택하세요. 다른 계정을 추가하려면 코드로 계정 추가를 선택한 다음 Google 페이지에서 계정을 선택하세요.",
+  "error.provider.claudeAccountAlreadyAdded":
+    "이 Claude 계정은 이미 연결되어 있어요. 다른 Claude 계정을 추가하려면 브라우저에서 Claude 웹사이트에서 로그아웃한 다음 계정을 다시 추가하세요.",
+  "error.provider.codexWorkspaceAlreadyAdded":
+    "{provider} 워크스페이스 “{workspace}”은(는) 이미 연결되어 있어요. 다른 워크스페이스를 추가하려면 계정 추가를 다시 클릭하고 로그인 페이지에서 다른 워크스페이스를 선택하세요. 페이지에서 워크스페이스를 묻지 않으면 먼저 브라우저에서 chatgpt.com에서 로그아웃하세요.",
+  "error.provider.codexAccountAlreadyAdded":
+    "이 {provider} 계정은 이미 연결되어 있어요. 다른 워크스페이스를 추가하려면 계정 추가를 다시 클릭하고 로그인 페이지에서 다른 워크스페이스를 선택하세요. 페이지에서 워크스페이스를 묻지 않으면 먼저 브라우저에서 chatgpt.com에서 로그아웃하세요.",
   "error.provider.accountDefault": "첫 번째 {provider} 계정은 제거할 수 없어요.",
   "error.provider.accountUsesKey":
     "이 {provider} 계정은 저장된 API 키를 사용하므로 로그인이 없어요. 키는 서버 설정 → 제공자에서 변경하세요.",
@@ -791,6 +848,10 @@ export const messages = {
     "{provider}이(가) 이 채팅의 최신 버전을 불러오지 못했어요. 메시지를 다시 보내 주세요.",
   "error.provider.acpModelNotOffered":
     "{provider}에서 지금 {model}을(를) 제공하지 않아요. 이 에이전트에 다른 모델을 선택한 후 다시 시도해 주세요.",
+  "error.provider.acpModelNotFound":
+    "{provider}에서 {model} 모델을 찾을 수 없어요. 이 에이전트에 다른 모델을 선택한 후 메시지를 다시 보내 주세요.\n{detail}",
+  "error.provider.acpModelNotFoundUnnamed":
+    "{provider}에서 이 에이전트의 모델을 찾을 수 없어요. 이 에이전트에 다른 모델을 선택한 후 메시지를 다시 보내 주세요.\n{detail}",
   "error.provider.piStopped": "Pi가 실행 중이 아니에요. Pi를 연결한 후 다시 시도해 주세요.",
   "error.provider.piStartTimeout":
     "{provider} 시작에 너무 오래 걸렸어요. {provider}을(를) 다시 시작한 후 다시 시도해 주세요.",
@@ -803,11 +864,15 @@ export const messages = {
     "'워크스페이스만'이 Pi가 사용하는 파일을 막아 Pi가 중지되었어요. '전체 접근'을 사용해 보세요.",
   "error.provider.piThreadStopped":
     "Pi가 이 턴을 마치기 전에 예기치 않게 중지되었습니다. 계속하려면 메시지를 보내세요.",
+  "error.provider.piSummaryRefused":
+    "모델이 이 채팅을 요약하지 못해서 채팅은 바뀌지 않았어요. 에이전트 설정에서 다른 모델을 선택하거나 새 채팅을 시작해 주세요.",
   "error.provider.piModelInvalid": "제공자가 포함된 Pi 모델을 선택하세요.",
   "error.provider.piNetwork":
     "OpenBot이 모델 제공자에 연결할 수 없었어요. OpenBot을 실행하는 컴퓨터의 네트워크 연결을 확인한 후 다시 시도해 주세요.\n{detail}",
   "error.provider.piToolInvalid": "도구가 올바르지 않은 결과를 반환했어요.",
   "error.provider.piSignIn": "호스트 컴퓨터의 Pi에서 /login을 사용하세요. 로그인이 끝나면 Pi를 닫으세요.",
+  "error.provider.piSetup":
+    "Pi에 아직 모델이 없어요. 제공자(서버에서는 서버 설정 > 제공자)에서 ‘사용자 지정 제공자’를 열고 ‘추가’를 클릭한 다음 ‘실행 환경’을 Pi로 설정하세요. 서버에서는 소유자 또는 관리자가 데스크톱 앱이나 웹 앱에서 이 작업을 해요. 호스트 컴퓨터의 Pi에서 /login을 사용할 수도 있어요. 로그인이 끝나면 Pi를 닫으세요.",
   "error.provider.museBusy": "Muse Code 세션이 바빠요.",
   "error.provider.museStopped": "Muse Code 클라이언트가 실행 중이 아니에요.",
   "error.provider.museUnexpectedProvider": "Muse Code가 예상하지 못한 모델 제공자를 반환했어요.",
@@ -822,6 +887,8 @@ export const messages = {
   "error.provider.museRequestUnsupported": "지원하지 않는 Muse Code 서버 요청이에요.",
   "error.provider.museConnectionFailed": "Muse Code 연결에 실패했어요. 대화를 재개해서 저장된 기록을 복구하세요.",
   "error.provider.museChatStopped": "이 답변 중에 Muse Code가 멈췄어요. 메시지를 다시 보내 주세요.",
+  "error.provider.museSessionInUse":
+    "Muse Code가 이전 시작에서 이 채팅을 아직 열어 두고 있어서 지금은 이어갈 수 없어요. 1분 기다린 뒤 메시지를 다시 보내 주세요. 그래도 안 되면 이 에이전트를 실행하는 컴퓨터에서 OpenBot을 다시 시작해 주세요.",
   "error.provider.museUnknownSession": "알 수 없는 Muse Code 세션이에요.",
   "error.provider.museInvalidToolResult": "올바르지 않은 OpenBot 도구 결과예요.",
   "error.provider.museMcpRequired": "Muse Code는 세션 MCP 서버를 지원해야 해요.",

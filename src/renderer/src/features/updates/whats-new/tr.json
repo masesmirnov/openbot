@@ -1,10 +1,108 @@
 [
   {
-    "version": "0.96.0",
+    "version": "0.96.3",
     "date": "2026-12-24",
     "notices": [
-      "Yeni sunucu özelliklerini ve düzeltmelerini kullanmak için katıldığınız sunucuyu 0.96.0 sürümüne güncelleyin."
+      "Yeni sunucu özelliklerini ve düzeltmelerini kullanmak için katıldığınız sunucuyu 0.96.3 sürümüne güncelleyin."
     ],
+    "groups": [
+      {
+        "type": "changed",
+        "items": [
+          "Bir ajanın yanıta eklediği dosyalar artık metnin altında görünür. Önceden metnin üstünde görünüyordu."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Sohbetlerdeki resimler, ajan resimleri ve sunucu logoları OpenBot başladıktan sonra yeniden görünür. Önceden pencere yeniden yüklenene kadar görünmeyebiliyordu.",
+          "Bir Claude ajanı işini bitirdiği anda gönderdiğiniz mesaj artık yanıt alır. Önceden teslim edildi olarak görünüp yanıtsız kalabiliyordu.",
+          "Ajanlar, çok sayıda takvim bulunan bir Mac’te Apple Takvim’i yeniden okuyabilir. macOS, OpenBot’un takvimlerinizi kullanıp kullanamayacağını bir kez sorar: tam erişime izin verin.",
+          "Ajanlar web sitelerindeki tarih, saat ve renk alanlarına doğru değeri girer. Önceden bir ajan yanlış tarih girip devam edebiliyordu."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.96.2",
+    "date": "2026-12-24",
+    "notices": [
+      "Yeni sunucu özelliklerini ve düzeltmelerini kullanmak için katıldığınız sunucuyu 0.96.2 sürümüne güncelleyin.",
+      "Mistral ajanlarını çalıştıran her Mac’te Mistral’da bir kez daha oturum açın. Bundan sonra “Sadece çalışma alanı” seçili ajanlar oturumda kalır.",
+      "Bir kanalın klasörleri artık yalnızca o kanalda geçerlidir. Bir ajanın kendi sohbetlerinde de böyle bir klasöre ihtiyacı varsa, bu klasörü ajanın ayarları › Klasörler bölümünden ekleyin."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Bir ajanın eski mesaj dizilerini tek adımda arşivleyin. Mesaj dizisi listesini açın ve “Biten dizileri arşivle” seçeneğini seçin. “Geri al” bu dizileri yeniden açar.",
+          "Her yeni ajana otomatik olarak bir beceri ekleyin. Pazar yeri’nde bir beceriyi açın, “Ajanlara ekle” seçeneğini seçin ve “Yeni ajanlara da ekle” seçeneğini açın.",
+          "Katıldığınız sunucuda konuşma tanımanın dilini ayarlayın. Sunucunun ayarları › Ajan varsayılanları › Konuşma tanıma bölümünü açın."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Uzun sohbetler, yazdığınızda ve yeni bir mesaj geldiğinde daha hızlı tepki verir. Bu güncellemeden sonraki ilk başlatma birkaç saniye daha uzun sürebilir.",
+          "Ajan, uygulamada istediğinizde kendi Chrome’unuzda sayfa açabilir. OpenBot eklentisi bağlı olmalı ve “Tarayıcı sekmelerini paylaş” seçeneği açık olmalıdır."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Ek limitini aşan bir dosya, mesaj kutusunda artık kırmızı bir kart olarak görünür. Önceden OpenBot, mesajınızı dosya olmadan gönderebiliyordu.",
+          "Ajan yeniden çalışmaya başladığında Dur düğmesi hemen görünür. Önceden bu, 30 saniyeye kadar sürebiliyordu.",
+          "Bir ajan için API anahtarını veya şifreyi değiştirdiğinizde yeni değer kalır. Önceden eski değer geri gelebiliyordu.",
+          "Model bir resmi reddettikten sonra ChatGPT ajanı çalışmaya devam eder.",
+          "Sesli konuşmayı bitirdiğinizde OpenBot son sözlerinizi korur.",
+          "“Kullanım bilgisini yenile” sağlayıcıdan yeni sayılar alır. Önceden aynı sayılar 4 dakikaya kadar gösterilebiliyordu.",
+          "Bir Mac’te bir ajanın komutu kameraya erişim isteyebilir. Sistem sizden yalnızca bir kez onay ister."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.96.1",
+    "date": "2026-12-24",
+    "notices": [],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Bir kanalda mesaj dizileri kullanın. Kanal menüsünden “Yeni mesaj dizisi” seçeneğini seçin. Ajanlar aynı anda birkaç mesaj dizisinde çalışabilir ve her mesaj dizisi kendi mesajlarını tutar.",
+          "Ajanlarınızın tablolarında sakladıklarını görün. Kayıtları aramak, sıralamak ve filtrelemek ya da CSV dosyası olarak dışa aktarmak için sol gezinme çubuğunda “Daha fazla” bölümünden “Tablo listesi”ni açın.",
+          "Bir ajanın her rutini için model seçin. Rutini açın ve “Model” seçeneğini kullanın.",
+          "Bir mesaj dizisinde sesli konuşma başlatın. Ses düğmesi, mesaj dizisinin ilk mesajından sonra o dizinin mesaj kutusunda bulunur.",
+          "Bir iş akışı ajanının adımını kendi mesaj dizisinde çalıştırın. Adımı seçin ve “Ayrı bir dizide çalıştır” seçeneğine tıklayın. Adım çalışırken ajana ana sohbetinde yazabilirsiniz.",
+          "Disk alanı açmak için katıldığınız sunucuda bir sağlayıcının indirilen dosyalarını silin. Sunucunun ayarları › Model sağlayıcıları bölümünde sağlayıcıyı kapatın, sonra “Sil” seçeneğini seçin."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Uzun sohbetler ve yoğun kanallar artık daha hızlı. OpenBot ayrıca daha az bellek kullanır.",
+          "Muse artık Muse Code adıyla anılır; Meta’nın kullandığı ad budur. Bağladığınızda OpenBot, ihtiyacınız olan Meta planını veya anahtarını gösterir.",
+          "Ana sohbetteki sesli konuşma, yerine bir mesaj dizisi açtığınızda sona erer. Önceden OpenBot, sözlerinizi ana sohbete göndermeye devam ediyordu."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "OpenBot penceresi artık tekrar tekrar durup yeniden yüklenmiyor. Bu sorun 0.93.0 sürümünden beri oluşabiliyordu.",
+          "Bir Mac’te, bir ajan web sitesindeki bir listede seçenek seçtiğinde OpenBot artık yanıt vermeyi durdurmuyor.",
+          "Bir mesaj gönderilmediğinde X düğmesi metnini ve dosyalarını yeniden mesaj kutusuna taşır. Önceden bunlar silinirdi.",
+          "Ajan, uzun bir sohbetin daha eski bölümlerini de bulur. Önceden, bir konuyu hiç konuşmadığınızı söyleyebiliyordu.",
+          "Bir sunucu, interneti geri geldikten yaklaşık bir dakika sonra yeniden bağlanır. Önceden bu 10 dakika sürebiliyordu.",
+          "Gemini ile canlı sesli aramada, ajan işi bitirdiğinde tam yanıtı duyarsınız. Önceden yalnızca yarım kalmış bir yanıt duyabiliyordunuz.",
+          "Sahip, her sunucunun bilgisayarını kimlerin kontrol edebileceğini seçebilir. Sunucunun ayarları › Uzaktan masaüstü bölümünü açın."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.96.0",
+    "date": "2026-12-24",
+    "notices": [],
     "groups": [
       {
         "type": "added",
@@ -230,7 +328,7 @@
     "version": "0.91.0",
     "date": "2026-12-16",
     "notices": [
-      "Yeni sunucu özelliklerini kullanmak için katıldığınız sunucuyu 0.91.0 sürümüne güncelleyin.",
+      "Yeni sunucu özelliklerini kullanmak için katıldığınız sunucuyu 0.91.1 veya üstü bir sürüme güncelleyin.",
       "Daha önce Vault'a bir SSH özel anahtarı kaydettiyseniz, onu yeniden yapıştırın."
     ],
     "groups": [

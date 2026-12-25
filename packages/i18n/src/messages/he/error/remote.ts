@@ -9,6 +9,8 @@ export const messages = {
   "error.remote.controlSessionNotFound": "סשן השליטה מרחוק לא נמצא.",
   "error.remote.controlNotAllowed": "בעל המחשב הזה לא מאפשר לתפקיד שלך לשלוט בו.",
   "error.remote.controlDeclined": "האדם שליד המחשב הזה לא אישר שליטה מרחוק.",
+  "error.remote.controlAskUnavailable": "לשרת הזה אין חלון לשאול בו, ולכן הוא לא יכול לשאול לפני שליטה מרחוק.",
+  "error.remote.controlAskLocalOnly": "רק האדם שליד המחשב הזה יכול לכבות את השאלה הזו.",
   "error.remote.testRuntimeUpdate": "יש לעדכן את סביבת הריצה של שולחן עבודה מרוחק ב-macOS כדי להריץ את הבדיקה.",
   "error.remote.testOtherSessions": "יש לסיים סשנים אחרים של שולחן עבודה מרוחק לפני תחילת בדיקה.",
   "error.remote.testPermissions": "יש לבדוק את ההרשאות ואת סשן ה-GUI במארח לפני תחילת הבדיקה.",
@@ -172,6 +174,7 @@ export const messages = {
   "error.remote.attachmentBusy": "יש להמתין לסיום הקובץ המצורף הנוכחי.",
   "error.remote.attachmentChanged": "הקובץ השתנה או שאינו זמין. יש לבחור אותו שוב.",
   "error.remote.uploadTimeout": "העלאת הקובץ המצורף חרגה ממגבלת הזמן.",
+  "error.remote.uploadStopped": "ההעלאה נעצרה. בדוק את החיבור ונסה שוב.",
   "error.remote.hostSessionActive": "במארח כבר יש סשן מרוחק פעיל.",
   "error.remote.tooManyConnections": "יותר מדי חיבורים מרוחקים פעילים.",
   "error.remote.serverRequestFailed": "הבקשה לשרת נכשלה.",
@@ -233,6 +236,8 @@ export const messages = {
   "error.remote.serverNotLoaded": "לא ניתן היה לטעון את השרת. יש לנסות שוב.",
   "error.remote.localServerNotStarted":
     "השרת במחשב הזה לא הופעל. יש לנסות שוב. אם הוא לא מופעל, יש להפעיל מחדש את OpenBot במחשב הזה.",
+  "error.remote.localServerDatabaseDamaged":
+    "הנתונים של השרת הזה פגומים, ולכן השרת לא יכול להתחיל. OpenBot לא שינה ולא מחק את הנתונים. השרתים האחרים שלך עדיין עובדים. בחר עזרה > דיווח על בעיה כדי לקבל עזרה.",
   "error.remote.restoreConflict": "חלק מקובצי השרת חסרים או השתנו. אין אפשרות לשחזר את השרת בבטחה.",
   "error.remote.localServerShared": "חשבון אחר משתמש בסביבת העבודה המקומית הזו. אין אפשרות למחוק אותה מהחשבון הזה.",
   "error.remote.localServerCleanupPending": "לא ניתן היה להעביר את כל קובצי השרת. OpenBot ינסה שוב בהפעלה הבאה.",

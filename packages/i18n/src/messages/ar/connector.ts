@@ -249,6 +249,12 @@ export const messages = {
   "connector.discord.connectInDiscord": "الربط في Discord",
   "connector.discord.connectWaiting": "في انتظار Discord. أكمل التفويض في المتصفح.",
   "connector.discord.connectFailed": "لم يكتمل الاتصال مع Discord. اختر الزر أدناه للمحاولة مرة أخرى.",
+  "connector.messaging.pasteLinkLabel": "الرابط من صفحة المتصفح",
+  "connector.messaging.pasteLinkHint":
+    "لم يُفتح OpenBot من المتصفح؟ في تلك الصفحة، اختر فتح OpenBot، ثم نسخ الرابط، والصق الرابط هنا.",
+  "connector.messaging.pasteLinkFinish": "إنهاء الاتصال",
+  "connector.messaging.pasteLinkFailed":
+    "لم يعمل هذا الرابط. انسخ الرابط مرة أخرى من صفحة المتصفح، أو أغلق هذه النافذة واتصل من جديد.",
   "connector.discord.agentStepTitle": "إضافة Discord Orchestrator",
   "connector.discord.agentStepDescription":
     "يجيب هذا الوكيل الجديد عن كل ما يرسله الأشخاص إلى @OpenBot في {workspace}.",
@@ -474,6 +480,8 @@ export const messages = {
     "يُقطع اتصال كل الأرقام. لن يتمكن الأشخاص بعد ذلك من الوصول إلى وكلائك عبر WhatsApp.",
   "connector.whatsapp.disconnectAllSummaryOrchestrator":
     "يُقطع اتصال كل الأرقام. يُحذف WhatsApp Orchestrator ومحادثاته من OpenBot.",
+  "connector.whatsapp.disconnectAllSummaryKept":
+    "يُقطع اتصال كل الأرقام. تبقى المحادثات وWhatsApp Orchestrator في OpenBot. يمكنك حذف الوكيل إذا لم تعد بحاجة إليه.",
   "connector.whatsapp.rowAction": "{action}: {name}",
   "connector.whatsapp.ownNumber": "رقم شخصي",
   "connector.whatsapp.ownNumberDescription":
@@ -549,6 +557,8 @@ export const messages = {
     "يسجّل OpenBot الخروج من WhatsApp على {number}. إذا كان OpenBot متوقفًا، فأزل الجهاز أيضًا من WhatsApp > الأجهزة المرتبطة.",
   "connector.whatsapp.disconnectEffect": "لن يتمكن الأشخاص بعد ذلك من الوصول إلى وكلائك عبر {number}.",
   "connector.whatsapp.removeEffectKept": "تبقى المحادثات وWhatsApp Orchestrator في OpenBot.",
+  "connector.whatsapp.removeEffectKeptLast":
+    "تبقى المحادثات وWhatsApp Orchestrator في OpenBot. يمكنك حذف الوكيل إذا لم تعد بحاجة إليه.",
   "connector.whatsapp.removeEffectDeleted": "هذا آخر رقم، لذلك يُحذف WhatsApp Orchestrator ومحادثاته من OpenBot.",
   "connector.whatsapp.keep": "إبقاء الربط",
   "connector.whatsapp.close": "إغلاق",

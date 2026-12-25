@@ -560,9 +560,9 @@ export const messages = {
     "音声会話でエージェントの返答中に話すと、返答が止まり、エージェントがあなたの話を聞きます。短い音だけなら返答は続きます。ヘッドホン、または電話がエコーを除去できる場合はスピーカーで使えます。",
   "mobile.settings.voice.languages.title": "優先する言語",
   "mobile.settings.voice.languages.rowFooter":
-    "これらの言語に強いモデルが、モデルのページの先頭に「おすすめ」として表示されます。",
+    "これらの言語に強いモデルが、モデルのページの先頭に「おすすめ」として表示されます。GPT Live Voice も、これらの言語で話されるものとして聞き取ります。",
   "mobile.settings.voice.languages.rowFooterDictation":
-    "これらの言語に強いモデルが、モデルのページの先頭に「おすすめ」として表示されます。話す言語は「音声入力の言語」で設定します。",
+    "これらの言語に強いモデルが、モデルのページの先頭に「おすすめ」として表示されます。話す言語は「音声入力の言語」で設定します。GPT Live Voice も、これらの言語で話されるものとして聞き取ります。",
   "mobile.settings.voice.languages.search": "言語を検索",
   "mobile.settings.voice.languages.chosen": "あなたの言語",
   "mobile.settings.voice.languages.all": "すべての言語",
@@ -701,7 +701,7 @@ export const messages = {
   "mobile.settings.agents.agentLabel": "{agent} の {setting}",
   "mobile.settings.agents.steer": "作業中のエージェントの方向を修正",
   "mobile.settings.agents.steerFooter":
-    "新しいメッセージはキューに入らず、エージェントの現在の作業に加わります。対応していないエージェントでは、キューで待機します。",
+    "新しいメッセージはキューに入らず、エージェントの現在の作業に加わります。対応していないエージェントでは、キューで待機します。エージェントが別のエージェントの依頼を処理している間は、あなたのメッセージはキューで待機します。",
   "mobile.settings.agents.planCardFooter": "長いタスクの前に、エージェントが計画を表示します。",
   "mobile.settings.agents.commitSection": "Git コミット",
   "mobile.settings.agents.commitCoAuthor": "コミットに OpenBot を記載",

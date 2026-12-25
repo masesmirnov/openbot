@@ -86,6 +86,8 @@ export const messages = {
   "error.team.channelDeleteUnsupported": "L’eliminazione dei canali non è supportata da questa connessione.",
   "error.team.routineCheckScriptsUnsupported": "Questa connessione non supporta gli script di controllo delle routine.",
   "error.team.routineEndTimesUnsupported": "Questa connessione non supporta l’orario di fine delle routine.",
+  "error.team.routineModelsUnsupported": "Questa connessione non supporta i modelli delle routine.",
+  "error.team.threadModelsUnsupported": "Questa connessione non supporta i modelli per i thread.",
   "error.team.historyDeleteUnsupported": "L'eliminazione della cronologia non è supportata da questa connessione.",
   "error.team.channelTaskCancelUnsupported":
     "L'annullamento delle attività dei canali non è supportato da questa connessione.",
@@ -181,6 +183,7 @@ export const messages = {
   "error.team.localServersUnsupported": "Questa connessione non supporta i server su questo computer.",
   "error.team.routineResultsUnsupported": "Questa connessione non supporta le destinazioni delle routine.",
   "error.team.agentSkillLimitUnsupported": "Questa connessione non supporta il limite di skill degli agenti.",
+  "error.team.newAgentSkillsUnsupported": "Questa connessione non supporta le skill per i nuovi agenti.",
   "error.team.agentMemoryLimitUnsupported": "Questa connessione non supporta il limite di memorie degli agenti.",
   "error.team.retentionUnsupported": "Questa connessione non supporta le impostazioni di conservazione dei dati.",
   "error.team.agentMemoryArchiveUnsupported": "Questo server non può archiviare le memorie. Aggiorna il server.",

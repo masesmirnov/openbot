@@ -652,9 +652,9 @@ export const messages = defineMessages("mobile.settings", {
     "In a voice conversation, speak while the agent replies to stop the reply, and the agent listens to you. If you only make a short sound, the reply continues. This works with headphones, or on the loudspeaker when the phone can cancel the echo.",
   "mobile.settings.voice.languages.title": "Preferred languages",
   "mobile.settings.voice.languages.rowFooter":
-    "Models that know these languages well show first on the model pages, as suggested.",
+    "Models that know these languages well show first on the model pages, as suggested. GPT live voice also expects to hear these languages.",
   "mobile.settings.voice.languages.rowFooterDictation":
-    "Models that know these languages well show first on the model pages, as suggested. To set the language that you speak, use Dictation language.",
+    "Models that know these languages well show first on the model pages, as suggested. To set the language that you speak, use Dictation language. GPT live voice also expects to hear these languages.",
   "mobile.settings.voice.languages.search": "Search languages",
   "mobile.settings.voice.languages.chosen": "Your languages",
   "mobile.settings.voice.languages.all": "All languages",
@@ -793,7 +793,7 @@ export const messages = defineMessages("mobile.settings", {
   "mobile.settings.agents.agentLabel": "{setting} for {agent}",
   "mobile.settings.agents.steer": "Steer agents while they work",
   "mobile.settings.agents.steerFooter":
-    "New messages join the agent’s current work, not the queue. Agents that cannot do this keep new messages in the queue.",
+    "New messages join the agent’s current work, not the queue. Agents that cannot do this keep new messages in the queue. While the agent works on another agent’s request, your message waits in the queue.",
   "mobile.settings.agents.planCardFooter": "Before a long task, the agent shows its plan.",
   "mobile.settings.agents.commitSection": "Git commits",
   "mobile.settings.agents.commitCoAuthor": "Credit OpenBot in commits",

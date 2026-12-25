@@ -47,7 +47,9 @@ import {
 import { AGENT_BACKGROUND_WORK_CAPABILITY } from "@openbot/contracts/team-protocol/agent-background-work-v1";
 import { AGENT_NOTIFICATION_LEVELS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-notification-levels-v1";
 import { AGENT_PLAN_STEPS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-plan-steps-v1";
+import { AGENT_WORKING_LIST_CAPABILITY } from "@openbot/contracts/team-protocol/agent-working-list-v1";
 import { teamProtocolCapabilityLimit } from "@openbot/contracts/team-protocol/capability-limits";
+import { CONTEXT_ESTIMATE_CAPABILITY } from "@openbot/contracts/team-protocol/context-estimate-v1";
 import {
   AGENT_ERROR_LINK_CAPABILITY,
   BROWSER_VAULT_SKIP_CAPABILITY,
@@ -764,6 +766,7 @@ try {
       { agentId: duplicate.copyId, taskId: "thread-copy", since: 1_700_000_000_000 },
     ],
     planSteps: [sourcePlanStep, { agentId: duplicate.copyId, turnId: "turn-copy", current: 1, total: 3 }],
+    workingAgents: [{ agentId: source.id }, { agentId: duplicate.copyId }],
   });
 
   async function currentRuntimeSnapshot(capabilities: readonly string[]): Promise<JsonObject> {
@@ -825,6 +828,43 @@ try {
       };
     } finally {
       await setCopyAccess("manage");
+    }
+  });
+
+  await step("context-estimate-v1: only a client that asks for it gets a size of an assumed window", async () => {
+    const usage = { usedTokens: 84_000, windowTokens: 200_000, autoCompactAt: null, nativeManaged: false };
+    const estimate = { ...sourceContext, usage: { ...usage, estimated: true }, compaction: null };
+    const native = { ...sourceThreadContext, usage: { ...usage, estimated: true, nativeManaged: true } };
+    const withContexts = hostAgents.getRuntimeSnapshot;
+    hostAgents.getRuntimeSnapshot = () => ({
+      ...withContexts(),
+      contextStates: [estimate],
+      threadContextStates: [estimate, native],
+    });
+    const contextsFor = async (capabilities: readonly string[]) => {
+      const decoded = decodeTeamProtocolV8BaseCurrentEvent(await currentRuntimeSnapshot(capabilities));
+      assert.ok(decoded.kind === "known" && decoded.event.type === "runtime-snapshot");
+      const { contextStates, threadContextStates } = decoded.event.snapshot;
+      return { contextStates, threadContextStates };
+    };
+    try {
+      const current = teamCapabilitiesForProtocol(TEAM_PROTOCOL_V10);
+      assert.ok(current.includes(CONTEXT_ESTIMATE_CAPABILITY), "A v10 client does not ask for context-estimate-v1.");
+      assert.ok(!teamCapabilitiesForProtocol(TEAM_PROTOCOL_V9).includes(CONTEXT_ESTIMATE_CAPABILITY));
+      const unknown = { ...estimate, usage: null };
+      const older = { contextStates: [unknown], threadContextStates: [unknown, native] };
+      const released = current.filter((capability) => capability !== CONTEXT_ESTIMATE_CAPABILITY);
+      const [asks, doesNotAsk, protocol9] = await Promise.all([
+        contextsFor(current),
+        contextsFor(released),
+        contextsFor(teamCapabilitiesForProtocol(TEAM_PROTOCOL_V9)),
+      ]);
+      assert.deepEqual(asks, { contextStates: [estimate], threadContextStates: [estimate, native] });
+      assert.deepEqual(doesNotAsk, older, "A released v10 client got the size of an assumed window.");
+      assert.deepEqual(protocol9, older, "A protocol 9 client got the size of an assumed window.");
+      return { asks: "estimate", released: "unknown size", protocol9: "unknown size" };
+    } finally {
+      hostAgents.getRuntimeSnapshot = withContexts;
     }
   });
 
@@ -938,6 +978,45 @@ try {
       ...wire,
       snapshot: { ...snapshot, planSteps: [{ botId: source.id, turnId: "turn-source", current: 5, total: 4 }] },
     };
+    assert.equal(decodeTeamProtocolV8BaseCurrentEvent(malformed).kind, "invalid");
+    return { relayed: relayed.status, malformed: "invalid" };
+  });
+
+  await step("agent-working-list-v1: a v10 client gets each working agent that it can see", async () => {
+    const capabilities = teamCapabilitiesForProtocol(TEAM_PROTOCOL_V10);
+    assert.ok(capabilities.includes(AGENT_WORKING_LIST_CAPABILITY), "A v10 client does not ask for it.");
+    assert.ok(
+      !teamCapabilitiesForProtocol(TEAM_PROTOCOL_V9).includes(AGENT_WORKING_LIST_CAPABILITY),
+      "A protocol 9 client asks for agent-working-list-v1.",
+    );
+    await setCopyAccess("none");
+    try {
+      const wire = await currentRuntimeSnapshot(capabilities);
+      const decoded = decodeTeamProtocolV8BaseCurrentEvent(wire);
+      assert.ok(
+        decoded.kind === "known" && decoded.event.type === "runtime-snapshot",
+        `The v10 snapshot did not decode: ${JSON.stringify(wire)}.`,
+      );
+      assert.deepEqual(decoded.event.snapshot.workingAgents, [{ agentId: source.id }], "Not the visible agent only.");
+      const without = await currentRuntimeSnapshot(
+        capabilities.filter((capability) => capability !== AGENT_WORKING_LIST_CAPABILITY),
+      );
+      assert.ok(!Object.hasOwn(record(without.snapshot, "snapshot"), "workingAgents"), "A client without it got it.");
+      return { workingAgents: decoded.event.snapshot.workingAgents, without: "released" };
+    } finally {
+      await setCopyAccess("manage");
+    }
+  });
+
+  await step("agent-working-list-v1: a WebRTC event follows the capability; a bad value fails closed", async () => {
+    const wire = await currentRuntimeSnapshot(teamCapabilitiesForProtocol(TEAM_PROTOCOL_V10));
+    const relayed = decodeTeamProtocolV8CurrentEvent(createTeamProtocolV8Event(1, wire, { workingAgents: true }));
+    assert.ok(relayed.status === "known" && relayed.event.type === "runtime-snapshot");
+    assert.ok(relayed.event.snapshot.workingAgents?.some((entry) => entry.agentId === source.id));
+    const without = createTeamProtocolV8Event(2, wire, {});
+    assert.ok(without.type === "event" && !JSON.stringify(without.payload).includes("workingAgents"));
+    const snapshot = record(wire.snapshot, "snapshot");
+    const malformed = { ...wire, snapshot: { ...snapshot, workingAgents: [{ botId: 5 }] } };
     assert.equal(decodeTeamProtocolV8BaseCurrentEvent(malformed).kind, "invalid");
     return { relayed: relayed.status, malformed: "invalid" };
   });

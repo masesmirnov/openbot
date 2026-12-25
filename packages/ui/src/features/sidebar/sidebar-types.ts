@@ -122,6 +122,7 @@ export interface SidebarProps {
   onRestoreAgent?: ((agentId: string) => void) | undefined;
   onNewAgentThread?: ((agentId: string) => void) | undefined;
   agentThreads?: SidebarAgentThreads | undefined;
+  channelThreads?: SidebarAgentThreads | undefined;
   chatLinks?: ChatLinkCopy | undefined;
   onOpenAgentWindow?: ((agentId: string) => void) | undefined;
   windowAgentIds?: ReadonlySet<string> | undefined;
@@ -147,6 +148,7 @@ export interface SidebarProps {
 export interface SidebarAgentThreads {
   threads: (agentId: string) => readonly ThreadItem[];
   openId: (agentId: string) => string | undefined;
+  withoutChatLinks?: boolean | undefined;
   load: (agentId: string) => void;
   onOpen: (agentId: string, threadId: string) => void;
   onNew?: ((agentId: string) => void) | undefined;

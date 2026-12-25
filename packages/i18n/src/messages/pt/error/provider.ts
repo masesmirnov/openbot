@@ -210,6 +210,11 @@ export const messages = {
   "error.provider.cliTimedOutRefresh":
     "{provider} não respondeu a tempo. O computador pode estar ocupado. Atualize os provedores para tentar de novo.",
   "error.provider.stoppedBeforeStart": "{provider} parou antes de esta mensagem começar. Envie a mensagem de novo.",
+  "error.provider.acpNotReadyBeforeStart":
+    "{provider} não estava pronto, então esta mensagem não começou. Aguarde um momento e envie a mensagem de novo.",
+  "error.provider.taskStartFailed":
+    "{provider} não conseguiu iniciar esta tarefa. Tente de novo ou reinicie {provider} em Provedores.",
+  "error.provider.taskTurnEnded": "{provider} parou antes de terminar esta tarefa. Tente de novo.",
   "error.provider.sessionStartTimedOut":
     "{provider} não abriu um novo chat a tempo, então esta mensagem não começou. No computador que executa o OpenBot, abra Provedores, selecione {provider} e clique em Reiniciar. Depois tente de novo.",
   "error.provider.sessionResumeTimedOut":
@@ -260,8 +265,10 @@ export const messages = {
   "error.provider.cliNewVersionNotStarted": "A nova versão não foi iniciada.",
   "error.provider.cliBusyReconnect":
     "A CLI de {provider} está trabalhando em um turno. Aguarde ela terminar e reconecte.",
-  "error.provider.cliBusySignOut":
-    "A CLI do {provider} está processando um turno. Aguarde terminar e depois desconecte.",
+  "error.provider.signOutBusyAgents":
+    "Estes agentes ainda usam o {provider}: {agents}. Pare o trabalho deles ou aguarde terminar e depois desconecte. Um agente não pode desconectar o provedor que usa.",
+  "error.provider.signOutBusyBackground":
+    "O OpenBot ainda usa o {provider} para um trabalho em segundo plano. Aguarde um momento e depois desconecte.",
   "error.provider.opencodeCredentialsRejected":
     "O provedor do modelo recusou a chave de API. Corrija a chave do OpenCode em Configurações, ou a chave do provedor com `opencode auth login`. Depois, tente novamente ou escolha outro modelo.\n{detail}",
   "error.provider.opencodeAuthRequired":
@@ -284,6 +291,8 @@ export const messages = {
     'O endpoint "{provider}" precisa de uma chave de API. Adicione a chave em Configurações do servidor → Provedores e tente novamente.',
   "error.provider.customEndpointEffortRefused":
     'O endpoint "{provider}" recusou o esforço de raciocínio deste modelo. Em Configurações do servidor → Provedores, edite "{provider}". Em Esforço, mantenha só os níveis que este modelo aceita, ou selecione Sem raciocínio. Depois tente novamente.',
+  "error.provider.customEndpointEffortNeeded":
+    'Este modelo precisa de um destes esforços de raciocínio: {levels}. Em Configurações do servidor → Provedores, edite "{provider}". Em Esforço, selecione só estes níveis. Depois tente novamente.',
   "error.provider.customEndpointNotFound":
     'O OpenBot não encontra {host}, o endereço do endpoint "{provider}". Verifique a URL base dele em Configurações do servidor → Provedores. Se o endereço estiver correto, verifique a conexão de rede do computador que executa o OpenBot. Depois tente novamente.\n{detail}',
   "error.provider.customEndpointRefused":
@@ -323,10 +332,22 @@ export const messages = {
     "O servidor do modelo ficou sem memória para esta conversa. Comece uma nova conversa, ou carregue o modelo com um contexto menor e informe a mesma janela nas configurações do provedor no OpenBot.",
   "error.provider.opencodeContextTooSmall":
     "Esta conversa não cabe na janela de contexto do modelo. No Ollama ou no LM Studio, carregue o modelo com um contexto maior e informe a mesma janela nas configurações do provedor no OpenBot. Ou escolha um modelo maior.",
+  "error.provider.customEndpointContextTooSmall":
+    "Esta conversa não cabe na janela de contexto do modelo. Informe a janela de contexto real do modelo nas configurações do provedor no OpenBot, ou escolha um modelo com uma janela maior.",
   "error.provider.opencodeTokensPerMinuteTooSmall":
     "O plano do provedor do modelo aceita só {limit} tokens por minuto. Esta mensagem precisa de {requested} tokens, porque também contém as instruções e as ferramentas do agente. Aguardar ou enviar uma mensagem mais curta não resolve isso. Escolha outro modelo, ou um plano maior na conta do provedor.",
   "error.provider.opencodeFreeLimit":
     "Os modelos gratuitos do OpenCode atingiram o limite de uso. Todos os modelos gratuitos compartilham esse limite. Para continuar, cole uma chave do OpenCode Go nas configurações do OpenCode ou escolha um modelo de outro provedor.",
+  "error.provider.opencodeFreeLimitResetMinutes": {
+    one: "Os modelos gratuitos do OpenCode atingiram o limite de uso compartilhado. Ele não está vinculado a nenhuma conta e é redefinido em cerca de {count} minuto. Para continuar agora, cole uma chave do OpenCode Go nas configurações do OpenCode ou escolha um modelo de outro provedor.",
+    other:
+      "Os modelos gratuitos do OpenCode atingiram o limite de uso compartilhado. Ele não está vinculado a nenhuma conta e é redefinido em cerca de {count} minutos. Para continuar agora, cole uma chave do OpenCode Go nas configurações do OpenCode ou escolha um modelo de outro provedor.",
+  },
+  "error.provider.opencodeFreeLimitResetHours": {
+    one: "Os modelos gratuitos do OpenCode atingiram o limite de uso compartilhado. Ele não está vinculado a nenhuma conta e é redefinido em cerca de {count} hora. Para continuar agora, cole uma chave do OpenCode Go nas configurações do OpenCode ou escolha um modelo de outro provedor.",
+    other:
+      "Os modelos gratuitos do OpenCode atingiram o limite de uso compartilhado. Ele não está vinculado a nenhuma conta e é redefinido em cerca de {count} horas. Para continuar agora, cole uma chave do OpenCode Go nas configurações do OpenCode ou escolha um modelo de outro provedor.",
+  },
   "error.provider.opencodeProviderFailed":
     "O provedor do modelo falhou do lado dele. Sua conexão não é a causa. Tente mais tarde ou escolha outro modelo.\n{detail}",
   "error.provider.opencodeModelUnavailable":
@@ -355,28 +376,40 @@ export const messages = {
     "O provedor do modelo bloqueou esta mensagem por causa das regras de segurança dele. Envie sua solicitação de novo com outras palavras. Se ele também bloquear suas próximas mensagens, inicie um novo chat ou escolha outro modelo.",
   "error.provider.opencodeNetwork":
     "O OpenCode não conseguiu se conectar ao provedor do modelo. Verifique a conexão de rede do computador que executa o OpenBot e tente de novo.\n{detail}",
+  "error.provider.opencodeConnectionClosed":
+    "O provedor do modelo fechou a conexão antes de responder. Isso acontece mais em chats muito longos. Espere alguns minutos e envie sua mensagem de novo. Se falhar de novo, inicie um novo chat ou adicione um modelo de reserva nas configurações do agente.\n{detail}",
   "error.provider.codexStateBusy":
     "O ChatGPT ainda está preparando o histórico local após uma inicialização anterior. Aguarde alguns minutos e tente novamente.",
   "error.provider.codexWorkspaceMissing":
     "{provider} não aceitou o espaço de trabalho selecionado. Entre novamente e escolha sua conta pessoal ou outro espaço de trabalho.",
   "error.provider.codexThreadInUse":
     "Outro app do Codex está com este chat aberto, como o app do Codex para desktop, o Codex CLI ou uma extensão de IDE. Só um app por vez pode escrever em um chat do Codex. Feche o chat nesse app e envie sua mensagem novamente.",
+  "error.provider.codexManagedPolicyRefused":
+    "A política do Codex da sua organização não permite o acesso que este agente usa. Peça ao administrador para mudar a política ou escolha outro provedor para este agente.",
   "error.provider.realtimeLimitZero":
     "O Linux parou o provedor porque o OpenBot tem um limite de CPU em tempo real igual a 0. O limite vem do seu sistema. Instale e inicie o rtkit (`rtkit-daemon`), execute `systemctl --user restart xdg-desktop-portal` e depois reinicie o OpenBot. Reiniciar apenas o xdg-desktop-portal não resolve enquanto o rtkit estiver ausente.",
   "error.provider.cpuUnsupported":
     "O processador deste computador não consegue executar este provedor. Use outro provedor.",
+  "error.provider.programRefused":
+    "O sistema operacional deste computador não consegue iniciar este provedor. Use outro provedor.",
+  "error.provider.programRefusedUpdate":
+    "O sistema operacional deste computador não consegue iniciar a nova versão do {provider}. O OpenBot continua usando a versão atual.",
   "error.provider.largeMemoryPages":
     "Este provedor não pode ser executado neste kernel Linux, porque o kernel usa páginas de memória maiores que 4 KiB, como no Raspberry Pi 5 ou no Asahi Linux. Use um kernel com páginas de 4 KiB ou outro provedor.",
   "error.provider.ipv6Missing":
     "Este provedor precisa de IPv6, e o IPv6 está desativado neste computador. Ative o IPv6 e tente de novo. No WSL, remova ipv6.disable=1 do .wslconfig e execute wsl --shutdown.",
   "error.provider.windowsBlocked":
     "As configurações de segurança do Windows, como o Controle Inteligente de Aplicativos, impediram que este provedor iniciasse. Use outro provedor.",
+  "error.provider.windowsBlockedStart":
+    "O Windows ou um programa de segurança do computador que executa o OpenBot pode ter impedido que {provider} iniciasse, por exemplo, o Controle Inteligente de Aplicativos ou um antivírus. Tente de novo. Se falhar outra vez, use outro provedor.",
   "error.provider.windowsBlockedUpdate":
     "O Windows ou um programa de segurança deste computador, como o Controle Inteligente de Aplicativos ou um antivírus, bloqueou um arquivo da nova versão do {provider}. O OpenBot continua usando a versão atual.",
   "error.provider.opencodeDatabaseNewer":
     "O OpenCode não conseguiu abrir o banco de dados porque uma versão mais recente do OpenCode o alterou. Atualize o OpenCode para a versão 2 ou posterior e tente novamente.",
   "error.provider.grokDefaultModelNotAllowed":
     "O Grok não iniciou porque a configuração allowed_models dele não inclui o modelo padrão. Adicione o modelo padrão a allowed_models, ou remova allowed_models, e tente de novo.",
+  "error.provider.hermesContextTooSmall":
+    "O Hermes não iniciou porque a janela de contexto do modelo padrão dele é menor que os 64.000 tokens necessários. No Ollama, no LM Studio ou em outro servidor local, carregue o modelo com um contexto maior. Ou escolha outro modelo padrão no Hermes. Depois, tente novamente.",
   "error.provider.opencodeNoAnswer":
     "O modelo do OpenCode encerrou o turno sem resposta. Tente novamente ou escolha outro modelo.",
   "error.provider.opencodeSubagentNoAnswer":
@@ -500,6 +533,8 @@ export const messages = {
   "error.provider.kimiMissing": "O Kimi não foi baixado. Baixe-o no OpenBot para continuar.",
   "error.provider.kimiOutdated": "A CLI do Kimi {version} é muito antiga. O OpenBot exige 1.52.0 ou posterior.",
   "error.provider.kimiNotStarted": "Não foi possível iniciar o Kimi. Execute `kimi --version` em um terminal.",
+  "error.provider.kimiNeedsGit":
+    "O Kimi não iniciou porque precisa do Git for Windows. Instale o Git for Windows de gitforwindows.org no computador que executa o OpenBot e tente de novo.",
   "error.provider.kimiVersionUnreadable": "Não foi possível ler a versão da CLI do Kimi.",
   "error.provider.kimiSignIn": "Entre com o Kimi Code para usar o Kimi.",
   "error.provider.kimiAccessDenied":
@@ -551,14 +586,22 @@ export const messages = {
     "A chave de API da Anthropic não tem crédito de API. Um plano do Claude não paga as solicitações feitas com uma chave de API. Adicione crédito no Anthropic Console, ou entre no Claude em Configurações e selecione a conta do Claude no menu de modelos do agente.",
   "error.provider.claudeAccountNoCredit":
     "O saldo de créditos da sua conta do Claude está baixo demais. Algumas solicitações, como o modo rápido, usam créditos de uso mesmo quando o seu plano do Claude ainda tem uso disponível. Adicione créditos de uso na sua conta do Claude, ou selecione outro modelo no menu de modelos do agente.",
+  "error.provider.claudeSpendLimitReached":
+    "Sua organização do Claude definiu um limite de gastos para sua conta do Claude, e você atingiu esse limite. Peça ao administrador da organização para aumentá-lo. Para continuar agora, você pode selecionar no menu de modelos do agente um modelo de outro provedor ou conta do Claude.",
   "error.provider.claudeEnvTokenRefused":
     "O Claude recusou o token de login em CLAUDE_CODE_OAUTH_TOKEN. Entrar de novo não o substitui. Remova ou troque a variável no ambiente ou nas configurações do Claude Code do computador que executa o OpenBot e reinicie o OpenBot.",
   "error.provider.claudeEnvTokenRefusedSetting":
     "O Claude recusou o token de login em CLAUDE_CODE_OAUTH_TOKEN, na seção Ambiente das configurações do Claude. Entrar de novo não o substitui. Remova ou troque a variável ali e envie sua mensagem de novo.",
+  "error.provider.codexWorkspaceNoCredit":
+    "Seu espaço de trabalho do ChatGPT está sem créditos. São créditos do ChatGPT, não do OpenBot. Adicione créditos ao espaço de trabalho na sua conta do ChatGPT ou selecione outro modelo no menu de modelos do agente.",
+  "error.provider.codexWorkspaceMemberNoCredit":
+    "Seu espaço de trabalho do ChatGPT está sem créditos. São créditos do ChatGPT, não do OpenBot. Peça ao proprietário do espaço de trabalho do ChatGPT para adicionar créditos ou selecione outro modelo no menu de modelos do agente.",
   "error.provider.claudeExternalApiKeyRefused":
     "O Claude Code usa uma chave de API da Anthropic que não é válida no lugar do seu plano do Claude. Remova a chave das configurações do Claude Code ou das variáveis de ambiente e reinicie o OpenBot.",
   "error.provider.claudeCustomEndpointBilling":
     "O Claude Code envia as solicitações para {host}, não para a Anthropic: as configurações do Claude Code ou as variáveis de ambiente definem este endereço de API. {host} recusou a solicitação por causa do saldo da conta, não por causa do seu plano do Claude. Adicione saldo à sua conta do {host}, ou selecione outro modelo no menu de modelos do agente.\n{detail}",
+  "error.provider.claudeCustomEndpointAccountBilling":
+    "A conta do Claude deste agente usa {host}, que recusou a solicitação por causa do saldo. Adicione saldo lá, ou selecione outra conta do Claude no menu de modelos. Adicione contas em Provedores > Claude.\n{detail}",
   "error.provider.claudeServiceBlocked":
     "O serviço do Claude bloqueou esta solicitação. Normalmente é um problema rápido do lado do Claude, não da sua conta. Envie a mensagem de novo em alguns minutos.",
   "error.provider.foreignReasoning":
@@ -656,6 +699,10 @@ export const messages = {
   "error.provider.acpSignInFailedReason": "O login não foi concluído: {reason}",
   "error.provider.acpSignInNetwork":
     "O login não conseguiu acessar o servidor do provedor. Verifique a conexão de rede e as configurações de DNS do computador que executa o OpenBot e tente novamente.",
+  "error.provider.cursorBrowserOpenFailed":
+    "O Cursor não conseguiu abrir a página de login no seu navegador. Escolha “Entrar usando um código” para abrir a página pelo OpenBot ou conecte com uma chave de API do Cursor.",
+  "error.provider.cursorSignInUnfinished":
+    "O login no Cursor não terminou. Tente novamente. Se falhar de novo, verifique se uma VPN ou um antivírus não está bloqueando o Cursor neste computador.",
   "error.provider.acpSignOutFailed": "O logout não foi concluído.",
   "error.provider.acpSignOutFailedReason": "O logout não foi concluído: {reason}",
   "error.provider.acpSignInMethodMissing":
@@ -716,6 +763,8 @@ export const messages = {
   "error.provider.customAgentCheckStopped": "O agente parou antes de dar uma resposta.",
   "error.provider.customAgentProtocolVersion": "O agente usa o ACP versão {version}. O OpenBot usa a versão 1.",
   "error.provider.customAgentCheckFailed": "O agente não respondeu como agente ACP.",
+  "error.provider.customAgentRequestRefused":
+    "{agent} não aceitou a solicitação de sessão do OpenBot. Atualize {agent} ou altere o comando dele em Agentes próprios.",
   "error.provider.customAgentRemoveBusy":
     "Antes de remover este agente personalizado, aguarde o fim do turno ativo e da fila.",
   "error.provider.customAgentNone": "Não há agente personalizado salvo.",
@@ -727,6 +776,10 @@ export const messages = {
     "Este computador não tem armazenamento seguro, então os valores de ambiente não podem ser salvos. Remova-os e tente novamente.",
   "error.provider.customAgentNotSaved": "Este agente personalizado não está salvo. Atualize a lista e tente de novo.",
   "error.provider.customAgentWorkspaceOnly": "{reason}. «Espaço de trabalho» bloqueia isso. Tente «Acesso completo».",
+  "error.provider.qoderSessionFolder":
+    "O modo Espaço de trabalho impediu o Qoder de salvar esta conversa. Em Configurações deste agente > Pastas > Adicionar pasta…, selecione ou digite apenas “~/{home}/projects/{folder}”. Só use Acesso total se confiar no Qoder.",
+  "error.provider.qoderSessionBlocked":
+    "O modo Espaço de trabalho impediu o Qoder de salvar esta conversa. Em Configurações deste agente > Pastas > Adicionar pasta…, selecione ou digite apenas a pasta deste projeto em “~/{home}/projects”. Só use Acesso total se confiar no Qoder.",
   "error.provider.customAgentModelsNotListed": "{agent} não listou seus modelos. {reason}",
   "error.provider.customAgentTooMany": "O limite é de {count} agentes personalizados salvos.",
   "error.provider.customAgentEnvValueMissing": "Insira um valor para {name}.",
@@ -752,6 +805,12 @@ export const messages = {
     "Esta conta de {provider} já está na lista ({account}), mas precisa de um novo login. Escolha Entrar novamente nessa conta em Configurações do servidor → Provedores.",
   "error.provider.accountNeedsSignInFromBrowser":
     "O Google entrou com uma conta de {provider} que já está na lista ({account}), mas que precisa de um novo login. Escolha Entrar novamente nessa conta. Para adicionar outra conta, escolha Adicionar conta com código e depois a conta na página do Google.",
+  "error.provider.claudeAccountAlreadyAdded":
+    "Esta conta de Claude já está conectada. Para adicionar outra conta de Claude, saia do site do Claude no seu navegador e adicione a conta novamente.",
+  "error.provider.codexWorkspaceAlreadyAdded":
+    "O espaço de trabalho de {provider} “{workspace}” já está conectado. Para adicionar outro espaço de trabalho, clique de novo em Adicionar conta e escolha o outro espaço de trabalho na página de login. Se a página não pedir um espaço de trabalho, primeiro saia do chatgpt.com no seu navegador.",
+  "error.provider.codexAccountAlreadyAdded":
+    "Esta conta de {provider} já está conectada. Para adicionar outro espaço de trabalho, clique de novo em Adicionar conta e escolha o outro espaço de trabalho na página de login. Se a página não pedir um espaço de trabalho, primeiro saia do chatgpt.com no seu navegador.",
   "error.provider.accountDefault": "A primeira conta de {provider} não pode ser removida.",
   "error.provider.accountUsesKey":
     "Esta conta de {provider} usa a chave de API salva e não tem login. Altere a chave em Configurações do servidor → Provedores.",
@@ -800,6 +859,10 @@ export const messages = {
     "{provider} não conseguiu carregar a versão mais recente desta conversa. Envie sua mensagem novamente.",
   "error.provider.acpModelNotOffered":
     "{provider} não oferece {model} agora. Escolha outro modelo para este agente e tente novamente.",
+  "error.provider.acpModelNotFound":
+    "{provider} não encontrou o modelo {model}. Escolha outro modelo para este agente e envie sua mensagem novamente.\n{detail}",
+  "error.provider.acpModelNotFoundUnnamed":
+    "{provider} não encontrou o modelo deste agente. Escolha outro modelo para este agente e envie sua mensagem novamente.\n{detail}",
   "error.provider.piStopped": "O Pi não está rodando. Conecte o Pi e tente de novo.",
   "error.provider.piStartTimeout": "{provider} demorou demais para iniciar. Reinicie {provider} para tentar de novo.",
   "error.provider.piSessionMissing": "O arquivo de sessão do Pi não está disponível neste computador.",
@@ -811,11 +874,15 @@ export const messages = {
     "Pi parou porque «Espaço de trabalho» bloqueia um arquivo que ele usa. Tente «Acesso completo».",
   "error.provider.piThreadStopped":
     "O Pi parou inesperadamente antes de terminar este turno. Envie uma mensagem para continuar.",
+  "error.provider.piSummaryRefused":
+    "O modelo não conseguiu resumir este chat, então o chat não mudou. Escolha outro modelo nas configurações deste agente ou comece um novo chat.",
   "error.provider.piModelInvalid": "Selecione um modelo do Pi que inclua seu provedor.",
   "error.provider.piNetwork":
     "O OpenBot não conseguiu se conectar ao provedor do modelo. Verifique a conexão de rede do computador que executa o OpenBot e tente novamente.\n{detail}",
   "error.provider.piToolInvalid": "A ferramenta retornou um resultado inválido.",
   "error.provider.piSignIn": "Use /login no Pi no computador anfitrião. Feche o Pi quando o login terminar.",
+  "error.provider.piSetup":
+    "O Pi ainda não tem nenhum modelo. Abra Provedores (Configurações de servidor > Provedores em um servidor), abra “Provedor customizado”, clique em “Adicionar” e defina “Executa em” como Pi. Em um servidor, um proprietário ou administrador faz isso no app para desktop ou web. Você também pode usar /login no Pi no computador anfitrião. Feche o Pi quando o login terminar.",
   "error.provider.museBusy": "A sessão do Muse Code está ocupada.",
   "error.provider.museStopped": "O cliente Muse Code não está rodando.",
   "error.provider.museUnexpectedProvider": "O Muse Code retornou um provedor de modelo inesperado.",
@@ -831,6 +898,8 @@ export const messages = {
   "error.provider.museConnectionFailed":
     "A conexão com o Muse Code falhou. Retome a conversa para recuperar o histórico salvo.",
   "error.provider.museChatStopped": "O Muse Code parou durante esta resposta. Envie sua mensagem novamente.",
+  "error.provider.museSessionInUse":
+    "O Muse Code ainda mantém este chat aberto de um início anterior, por isso não pode continuá-lo agora. Aguarde um minuto e envie sua mensagem de novo. Se não resolver, reinicie o OpenBot no computador que executa este agente.",
   "error.provider.museUnknownSession": "Sessão Muse Code desconhecida.",
   "error.provider.museInvalidToolResult": "Resultado de ferramenta do OpenBot inválido.",
   "error.provider.museMcpRequired": "O Muse Code precisa suportar servidores MCP de sessão.",

@@ -260,6 +260,23 @@ non-login work. The host does not rewrite site scripts or weaken cross-origin se
 Input dispatch runs inside those checks and queues. Upload staging also uses the shared parser before
 it checks local file access.
 
+A page can ask for a passkey at load for the autofill list of its sign-in field
+(`navigator.credentials.get()` with `mediation: "conditional"`). Chrome opens no window for it. Electron
+has no such list and sends the request to the system at once, so Windows opened the "Windows Security"
+window over the user's apps with no click (Electron pull request 56372). On Windows, the tab preload keeps
+this request pending until the page stops it. It does not refuse it, because a site can ask again after
+each refusal. All other passkey requests still open Windows Hello, also after a click of the agent. On
+macOS and Linux, where Electron has no passkey window, the preload refuses the other requests at once,
+except those that a security key can answer.
+
+A page can also ask to create a passkey in the background after a sign-in
+(`navigator.credentials.create()` with `mediation: "conditional"`), and wait for the answer before it goes
+on. Chrome opens no window for it and refuses it at once when no password manager can save the passkey.
+Electron sends it to the system as a normal request and can wait for 3 minutes or more. On all systems,
+the tab preload refuses this request at once with `NotAllowedError`, so the sign-in can go on. All other
+requests to create a passkey go to Electron. `bun run test:browser-fingerprint` covers these requests with
+a virtual passkey device; CI does not run it.
+
 An agent tab refuses cookie banners (`browser-consent.ts`). On `dom-ready`, the host runs a small
 script of its own in an isolated world of the main frame. For up to 15 seconds, it looks for one
 visible reject button: the button of a common consent platform, or a button whose whole label
@@ -899,6 +916,18 @@ it.
 | Takeover held | No agent tool touches that tab, `close_tab` included. |
 | Renderer crashed | Stays open. The next browser call loads the page again (see below). |
 
+While the OpenBot window itself has nothing to draw, Chromium draws a hidden view about one time each
+second, also with `backgroundThrottling` off, and the page still reports that it is visible. A capture
+makes Chromium draw the page. So while an agent turn
+uses a hidden tab, the host captures one pixel of it, waits 33 ms and starts again
+(`BrowserHost.#syncFrameHolds`), and its animations and games run at the full frame rate. The images are
+not used. The wait is necessary: a crashed page answers at once, and a loop with no wait blocks the main
+process. Do not use `beginFrameSubscription` for this: it copies each full picture into the main process,
+which then stalls the OpenBot window. The hold ends when the turn ends, when a view shows the tab, or
+when the idle check throttles or freezes the tab; the next agent call on the tab starts it again. On
+Linux with a hidden main window, the views stay visible in the background window and get no hold,
+because without a GPU the drawing uses the CPU of the server for the full turn.
+
 A tab has sound only while a person can see it on the host computer: it is the selected tab, the browser
 panel, the browser window or the picture-in-picture window shows it, and that window is not hidden or
 minimized (`BrowserHost.#syncTabSound`). Another app in front of the window does not stop the sound.
@@ -1100,12 +1129,13 @@ For a page's own `alert` with no watch, the engine calls the reply callback of E
 | Event | Dialog |
 | --- | --- |
 | Page's own `alert` in an agent tab, with no agent action and no person input in the last 5 s | OK at once. The agent gets the text in its next snapshot. |
+| `alert` while an agent's `submit_secret` fills and submits a sign-in form | OK at once, so the submit click returns and the fields are cleared. The text, without the submitted secret, goes to the agent as `pageAlert` in the `submit_secret` result. A `confirm` there stays native, and the submit goes to a takeover. |
 | Person's click, or a `confirm` from a tool that is not an input action, or any dialog in a person's tab | Native box. The agent is not told. A live view with `browser-view-dialog-v1` shows it (below). |
 | Turn ends | Handed off: the box stays for a person, and the agent can no longer answer it. |
 | Person answers first | `handle_dialog` fails with "This dialog is closed". |
 | Tab closed or browser destroyed | The engine detaches its debugger, so the tab queue drains. Then it cancels every box of the tab, a person's box too, also a box that shows after the close: Electron keeps a box open after its page closes. |
 | `prompt()` | Electron has no prompt box: its own `prompt` throws "prompt() is not supported.". The tab preload replaces `prompt` in each frame where it runs. After a trusted `pointerdown` or `keydown` in that document, the next 3 `prompt()` calls get `null` (Cancel) and write a fixed console marker; with no new input, it throws the same error as Electron's own `prompt`. So a page that asks again until it gets text stops, also when it shows an alert or waits for a request between the prompts, and a page that calls `prompt()` while it loads and then reloads itself loads once. In a child frame, Electron writes its own `prompt` again after the preload, so the preload puts its replacement back at `DOMContentLoaded` when the value is still Electron's native `prompt`. The host turns both into an error note in the agent's action result that says not to try again. After a Cancel, the page code goes on, so the note for the marker says to check the page before the agent reports the result. The note for Electron's error says that the action did not finish, and to tell the user to do the step in their own browser. A person sees no box. |
-| `beforeunload` | `will-prevent-unload` handles it. Not intercepted. |
+| `beforeunload` | No box and no dialog ID. Electron keeps the page and sends `will-prevent-unload` at once. OpenBot never lets the page go by itself, because that loses text that was not saved. A reload, Back, Forward or a new address fails at once: a person reads `error.backend.browserPageKeptOpen`, and an agent reads `NAVIGATION_REFUSED`. When an agent's click or key starts the navigation, the action is a success with `LEAVE_REFUSED_NOTE`. `close_tab` closes the page with no question. |
 
 The agent never gets a dialog id for a dialog that an `evaluate`, `wait_for`, or `fill_fields` call opens,
 or one in a cross-origin frame. A `confirm` there stays native. An `alert` there in an agent tab gets
@@ -1144,6 +1174,22 @@ the original files. OpenBot makes no copy, so these uploads have no size limit, 
 not count toward the limits. The tool result tells the agent to keep the files and the tab until the site
 finishes. If a file changes after the page gets it, Chromium refuses to send it. OpenBot never deletes an
 original file. `bun run test:browser --scenario=upload-quota` covers both paths.
+
+### Several live views of one tab
+
+A tab can have more than one live view, for example on a phone and on a desktop. Chromium 156 refuses a
+second `Page.startScreencast` on the debugger session of a tab with "Screencast is already active"
+(#38182), so all views of a tab share one screencast in `browser-cdp.ts`:
+
+- The screencast starts again when a view joins, so a view of a page that does not change also gets a
+  picture. The engine does not keep the last picture for it, because the page can be protected since then.
+- The picture fits the size that each open view asked for. A larger picture could go over the frame limit
+  of the gateway (1 MiB) and stop the picture of a phone. So a large desktop view is less sharp while a
+  phone shows the same tab. When a view closes, the screencast starts again if a larger picture fits the
+  views that stay. The last view to close stops it.
+- Each view keeps its own frame rate, page copy, dialogs and check for a protected page.
+
+The `live-view` scenario of `scripts/browser-smoke.ts` covers two views of one tab.
 
 ### File windows in the live view
 

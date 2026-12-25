@@ -46,6 +46,7 @@ import type {
   VaultAgentResult,
   VaultCardCharge,
   VaultCardSecret,
+  VaultEnteredAgentKey,
   VaultEnteredItem,
   VaultItems,
   VaultTypedLogin,
@@ -371,6 +372,15 @@ export interface VaultServiceOptions {
   canPersist: () => boolean;
 }
 
+export type VaultChangeGuard = <E>(change: Effect.Effect<VaultEnteredAgentKey | null, E>) => Effect.Effect<void, E>;
+
+function enteredAgentKey(record: VaultRecord, id: string, input: VaultSaveInput): VaultEnteredAgentKey | null {
+  if (input.kind !== "apiKey" || input.key === null) return null;
+  const saved = record.apiKeys.find((item) => item.id === id);
+  const [agentId, ...others] = saved?.agents ?? [];
+  return saved && agentId !== undefined && others.length === 0 ? { agentId, name: saved.name } : null;
+}
+
 export class VaultService {
   readonly #store: VaultStore;
   readonly #canPersist: () => boolean;
@@ -378,6 +388,7 @@ export class VaultService {
   readonly #loading = Semaphore.makeUnsafe(1);
   readonly #listeners = new Set<(state: VaultState) => void>();
   readonly #cardPayments = new Map<string, VaultCardPayment>();
+  #guardPersonChange: VaultChangeGuard = Effect.asVoid;
 
   constructor(options: VaultServiceOptions) {
     this.#store = options.store;
@@ -423,14 +434,27 @@ export class VaultService {
     return () => this.#listeners.delete(listener);
   }
 
+  guardPersonChanges(guard: VaultChangeGuard): void {
+    this.#guardPersonChange = guard;
+  }
+
   readonly save = Effect.fn("VaultService.save")(function* (this: VaultService, input: VaultSaveInput) {
-    yield* this.#change((record) => this.#putNew(record, input, () => true, undefined).record);
+    const outcome: { entered: VaultEnteredAgentKey | null } = { entered: null };
+    yield* this.#guardPersonChange(
+      this.#change((record) => {
+        const next = this.#putNew(record, input, () => true, undefined);
+        outcome.entered = enteredAgentKey(next.record, next.id, input);
+        return next.record;
+      }).pipe(Effect.map(() => outcome.entered)),
+    );
     return this.state();
   });
 
   readonly delete = Effect.fn("VaultService.delete")(function* (this: VaultService, id: string) {
-    yield* this.#change((record) =>
-      itemName(record, id) ? this.#without(record, id) : refuse("error.vault.itemMissing"),
+    yield* this.#guardPersonChange(
+      this.#change((record) =>
+        itemName(record, id) ? this.#without(record, id) : refuse("error.vault.itemMissing"),
+      ).pipe(Effect.as(null)),
     );
     return this.state();
   });
@@ -813,6 +837,11 @@ export class VaultService {
         })),
         contacts: record.contacts.map(({ agents: _agents, ...contact }) => ({ ...contact })),
       };
+    },
+    hiddenFromAgent: (agentId) => {
+      if (this.#status !== "ready") return 0;
+      const { logins, cards, contacts } = this.#store.read();
+      return [...logins, ...cards, ...contacts].filter((item) => !vaultItemAllows(item, agentId)).length;
     },
     cardSecret: (cardId, agentId): VaultCardSecret | null => {
       if (this.#status !== "ready") return null;

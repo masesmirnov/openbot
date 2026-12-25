@@ -499,6 +499,7 @@ export const messages = {
     "該伺服器的成員、角色和智慧體存取權限的變更，最新的在前。主機保留最近 500 條變更。",
   "server.settings.remoteOnline": "主機線上。發布狀態由其所有者控制。",
   "server.settings.remoteOffline": "主機離線。發布狀態由其所有者控制。",
+  "server.settings.thisComputerPublication": "你登入期間，OpenBot 會發布這台電腦上的伺服器。",
   "server.settings.reachable": "可透過網路存取。只有受邀的人可以登入。",
   "server.settings.notReachable": "無法透過網路存取。現有成員和邀請仍然保留。",
   "server.settings.notPublished": "無法透過網路存取。",
@@ -661,6 +662,13 @@ export const messages = {
   "server.invite.full": {
     other: "該伺服器成員已達上限 {count} 人，請先移除成員再邀請新成員。",
   },
+  "server.invite.planFull": {
+    other: "此伺服器的方案最多允許 {count} 名成員（含擁有者）。如需邀請更多人，請在「帳單與付款」中更改方案。",
+  },
+  "server.invite.planFullAskOwner": {
+    other: "此伺服器的方案最多允許 {count} 名成員（含擁有者）。如需邀請更多人，請讓擁有者更改方案。",
+  },
+  "server.invite.planFullLicense": "你的許可證沒有空餘使用者，因此邀請新成員時還會為許可證增加 1 個使用者。",
   "server.invite.qrLabel": "邀請用的QR 碼",
   "server.invite.qrDescription": "在 OpenBot 手機版中掃描此QR 碼，即可加入此伺服器。",
   "server.invite.accepted": "邀請已接受",
@@ -791,6 +799,7 @@ export const messages = {
   "server.update.dialog.downloadPreparing": "下載準備中…",
   "server.update.dialog.downloadRunning": "{progress} · 助手繼續工作。",
   "server.update.dialog.downloadDone": "下載完畢。",
+  "server.update.dialog.downloadFailed": "上次下載失敗。如果再次失敗，請聯絡主機管理員。",
   "server.update.dialog.restartStep": "重新啟動 {name}",
   "server.update.dialog.restartPending": "成員會斷開連線約一分鐘。",
   "server.update.dialog.restartWaiting": "正在等待{reasons}完成。",

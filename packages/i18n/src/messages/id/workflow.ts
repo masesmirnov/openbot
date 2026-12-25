@@ -75,6 +75,9 @@ export const messages = {
   "workflow.node.result.title": "Hasil",
   "workflow.node.result.copy": "Salin hasil",
   "workflow.node.result.empty": "Tidak ada keluaran",
+  "workflow.node.startWait.retry": "{provider} tidak dapat dimulai. OpenBot mencoba lagi pukul {time}.",
+  "workflow.node.startWait.notReady":
+    "{provider} belum siap. Langkah ini dimulai saat {provider} siap. Untuk memeriksanya, buka Penyedia di komputer yang menjalankan OpenBot.",
   "workflow.node.result.inputShortened": "Masukan terlalu panjang. Langkah ini tidak menerima semuanya.",
   "workflow.node.result.yes": "Ya",
   "workflow.node.result.no": "Tidak",
@@ -106,6 +109,7 @@ export const messages = {
   "workflow.agent.run": "Jalankan langkah",
   "workflow.agent.task": "Tugas",
   "workflow.agent.taskPlaceholder": "Beri tahu agen apa yang harus dilakukan",
+  "workflow.agent.runInThread": "Jalankan di utas terpisah",
   "workflow.agent.pill": "Agen: {name}",
   "workflow.agent.choose": "Pilih agen",
   "workflow.agent.removed": "Agen dihapus",

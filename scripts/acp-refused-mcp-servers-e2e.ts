@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import type { McpServerConfig } from "@openbot/contracts/ipc";
-import { sourceTextValues } from "@openbot/i18n/source";
+import { sourceText, sourceTextValues } from "@openbot/i18n/source";
 import type { AgentClient } from "../src/backend/agent-client";
 import { runCauseEffect } from "../src/backend/effect-boundary";
 import type { McpServerDrop } from "../src/backend/mcp-provider-shapes";
@@ -54,14 +54,23 @@ interface Phase {
   startError?: string;
 }
 
+interface TypedLine {
+  method: string;
+  types?: string[];
+  type?: string;
+  value?: string;
+  refused: boolean;
+}
+
 interface Report {
   passed: boolean;
+  typed: Record<string, TypedLine[]>;
   phases: Record<string, Phase>;
   drops?: McpServerDrop[];
 }
 
 const root = await mkdtemp(join(tmpdir(), "openbot-acp-refused-mcp-e2e-"));
-const report: Report = { passed: false, phases: {} };
+const report: Report = { passed: false, typed: {}, phases: {} };
 const clients: AgentClient[] = [];
 const drops: McpServerDrop[] = [];
 const workspace = join(root, "workspace");
@@ -72,17 +81,22 @@ async function agentClient(
   error: "refusal" | "other" = "refusal",
   sessions: "kept" | "lost" = "kept",
 ): Promise<{ client: AgentClient; log: string }> {
+  return customAgent(name, "refused-mcp", { FAKE_HTTP: http, FAKE_ERROR: error, FAKE_SESSIONS: sessions });
+}
+
+async function customAgent(
+  name: string,
+  agent: string,
+  env: Readonly<Record<string, string>>,
+): Promise<{ client: AgentClient; log: string }> {
   const executable = join(root, name, "fake-acp-agent");
   const log = join(root, name, "requests.jsonl");
-  await installFakeAgent(executable, "refused-mcp", {
-    FAKE_HTTP: http,
-    FAKE_ERROR: error,
-    FAKE_SESSIONS: sessions,
-    FAKE_LOG: log,
-  });
+  await installFakeAgent(executable, agent, { ...env, FAKE_LOG: log });
   const store = new CustomAgentStore({ path: join(root, name, "custom-agents.json"), cipher: xorCipher });
   await runCauseEffect(store.load());
-  await runCauseEffect(store.save({ id: name, name, command: executable, args: [], env: [], usagePrompt: null }));
+  await runCauseEffect(
+    store.save({ id: name.toLowerCase(), name, command: executable, args: [], env: [], usagePrompt: null }),
+  );
   const driver = requireProviderDriver("acp");
   const context = {
     apiKey: () => null,
@@ -118,6 +132,23 @@ async function openThread(
 function fromFirstRefusal(opens: readonly LogLine[]): LogLine[] {
   const first = opens.findIndex((line) => line.refused);
   return first < 0 ? [...opens] : opens.slice(first);
+}
+
+async function typedLines(name: string, log: string): Promise<TypedLine[]> {
+  const lines = await readJsonl<TypedLine>(log);
+  report.typed[name] = lines;
+  return lines;
+}
+
+function stdioTypes(line: TypedLine): string[] {
+  return (line.types ?? []).filter((type) => type !== "http");
+}
+
+async function startFailure(opening: Promise<string>): Promise<string | null> {
+  return opening.then(
+    () => null,
+    (error: unknown) => (error instanceof Error ? error.message : String(error)),
+  );
 }
 
 async function phase(log: string, seen: number, run: () => Promise<Partial<Phase>>): Promise<[Phase, number]> {
@@ -254,6 +285,69 @@ try {
       "The note uses the catalog text.",
     );
   }
+
+  const typed = await customAgent("Tagger", "typed-requests", { FAKE_MODE: "typed" });
+  let taggedThread = "";
+  for (const chat of ["first", "second"]) {
+    taggedThread = await openThread(typed.client, "thread/start", { model: "tagger/deep" });
+    const turn = await runTurn(typed.client, taggedThread, { model: "tagger/deep", text: "Reply with OK only." });
+    assert.equal(turn.error, null, `The ${chat} chat of an agent that needs types has no error.`);
+    assert.equal(turn.reply, "OK", `The ${chat} chat of an agent that needs types answers.`);
+  }
+  const tagged = await typedLines("typed", typed.log);
+  assert.ok(
+    tagged.some((line) => line.method === "session/new" && !line.refused && stdioTypes(line).includes("stdio")),
+    "The agent gets the user's stdio server with a type.",
+  );
+  assert.ok(
+    tagged.some((line) => line.type === "id" && line.value === "deep" && !line.refused),
+    "The agent gets the model change with a type.",
+  );
+
+  const lostTyped = await customAgent("Tagger", "typed-requests", { FAKE_MODE: "typed", FAKE_SESSIONS: "lost" });
+  assert.match(
+    (await startFailure(
+      openThread(lostTyped.client, "thread/resume", { threadId: taggedThread, model: "tagger/deep" }),
+    )) ?? "",
+    /session not found/iu,
+    "A session that the agent lost is reported as missing, not as a refused request.",
+  );
+
+  const classic = await customAgent("Plainer", "typed-requests", { FAKE_MODE: "classic" });
+  const plainThread = await openThread(classic.client, "thread/start", { model: "plainer/deep" });
+  const plainTurn = await runTurn(classic.client, plainThread, { model: "plainer/deep", text: "Reply with OK only." });
+  assert.equal(plainTurn.reply, "OK", "An agent that needs no types answers.");
+  const plain = await typedLines("classic", classic.log);
+  assert.ok(
+    plain.some((line) => stdioTypes(line).length > 0),
+    "The agent gets the user's stdio server.",
+  );
+  assert.ok(
+    plain.every((line) => (line.type ?? "none") === "none" && stdioTypes(line).every((type) => type === "none")),
+    "An agent that accepts the first request never gets a type.",
+  );
+
+  const refusing = await customAgent("Gatekeeper", "typed-requests", { FAKE_MODE: "refusing" });
+  assert.equal(
+    await startFailure(openThread(refusing.client, "thread/start", { model: "gatekeeper/deep" })),
+    sourceText("error.provider.customAgentRequestRefused", { agent: "Gatekeeper" }),
+    "A refused session start has a plain message.",
+  );
+  assert.deepEqual(
+    (await typedLines("refusing", refusing.log)).filter((line) => line.refused).map(stdioTypes),
+    [["none"], ["stdio"]],
+    "OpenBot sends the refused request once more, with types.",
+  );
+
+  const noHttp = await customAgent("Bouncer", "typed-requests", { FAKE_MODE: "refusing", FAKE_HTTP: "false" });
+  const bareThread = await openThread(noHttp.client, "thread/start", { model: "bouncer/deep" });
+  const bareTurn = await runTurn(noHttp.client, bareThread, { model: "bouncer/deep", text: "Reply with OK only." });
+  assert.equal(bareTurn.reply, "OK", "An agent that refuses the typed servers too still chats without them.");
+  assert.deepEqual(
+    (await typedLines("refusing-no-http", noHttp.log)).filter((line) => line.refused).map(stdioTypes),
+    [["none"], ["stdio"]],
+    "OpenBot tries the types before it opens the session without servers.",
+  );
 
   report.passed = true;
 } finally {

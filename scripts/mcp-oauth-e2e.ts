@@ -45,13 +45,24 @@ import { NO_PROVIDER_CREDENTIALS } from "../src/backend/provider-drivers";
 const OUT = resolve(import.meta.dirname, "../.openbot-build/mcp-oauth-e2e");
 const REDIRECT_URL = "http://127.0.0.1:28417/mcp-auth";
 const DEADLINE_MS = 10_000;
+const REPLAY_GRACE_MS = 3_000;
+const QUICK_REPEATS_MS = [50, 50, 50];
 const EMPTY_REPLIES_PATH = "/empty-replies";
 const MB = 1024 * 1024;
 const PROXY_MAX_BODY_MB = 64;
 const RESOURCE_MAX_BODY_MB = 48;
 const heldCalls: { open: () => void; gate: Promise<void> } = { open: () => {}, gate: Promise.resolve() };
 
-type TokenMode = "rotate" | "invalid_grant" | "invalid_client" | "unsupported_grant_type" | "server_error" | "drop";
+type TokenMode =
+  | "rotate"
+  | "invalid_grant"
+  | "invalid_client"
+  | "unsupported_grant_type"
+  | "server_error"
+  | "limited"
+  | "limited_page"
+  | "drop"
+  | "lose_answer";
 
 interface Hit {
   method: string;
@@ -65,6 +76,7 @@ async function startAuthorizationServer() {
   let tokenMode: TokenMode = "rotate";
   let revokeStatus = 200;
   let dropMetadata = 0;
+  let answerLostAt: number | null = null;
   let beforeToken: () => void = () => undefined;
   let tokenGate: Promise<void> = Promise.resolve();
   const server = createServer(async (request, response) => {
@@ -111,6 +123,18 @@ async function startAuthorizationServer() {
     if (path === "/token" && request.method === "POST") {
       beforeToken();
       if (tokenMode === "drop") return request.socket.destroy();
+      if (tokenMode === "lose_answer") {
+        if (answerLostAt === null) {
+          answerLostAt = Date.now();
+          return request.socket.destroy();
+        }
+        if (Date.now() - answerLostAt > REPLAY_GRACE_MS) return json(response, 400, { error: "invalid_grant" });
+      }
+      if (tokenMode === "limited_page") {
+        response.writeHead(429, { "content-type": "text/html" });
+        return response.end("<h1>Too many requests</h1>");
+      }
+      if (tokenMode === "limited") return json(response, 429, { error: "too_many_requests" });
       if (tokenMode === "invalid_grant") return json(response, 400, { error: "invalid_grant" });
       if (tokenMode === "invalid_client") return json(response, 401, { error: "invalid_client" });
       if (tokenMode === "unsupported_grant_type") return json(response, 400, { error: "unsupported_grant_type" });
@@ -133,6 +157,7 @@ async function startAuthorizationServer() {
     hits,
     setTokenMode: (mode: TokenMode) => {
       tokenMode = mode;
+      answerLostAt = null;
     },
     dropNextMetadata: (count: number) => {
       dropMetadata = count;
@@ -286,11 +311,13 @@ async function main() {
       written: (done: () => boolean) => Promise<void>,
     ) => Promise<T>,
     refreshTimeoutMs?: number,
+    renewalRepeatDelaysMs?: readonly number[],
   ) {
     const { records, written, storage } = memoryStorage();
     records.set(mcpUrl, record);
     const oauth = new McpOAuth({
       ...(refreshTimeoutMs === undefined ? {} : { refreshTimeoutMs }),
+      ...(renewalRepeatDelaysMs === undefined ? {} : { renewalRepeatDelaysMs }),
       storage,
       openExternal: async () => {
         throw new Error("A silent path opened the browser.");
@@ -531,6 +558,110 @@ async function main() {
     return { renewedAfterReset: true };
   });
 
+  const tokenRequests = () => auth.hits.filter((hit) => hit.path === "/token").length;
+  auth.setTokenMode("lose_answer");
+  const lostAnswer = await withOAuth(
+    { ...expiredRecord(auth.base), obtainedAt: Date.now() - 30_000 },
+    async (oauth, records, written) => {
+      const saved = written(() => records.get(mcpUrl)?.tokens?.refresh_token === "refresh-rotated");
+      assert.equal(await runCauseEffect(oauth.accessToken(mcpUrl)), "access-on-file");
+      await saved;
+      assert.equal(records.get(mcpUrl)?.lostAt, undefined);
+      assert.equal(oauth.needsSignIn(mcpUrl), false);
+      assert.equal(tokenRequests(), 2);
+      return { tokenAtOnce: "access-on-file", renewedWithoutUse: true, tokenRequests: 2 };
+    },
+  );
+
+  auth.setTokenMode("server_error");
+  const repeatAfterServerError = await withOAuth(
+    expiredRecord(auth.base),
+    async (oauth, records, written) => {
+      assert.equal(await runCauseEffect(oauth.refreshAccessToken(mcpUrl, "access-on-file")), null);
+      assert.equal(oauth.needsSignIn(mcpUrl), true);
+      const saved = written(() => records.get(mcpUrl)?.tokens?.access_token === "access-rotated");
+      auth.setTokenMode("rotate");
+      await saved;
+      assert.equal(records.get(mcpUrl)?.renewalFailedAt, undefined);
+      assert.equal(oauth.needsSignIn(mcpUrl), false);
+      return { needsSignInAfterRepeat: false };
+    },
+    undefined,
+    [200],
+  );
+
+  const settled = () => new Promise<void>((done) => setTimeout(done, 400));
+  auth.setTokenMode("server_error");
+  const renewedElsewhere = await withOAuth(
+    expiredRecord(auth.base),
+    async (oauth, records) => {
+      assert.equal(await runCauseEffect(oauth.refreshAccessToken(mcpUrl, "access-on-file")), null);
+      const fresh = signedInAgain(auth.base);
+      assert.ok(fresh.tokens);
+      records.set(mcpUrl, { ...fresh, tokens: { ...fresh.tokens, refresh_token: "refresh-on-file" } });
+      await settled();
+      assert.equal(tokenRequests(), 1, "A renewed sign-in was renewed again.");
+      return { tokenRequests: 1 };
+    },
+    undefined,
+    [200],
+  );
+
+  const repeatLimits: Record<string, number> = {};
+  for (const [mode, expected] of [
+    ["server_error", 1 + QUICK_REPEATS_MS.length],
+    ["invalid_grant", 1],
+    ["invalid_client", 1],
+    ["unsupported_grant_type", 1],
+    ["limited", 1],
+    ["limited_page", 1],
+  ] as const) {
+    auth.setTokenMode(mode);
+    repeatLimits[mode] = await withOAuth(
+      expiredRecord(auth.base),
+      async (oauth) => {
+        await Promise.all(
+          Array.from({ length: 5 }, () => runCauseEffect(oauth.refreshAccessToken(mcpUrl, "access-on-file"))),
+        );
+        await settled();
+        assert.equal(tokenRequests(), expected, `${mode} sent ${tokenRequests()} token requests.`);
+        return tokenRequests();
+      },
+      undefined,
+      QUICK_REPEATS_MS,
+    );
+  }
+
+  auth.setTokenMode("server_error");
+  const signOutDuringRepeats = await withOAuth(
+    expiredRecord(auth.base),
+    async (oauth, records) => {
+      assert.equal(await runCauseEffect(oauth.refreshAccessToken(mcpUrl, "access-on-file")), null);
+      await runCauseEffect(oauth.signOut(mcpUrl));
+      auth.setTokenMode("rotate");
+      await settled();
+      assert.equal(tokenRequests(), 1);
+      assert.equal(records.get(mcpUrl), undefined, "A repeated renewal brought back the signed-out tokens.");
+      return { tokenRequests: 1, tokensAfterSignOut: false };
+    },
+    undefined,
+    [200],
+  );
+
+  auth.setTokenMode("server_error");
+  const closeDuringRepeats = await withOAuth(
+    expiredRecord(auth.base),
+    async (oauth) => {
+      assert.equal(await runCauseEffect(oauth.refreshAccessToken(mcpUrl, "access-on-file")), null);
+      await runCauseEffect(oauth.close());
+      await settled();
+      assert.equal(tokenRequests(), 1);
+      return { tokenRequests: 1 };
+    },
+    undefined,
+    [200],
+  );
+
   const timeoutBase = "https://slow-sign-in.example";
   const fetchBeforeTimeout = globalThis.fetch;
   const timedOut: string[] = [];
@@ -633,7 +764,14 @@ async function main() {
     refusalOnlyMetadata: await appScopeChangeCase(auth, "refusal-only"),
     noMetadata: await appScopeChangeCase(auth, "absent"),
   };
+  const unfinishedKept = await withOAuth(expiredRecord(auth.base), async (oauth, records) => {
+    await runCauseEffect(oauth.dropUnfinishedSignIn(mcpUrl));
+    assert.ok(records.get(mcpUrl)?.tokens, "Dropping an unfinished sign-in removed saved tokens.");
+    return { tokensKept: true };
+  });
+
   const proxy = await proxyCases(auth);
+  const unfinished = await unfinishedSignInCases(auth);
   const network = await networkCases(auth);
   await auth.close();
   const cases = {
@@ -648,6 +786,12 @@ async function main() {
     lateRefusal,
     signOutDuringLateRefusal,
     unreached,
+    lostAnswer,
+    repeatAfterServerError,
+    renewedElsewhere,
+    repeatLimits,
+    signOutDuringRepeats,
+    closeDuringRepeats,
     connectTimeout,
     discoveryReset,
     signInDuringSlowRenewal,
@@ -655,7 +799,9 @@ async function main() {
     signOut,
     revokeRefused,
     appScopeChange,
+    unfinishedKept,
     ...proxy,
+    ...unfinished,
     ...network,
   };
   await writeFile(join(OUT, "report.json"), `${JSON.stringify({ ok: true, cases }, null, 2)}\n`);
@@ -679,6 +825,7 @@ async function startResourceServer(authorizationServer: string, metadataPlace: M
   const valid = new Set(["access-on-file"]);
   let refusing = false;
   let requiredScope: string | null = null;
+  let signedInAnswer: { status: number; challenge?: string } | null = null;
   const sessions = new Map<string, StreamableHTTPServerTransport>();
   const clients: Array<ReturnType<Server["getClientVersion"]>> = [];
   const server = createServer(async (request, response) => {
@@ -711,6 +858,11 @@ async function startResourceServer(authorizationServer: string, metadataPlace: M
     if (requiredScope !== null && request.method === "POST") {
       const scope = requiredScope ? `, scope="${requiredScope}"` : "";
       response.writeHead(403, { "www-authenticate": `Bearer error="insufficient_scope"${scope}` });
+      return response.end();
+    }
+    if (bearer && signedInAnswer) {
+      const { status, challenge } = signedInAnswer;
+      response.writeHead(status, challenge ? { "www-authenticate": challenge } : {});
       return response.end();
     }
     if (!valid.has(bearer) || refusing) {
@@ -758,6 +910,9 @@ async function startResourceServer(authorizationServer: string, metadataPlace: M
     },
     setRefusing: (refuse: boolean) => {
       refusing = refuse;
+    },
+    answerSignedIn: (answer: { status: number; challenge?: string } | null) => {
+      signedInAnswer = answer;
     },
     waitFor: (done: () => boolean, what: string) =>
       new Promise<void>((resolveWait, reject) => {
@@ -1669,6 +1824,123 @@ async function proxyCases(auth: Awaited<ReturnType<typeof startAuthorizationServ
   } finally {
     for (const open of clients) await open.close();
     for (const open of gateways) await runCauseEffect(open.close());
+    await resource.close();
+    database.close();
+    await rm(root, { recursive: true, force: true });
+  }
+}
+
+async function unfinishedSignInCases(auth: Awaited<ReturnType<typeof startAuthorizationServer>>) {
+  const resource = await startResourceServer(auth.base);
+  const root = await mkdtemp(join(tmpdir(), "openbot-mcp-oauth-unfinished-"));
+  const database = new OpenBotDatabase(root);
+  const { records, storage } = memoryStorage();
+  const serverUrl = `${resource.base}/mcp`;
+  const opened: string[] = [];
+  const widerScope = "read tools";
+  let approve = false;
+  let oauth: McpOAuth | null = null;
+  let gateway: McpGateway | null = null;
+  try {
+    await runCauseEffect(database.initialize());
+    const servers = new McpServerStore(database);
+    oauth = new McpOAuth({
+      storage,
+      openExternal: async (page) => {
+        opened.push(page);
+        if (new URL(page).searchParams.get("scope") === widerScope) resource.answerSignedIn(null);
+        assert.ok(records.get(serverUrl)?.client, "The sign-in did not store its client registration.");
+        if (approve) oauth?.receiveAuthorizationCode(new URL(page).searchParams.get("state") ?? "", "grant");
+        else oauth?.cancelSignIn(serverUrl);
+      },
+      redirectUrl: REDIRECT_URL,
+      logger: createOpenBotLogger("mcp-oauth", () => undefined),
+    });
+    const scoped = new McpGateway({
+      servers,
+      credentials: { ...NO_PROVIDER_CREDENTIALS, mcpOAuth: oauth },
+      agents: () => [],
+      computerUseMcpServer: () => null,
+      logger: createOpenBotLogger("agent-service", () => undefined),
+      hooks: { emitError: () => undefined, refreshAllAgentRuntimes: () => Effect.void },
+    });
+    const config: McpServerConfig = {
+      id: "",
+      name: "Unfinished",
+      transport: "http",
+      enabled: true,
+      command: "",
+      args: [],
+      env: [],
+      envPassthrough: [],
+      workingDirectory: "",
+      url: serverUrl,
+      headers: [],
+    };
+    gateway = scoped;
+    const cancelled = sourceText("error.backend.mcpSignInCancelled");
+    const withoutRow = await runCauseEffect(scoped.signIn({ config }));
+    assert.equal(withoutRow.error, cancelled);
+    assert.equal(opened.length, 1);
+    assert.equal(records.has(config.url), false, "A cancelled sign-in with no saved app kept its record.");
+    approve = true;
+    auth.setTokenMode("rotate");
+    const finish = async (status: number, challenge?: string) => {
+      resource.answerSignedIn({ status, ...(challenge ? { challenge } : {}) });
+      const { error } = await runCauseEffect(scoped.signIn({ config }));
+      assert.ok(error, `A sign-in worked although the app answered ${status}.`);
+      return { error, pages: opened.length, record: records.get(serverUrl) };
+    };
+    const refusedAccount = await finish(403);
+    assert.equal(refusedAccount.error, sourceText("error.backend.mcpSignInUnsavedAccountRefused"));
+    assert.equal(refusedAccount.record, undefined, "A refused account of an app that is not saved kept its record.");
+    const refusedToken = await finish(401);
+    assert.equal(refusedToken.error, sourceText("error.backend.mcpSignInNotAccepted"));
+    assert.equal(refusedToken.record, undefined, "A refused sign-in of an app that is not saved kept its record.");
+    const unavailable = await finish(503);
+    assert.ok(unavailable.record?.tokens, "A server problem removed a finished sign-in.");
+    assert.equal((await finish(503)).pages, unavailable.pages, "The next try asked for a sign-in again.");
+    records.delete(serverUrl);
+    const invalidToken = await finish(401, 'Bearer error="invalid_token"');
+    assert.equal(invalidToken.record, undefined, "An invalid new token kept its record.");
+    resource.valid.add("access-rotated");
+    for (const [status, challenge] of [
+      [403, `Bearer error="insufficient_scope", scope="${widerScope}"`],
+      [401, `Bearer scope="${widerScope}"`],
+    ] as const) {
+      const narrow = await finish(status, challenge);
+      assert.ok(narrow.record?.tokens, `A ${status} that asks for more access removed the sign-in.`);
+      const wider = await runCauseEffect(scoped.signIn({ config }));
+      assert.equal(wider.error, null, `The app did not connect after a ${status} that asked for more access.`);
+      assert.equal(new URL(opened.at(-1) ?? "").searchParams.get("scope"), widerScope);
+      records.delete(serverUrl);
+    }
+    resource.valid.delete("access-rotated");
+    opened.splice(1);
+    approve = false;
+    const row = servers.save({ ...config, enabled: false });
+    const withRow = await runCauseEffect(scoped.signIn({ config: row }));
+    assert.equal(withRow.error, cancelled);
+    assert.equal(opened.length, 2);
+    assert.ok(records.get(row.url)?.client, "A cancelled sign-in of a saved app lost its record.");
+    approve = true;
+    resource.answerSignedIn({ status: 401 });
+    const refusedRow = await runCauseEffect(scoped.signIn({ config: row }));
+    assert.equal(refusedRow.error, sourceText("error.backend.mcpSignInNotAccepted"));
+    assert.ok(records.get(row.url)?.tokens, "A refused sign-in of a saved app lost its record.");
+    return {
+      unfinishedDropped: {
+        cancelled: "dropped",
+        accountRefused: "dropped",
+        tokenRefused: "dropped",
+        serverProblem: "kept",
+        moreAccessAsked: "kept, and the next try connects",
+        savedApp: "kept",
+      },
+    };
+  } finally {
+    if (gateway) await runCauseEffect(gateway.close());
+    if (oauth) await runCauseEffect(oauth.close());
     await resource.close();
     database.close();
     await rm(root, { recursive: true, force: true });

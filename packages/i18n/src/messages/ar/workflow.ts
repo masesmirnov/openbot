@@ -105,6 +105,9 @@ export const messages = {
   "workflow.node.result.title": "النتيجة",
   "workflow.node.result.copy": "نسخ النتيجة",
   "workflow.node.result.empty": "لا توجد مخرجات",
+  "workflow.node.startWait.retry": "لم يبدأ {provider}. سيعيد OpenBot المحاولة في {time}.",
+  "workflow.node.startWait.notReady":
+    "{provider} غير جاهز. تبدأ هذه الخطوة عندما يصبح {provider} جاهزًا. للتحقق منه، افتح المزوّدون على الكمبيوتر الذي يشغّل OpenBot.",
   "workflow.node.result.inputShortened": "كان الإدخال طويلاً جداً. لم تحصل هذه الخطوة عليه كاملاً.",
   "workflow.node.result.yes": "نعم",
   "workflow.node.result.no": "لا",
@@ -138,6 +141,7 @@ export const messages = {
   "workflow.agent.run": "تشغيل الخطوة",
   "workflow.agent.task": "المهمة",
   "workflow.agent.taskPlaceholder": "أخبر الوكيل بما يجب أن يفعله",
+  "workflow.agent.runInThread": "التشغيل في سلسلة منفصلة",
   "workflow.agent.pill": "الوكيل: {name}",
   "workflow.agent.choose": "اختيار وكيل",
   "workflow.agent.removed": "تمت إزالة الوكيل",

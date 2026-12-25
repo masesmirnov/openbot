@@ -25,6 +25,7 @@ import {
   type ResponseStyle,
   type ServerNotificationLevel,
   type SkillLearningMode,
+  type ThreadModelChoice,
   type UpdateHostIdentityInput,
   WORKFLOW_UNLINKED_CONNECTION,
 } from "@openbot/contracts/ipc";
@@ -63,6 +64,7 @@ const { telegramTriggerMatches } = await import("../src/backend/workflows/telegr
 const { HostEventsService } = await import("../src/main/host-events-service");
 
 const HISTORY_MARK = "the blue notebook is on the second shelf";
+const SIDE_THREAD_MODEL: ThreadModelChoice = { provider: "codex", model: "gpt-6-luna", reasoningEffort: "low" };
 
 const FAKE_CODEX = `#!/usr/bin/env node
 const { appendFileSync } = require("node:fs");
@@ -590,6 +592,24 @@ async function checkRoutineThreads() {
   const waiting = await threadOf("Waiting report");
   source.agents.reopenTask({ agentId: agent.id, taskId: waiting.id });
   await threadOf("Archived report");
+  const stepDelivery = await runCauseEffect(
+    source.agents.enqueueRoutineHandoff({
+      run: {
+        id: "workflow-run",
+        routineId: "workflow-morning",
+        routineName: "Morning workflow",
+        scheduledFor: new Date().toISOString(),
+      },
+      agentId: agent.id,
+      text: "Write the notes.",
+      inThread: true,
+      idempotencyKey: "workflow-step:notes",
+    }),
+  );
+  await waitFor(
+    "the workflow step",
+    () => source.mailbox.getDelivery(stepDelivery)?.delivery.status === "completed" || undefined,
+  );
 
   const listed = (host: ReturnType<typeof profile>, agentId: string) =>
     host.agents
@@ -599,7 +619,10 @@ async function checkRoutineThreads() {
       .sort();
   const expectListed = (name: string, actual: string[], expected: string[]) =>
     pass(name, JSON.stringify(actual) === JSON.stringify(expected), JSON.stringify(actual));
-  expectListed("source lists only the opened routine thread", listed(source, agent.id), ["Opened report:idle"]);
+  expectListed("source lists only the opened routine thread and the workflow step thread", listed(source, agent.id), [
+    "Morning workflow:idle",
+    "Opened report:idle",
+  ]);
 
   const file = join(root, "routine-threads.zip");
   await runCauseEffect(
@@ -633,12 +656,25 @@ async function checkRoutineThreads() {
   expectListed(
     "an imported routine thread keeps its place in or out of the list",
     listed(target.host, target.agentId),
-    ["Opened report:idle"],
+    ["Morning workflow:closed", "Opened report:idle"],
+  );
+  const movedStep = target.host.agents
+    .listTasks(target.agentId)
+    .tasks.find((task) => task.title === "Morning workflow" && task.state === "closed");
+  pass(
+    "a workflow step thread moves to the archive with its messages, because the workflow gets a new ID",
+    movedStep !== undefined &&
+      !movedStep.routineId &&
+      target.host.agents
+        .readTransferHistory(target.agentId)
+        .some((thread) => thread.title === "Morning workflow" && thread.archived && thread.messages.length > 0),
+    JSON.stringify(movedStep),
   );
   await runCauseEffect(target.host.agents.stop());
   const restarted = profile("routine-target");
   await runCauseEffect(restarted.agents.initialize());
   expectListed("the opened routine thread stays in the list after a restart", listed(restarted, target.agentId), [
+    "Morning workflow:closed",
     "Opened report:idle",
   ]);
 
@@ -655,7 +691,7 @@ async function checkRoutineThreads() {
   expectListed(
     "a file from an older OpenBot lists each routine thread that is not archived",
     listed(older.host, older.agentId),
-    ["Opened report:idle", "Waiting report:idle"],
+    ["Morning workflow:closed", "Opened report:idle", "Waiting report:idle"],
   );
 }
 
@@ -796,12 +832,13 @@ try {
   assert.ok(sourceMain, "The source chat has no messages.");
   const answer = sourceMain.messages.findLast((message) => message.author === "assistant");
   assert.ok(answer, "The source chat has no answer.");
-  await runCauseEffect(
+  const sideThread = await runCauseEffect(
     source.agents.branchTask(
       { agentId: writer.id, taskId: null, messageId: answer.id, requestId: randomUUID() },
       "local",
     ),
   );
+  source.agents.setTaskModel({ agentId: writer.id, taskId: sideThread.id, model: SIDE_THREAD_MODEL });
   const sourceThreads = source.agents.readTransferHistory(writer.id);
   pass(
     "source has its chat, a routine thread and a side thread",
@@ -1715,6 +1752,41 @@ try {
   pass(
     "the side thread is in the side-thread list",
     target.agents.listTasks(newWriter.id).tasks.some((task) => task.title === side?.title),
+  );
+  const sideModel = (agents: InstanceType<typeof AgentService>, agentId: string) =>
+    agents.listTasks(agentId).tasks.find((task) => task.title === side?.title)?.model;
+  pass(
+    "the side thread keeps its own model and effort",
+    JSON.stringify(sideModel(target.agents, newWriter.id)) === JSON.stringify(sideModel(source.agents, writer.id)),
+    JSON.stringify(sideModel(target.agents, newWriter.id) ?? null),
+  );
+  const removedModelFile = join(root, "side-thread-removed-model.zip");
+  const removedModelEntries = unzipSync(new Uint8Array(await readFile(file)));
+  for (const [name, bytes] of Object.entries(removedModelEntries)) {
+    if (!name.endsWith("/history/index.json")) continue;
+    const index: { threads: { model?: { model: string } }[] } = JSON.parse(new TextDecoder().decode(bytes));
+    for (const thread of index.threads) if (thread.model) thread.model.model = "gpt-removed";
+    removedModelEntries[name] = new TextEncoder().encode(JSON.stringify(index));
+  }
+  await writeFile(removedModelFile, zipSync(removedModelEntries));
+  const removedModel = profile("side-thread-removed-model");
+  await runCauseEffect(removedModel.agents.initialize());
+  const removedModelPreview = await runCauseEffect(removedModel.transfer.stage(removedModelFile));
+  const removedModelResult = await runCauseEffect(
+    removedModel.transfer.apply({
+      token: removedModelPreview.token,
+      keys: removedModelPreview.agents.filter((agent) => agent.name === "Writer").map((agent) => agent.key),
+      includeSettings: false,
+    }),
+  );
+  const removedModelWriter = removedModel.agents.listAgents().find((agent) => agent.name === "Writer");
+  assert.ok(removedModelWriter, "The import without the model has no Writer.");
+  pass(
+    "a side thread whose model is not on this computer arrives, follows its agent and gives a warning",
+    removedModel.agents.listTasks(removedModelWriter.id).tasks.some((task) => task.title === side?.title) &&
+      sideModel(removedModel.agents, removedModelWriter.id) === undefined &&
+      removedModelResult.warnings.some((warning) => warning.includes("gpt-removed")),
+    JSON.stringify(removedModelResult.warnings),
   );
   pass(
     "the imported chat has the import event",

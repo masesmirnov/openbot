@@ -1,4 +1,9 @@
-import { type ClientSideConnection, RequestError, type SessionConfigOption } from "@agentclientprotocol/sdk";
+import {
+  type ClientSideConnection,
+  RequestError,
+  type SessionConfigOption,
+  type SetSessionConfigOptionResponse,
+} from "@agentclientprotocol/sdk";
 import {
   type AgentSessionSettingOption,
   type AgentSessionSettingsSnapshot,
@@ -48,6 +53,7 @@ export interface AcpModel {
   reasoningEffortConfigurable: boolean;
   reasoningEffortWireValues: Map<string, string>;
   usesModelReasoningEffort: boolean | null;
+  reasoningEffortsPending?: true;
   unlisted?: { config: Readonly<Record<string, string>> };
 }
 
@@ -65,7 +71,7 @@ export interface AcpConfigurationOptions {
   label(): string;
   provider: AgentProvider;
   requestTimeoutMs: number;
-  discoveryCwd?: (() => string) | undefined;
+  discoveryCwd(): string;
   skipsModelEfforts?: boolean | undefined;
   processWideModel?: boolean;
   setsConfigOnlyOnChange?: boolean;
@@ -197,7 +203,7 @@ export class AcpConfiguration {
     connection: ClientSideConnection,
     deadline: number,
   ): Effect.Effect<SessionSetupResponse & { sessionId: string }, ProviderClientOperationError> {
-    const cwd = this.options.discoveryCwd?.() ?? process.cwd();
+    const cwd = this.options.discoveryCwd();
     const stillStarting = this.options.stillStarting;
     const opened = Effect.suspend(() => {
       let attemptStartedAt = 0;
@@ -292,15 +298,17 @@ export class AcpConfiguration {
     const opening = grouped ? (listedCurrentModel(probe) ?? option.currentValue) : option.currentValue;
     const sweepEnd = Math.min(Date.now() + MODEL_REASONING_PROBE_BUDGET_MS, deadline - MODEL_REASONING_CLEANUP_MS);
     const startedAt = performance.now();
-    const probed: AcpModel[] = [];
     let answered = 0;
     let selected = opening;
     if (this.#answeredEfforts?.connection !== connection) this.#answeredEfforts = { connection, models: new Map() };
     const answeredEfforts = this.#answeredEfforts.models;
     this.#processModel = null;
-    for (const model of models) {
+    const unknownFirst = models.toSorted(
+      (left, right) => Number(answeredEfforts.has(left.id)) - Number(answeredEfforts.has(right.id)),
+    );
+    for (const model of unknownFirst) {
       const response = yield* this.#requestBeforeEffect(
-        () => connection.setSessionConfigOption({ sessionId: probe.sessionId, configId: option.id, value: model.id }),
+        () => this.#learnModelEfforts(connection, probe.sessionId, option.id, model.id),
         Math.min(sweepEnd, Date.now() + MODEL_REASONING_PROBE_TIMEOUT_MS),
         "session/set_config_option",
       );
@@ -308,14 +316,18 @@ export class AcpConfiguration {
         selected = model.id;
         answered += 1;
       }
-      const efforts = response
-        ? reasoningFromConfig(response.configOptions, this.#effortCategories)
-        : answeredEfforts.get(model.id);
-      if (response && efforts) answeredEfforts.set(model.id, efforts);
-      probed.push(
-        efforts ? { ...model, ...efforts } : withoutEfforts ? model : { ...model, reasoningEffortConfigurable: true },
-      );
     }
+    const probed = models.map((model): AcpModel => {
+      const efforts = answeredEfforts.get(model.id);
+      if (efforts) return { ...model, ...efforts };
+      if (withoutEfforts) return model;
+      return {
+        ...model,
+        supportedReasoningEfforts: [model.defaultReasoningEffort],
+        reasoningEffortConfigurable: false,
+        reasoningEffortsPending: true,
+      };
+    });
     if (selected !== opening) {
       yield* this.#requestBeforeEffect(
         () =>
@@ -334,10 +346,44 @@ export class AcpConfiguration {
       models: models.length,
       probed: answered,
       withoutEffort: probed.filter((model) => !model.reasoningEffortConfigurable).length,
+      pending: probed.filter((model) => model.reasoningEffortsPending).length,
       durationMs: Math.round(performance.now() - startedAt),
     });
     return yield* providerSync(() => probed);
   });
+
+  learnSessionEfforts(thread: AcpConfigurationState): void {
+    const learned = this.#answeredEfforts;
+    const modelId = thread.currentModelId;
+    if (!learned || !modelId || learned.models.has(modelId)) return;
+    const withoutChosenEffort = thread.configOptions.map((option) =>
+      option.type === "select" && isEffortOption(option, this.#effortCategories)
+        ? { ...option, currentValue: "" }
+        : option,
+    );
+    this.#rememberEfforts(this.#connection(thread), modelId, withoutChosenEffort);
+  }
+
+  #learnModelEfforts(
+    connection: ClientSideConnection,
+    sessionId: string,
+    configId: string,
+    modelId: string,
+  ): Promise<SetSessionConfigOptionResponse> {
+    const answer = connection.setSessionConfigOption({ sessionId, configId, value: modelId });
+    answer.then(
+      (response) => this.#rememberEfforts(connection, modelId, response.configOptions),
+      () => undefined,
+    );
+    return answer;
+  }
+
+  #rememberEfforts(connection: ClientSideConnection, modelId: string, options: SessionConfigOption[]): void {
+    if (this.#answeredEfforts?.connection !== connection) return;
+    const model = options.find((option) => option.category === "model" && option.type === "select");
+    if (model?.currentValue !== modelId) return;
+    this.#answeredEfforts.models.set(modelId, reasoningFromConfig(options, this.#effortCategories));
+  }
 
   readonly applyConfig = Effect.fn("AcpConfiguration.applyConfig")(function* (
     this: AcpConfiguration,
@@ -521,6 +567,7 @@ export class AcpConfiguration {
       if (notListed && !confirmed) return yield* this.#modelNotOffered(value, models);
       if (category === "model") thread.currentModelId = selected;
     }
+    this.learnSessionEfforts(thread);
   });
 
   readonly set = Effect.fn("AcpConfiguration.set")(function* (

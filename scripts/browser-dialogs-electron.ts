@@ -10,6 +10,7 @@ import {
   decodeBrowserViewHostMessage,
   encodeBrowserViewInput,
 } from "@openbot/contracts/team-protocol/browser-view-v1";
+import { sourceText } from "@openbot/i18n/source";
 import { redactText } from "@openbot/logging";
 import { Effect } from "effect";
 import {
@@ -28,6 +29,7 @@ import { BrowserHost } from "../src/backend/browser-host";
 import { runCauseEffect } from "../src/backend/effect-boundary";
 import type { DynamicToolCallParams, DynamicToolResult } from "../src/backend/protocol";
 import { BrowserViewGateway } from "../src/main/browser-view-gateway";
+import { browserPageRefusalText } from "../src/main/team-api/browser-page-refusal";
 import {
   argument,
   destroyFixture,
@@ -69,13 +71,24 @@ const FILES_PAGE = `<!doctype html><meta charset="utf-8"><title>start</title>
   oncancel="document.title = 'cancelled'"
   onchange="Promise.all([...this.files].map(async (file) => file.name + '=' + await file.text())).then((files) => { document.title = 'files:' + files.join(','); })">`;
 
+const UNSAVED_PAGE = `<!doctype html><meta charset="utf-8"><title>unsaved</title>
+<input id="note"><a id="leave" href="/done">Leave</a><a id="jump" href="#below">Jump</a><p id="below">Below</p>
+<script>window.guard = (event) => event.preventDefault(); addEventListener("beforeunload", guard);</script>`;
+
+const SIGN_IN_PASSWORD = "Fixture-pass-41";
+const SIGN_IN_PAGE = `<!doctype html><meta charset="utf-8"><title>sign-in</title>
+<form onsubmit="return false"><input id="user" autocomplete="username" value="fixture">
+<input id="pw" type="password" autocomplete="current-password">
+<button id="go" type="button" onclick="alert('Wrong password ' + document.getElementById('pw').value); document.title = 'refused'">Sign in</button></form>`;
+
 let passwordChecks = 0;
 let gateLoads = 0;
 let statusSaves = 0;
 
 const server = createServer((request, response) => {
   response.setHeader("Content-Type", "text/html; charset=utf-8");
-  if (request.url === "/check") {
+  if (request.url === "/sign-in") response.end(SIGN_IN_PAGE);
+  else if (request.url === "/check") {
     passwordChecks += 1;
     response.statusCode = 403;
     response.end();
@@ -96,6 +109,7 @@ const server = createServer((request, response) => {
   } else if (request.url === "/done") response.end('<!doctype html><meta charset="utf-8"><title>done</title>');
   else if (request.url === "/greet")
     response.end("<!doctype html><title>start</title><script>alert('Welcome'); document.title = 'greeted'</script>");
+  else if (request.url?.startsWith("/unsaved")) response.end(UNSAVED_PAGE);
   else if (request.url?.startsWith("/files")) response.end(FILES_PAGE);
   else response.end(PAGE);
 });
@@ -188,8 +202,8 @@ async function main(): Promise<void> {
       call("click", { tabId, target: { kind: "css", selector } }, turnId);
     const answer = (tabId: string, dialogId: string, accept: boolean, turnId = TURN_ID) =>
       call("handle_dialog", { tabId, dialogId, accept }, turnId);
-    const open = async (): Promise<{ tabId: string; contents: WebContents }> => {
-      const tab = await runCauseEffect(host.open(`${origin}/page-${++sequence}`, THREAD_ID, "fixture-agent"));
+    const open = async (path = `/page-${++sequence}`): Promise<{ tabId: string; contents: WebContents }> => {
+      const tab = await runCauseEffect(host.open(`${origin}${path}`, THREAD_ID, "fixture-agent"));
       const contents = webContents.getAllWebContents().find((item) => item.getURL() === tab.url);
       assert(contents, "Missing fixture contents.");
       return { tabId: tab.id, contents };
@@ -436,6 +450,40 @@ async function main(): Promise<void> {
       assert.match(text(snapshot), /Session expired/);
       assert(!text(snapshot).includes("hunter2"), "The alert text kept a secret.");
       recordCases("page-alert-reported-to-agent");
+    }
+
+    {
+      const { tabId, contents } = await open("/sign-in");
+      const box = nextBox();
+      const secret = await runCauseEffect(
+        host.prepareSecret({
+          namespace: "openbot_browser",
+          tool: "submit_secret",
+          arguments: {
+            tabId,
+            method: "password",
+            targets: [{ kind: "css", selector: "#pw" }],
+            submission: "click",
+            submitTarget: { kind: "css", selector: "#go" },
+          },
+          ownerAgentId: "fixture-agent",
+          threadId: THREAD_ID,
+          turnId: TURN_ID,
+          callId: `dialogs-${++sequence}`,
+        }),
+      );
+      assert.equal(await runCauseEffect(secret.submit(SIGN_IN_PASSWORD, false)), "submitted");
+      assert.equal(await title(contents), "refused");
+      assert.equal((await box).aborted, true, "Electron's box stayed open after the sign-in alert.");
+      recordCases("secure-submit-alert-accepted");
+      const alert = secret.pageAlert();
+      assert.match(alert ?? "", /Wrong password/);
+      assert(!alert?.includes(SIGN_IN_PASSWORD), "The sign-in alert text kept the password.");
+      recordCases("secure-submit-alert-returned-without-secret");
+      const snapshot = await call("snapshot", { tabId, image: "never" });
+      assert.equal(snapshot.success, true, text(snapshot));
+      assert(!text(snapshot).includes(SIGN_IN_PASSWORD), "The snapshot kept the password.");
+      recordCases("secure-submit-tab-usable-after-alert");
     }
 
     {
@@ -745,6 +793,88 @@ async function main(): Promise<void> {
         viewServer.closeAllConnections();
         await new Promise<void>((resolve) => viewServer.close(() => resolve()));
       }
+    }
+
+    {
+      const { tabId, contents } = await open();
+      const url = `${origin}/unsaved`;
+      const other = `${origin}/done`;
+      const note = /stayed open: the link, download or form that this action started did not open/;
+      const refusal = /stayed open and the navigation did not start/;
+      const stays = async () => {
+        assert.equal(contents.getURL(), url);
+        assert.equal(await contents.executeJavaScript("document.getElementById('note').value"), "draft");
+      };
+      const typeDraft = () =>
+        call("type", { tabId, target: { kind: "css", selector: "#note" }, text: "draft", mode: "replace" });
+      const allText = (result: DynamicToolResult) =>
+        result.contentItems.map((item) => (item.type === "inputText" ? item.text : "")).join("\n");
+      const ownNote = (result: DynamicToolResult) =>
+        result.contentItems.some((item) => item.type === "inputText" && item.text.startsWith("The page warns"));
+      const refusedAtOnce = async <A>(run: () => Promise<A>): Promise<A> => {
+        const startedAt = Date.now();
+        const result = await run();
+        assert(Date.now() - startedAt < 5_000, "The refusal waited for a time limit.");
+        await stays();
+        return result;
+      };
+
+      assert.equal((await call("navigate", { tabId, url: other })).success, true);
+      assert.equal((await call("navigate", { tabId, url })).success, true);
+      const typed = await typeDraft();
+      assert.equal(typed.success, true, text(typed));
+      assert.doesNotMatch(allText(typed), note);
+      for (const target of [{ direction: "reload" }, { direction: "back" }, { url: other }])
+        failure(await refusedAtOnce(() => call("navigate", { tabId, ...target })), refusal);
+      const history = allText(await call("snapshot", { tabId }));
+      assert.match(history, refusal);
+      assert.doesNotMatch(history, /close the tab to discard/, "The agent got the text for a person.");
+      recordCases("agent-navigation-refused-by-unsaved-page");
+
+      const clicked = await refusedAtOnce(() => click(tabId, "#leave"));
+      assert.equal(clicked.success, true, text(clicked));
+      assert.match(allText(clicked), note);
+      const shown = await refusedAtOnce(() =>
+        call("click", { tabId, target: { kind: "css", selector: "#leave" }, snapshot: true }),
+      );
+      assert.equal(ownNote(shown), true, "The click with a snapshot got no note.");
+      const script = await refusedAtOnce(() =>
+        call("run_script", { tabId, script: 'await click(css("#leave")); await hover(css("#note"));' }),
+      );
+      assert.equal(ownNote(script), true, "The script got no note.");
+      assert.match(allText(await click(tabId, "#leave")), note);
+      const read = await call("run_script", { tabId, script: "return await evaluate(() => document.title);" });
+      assert.equal(read.success, true, text(read));
+      assert.equal(ownNote(read), false, "A script that only reads the page got the note of an earlier click.");
+      recordCases("agent-click-refused-by-unsaved-page");
+
+      assert.doesNotMatch(allText(await call("hover", { tabId, target: { kind: "css", selector: "#note" } })), note);
+      const kept = sourceText("error.backend.browserPageKeptOpen");
+      assert.equal(browserPageRefusalText(kept), kept);
+      for (const run of [
+        () => host.reload(tabId),
+        () => host.navigate(tabId, "back"),
+        () => host.loadUrl(tabId, other),
+      ])
+        await refusedAtOnce(() =>
+          assert.rejects(runCauseEffect(run()), (error: unknown) => error instanceof Error && error.message === kept),
+        );
+      recordCases("person-navigation-refused-by-unsaved-page");
+
+      const jumped = await click(tabId, "#jump");
+      assert.equal(contents.getURL(), `${url}#below`);
+      assert.doesNotMatch(allText(jumped), note);
+      await contents.executeJavaScript("removeEventListener('beforeunload', guard)");
+      const left = await click(tabId, "#leave");
+      assert.equal(contents.getURL(), other);
+      assert.doesNotMatch(allText(left), note);
+      recordCases("saved-page-leaves-without-a-note");
+
+      assert.equal((await call("navigate", { tabId, url })).success, true);
+      await typeDraft();
+      assert.equal((await call("close_tab", { tabId })).success, true);
+      assert.equal(contents.isDestroyed(), true);
+      recordCases("unsaved-page-closes");
     }
 
     {

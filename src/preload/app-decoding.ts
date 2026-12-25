@@ -809,6 +809,11 @@ export function decodeVoiceLiveSession(value: unknown): VoiceLiveSession {
   return { sessionId: requiredString(session, "sessionId"), sdp: requiredString(session, "sdp") };
 }
 
+export function decodeUnsentVoiceWords(value: unknown): string | undefined {
+  if (value === undefined || isString(value)) return value;
+  throw new Error("Invalid unsent voice words.");
+}
+
 export function decodeGeminiLiveStatus(value: unknown): GeminiLiveStatus {
   const status = decodeRecord(value, "Gemini live voice status");
   return { available: requiredBoolean(status, "available") };

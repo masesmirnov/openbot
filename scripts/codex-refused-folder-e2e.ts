@@ -36,6 +36,9 @@ const { runCauseEffect } = await import("../src/backend/effect-boundary");
 const { MailboxStore } = await import("../src/backend/mailbox-store");
 const { OpenBotDatabase } = await import("../src/backend/openbot-database");
 
+const POLICY_REFUSES_NETWORK = "sandboxPolicy exceeds the built-in permissions. Select an allowed permission profile.";
+const POLICY_REFUSES_FULL_ACCESS = "managed requirements do not allow `:danger-full-access`";
+
 const FAKE_CODEX = `#!/usr/bin/env node
 const fs = require("node:fs");
 if (process.argv.includes("--version")) {
@@ -48,6 +51,8 @@ const config = { config: { mcp_servers: {} }, layers: [{ name: { type: "user", f
 let buffer = "";
 let threads = 0;
 let turns = 0;
+const ownThreads = new Set();
+const lostThreads = new Set();
 process.stdout.on("error", (error) => {
   if (error.code === "EPIPE") process.exit(0);
   throw error;
@@ -65,7 +70,10 @@ const answer = (message) => {
     case "config/batchWrite": return write({ id: message.id, result: {} });
     case "thread/start":
     case "thread/resume": {
-      const threadId = message.method === "thread/start" ? "thread-" + (++threads) : params.threadId;
+      if (message.method === "thread/resume" && lostThreads.has(params.threadId))
+        return write({ id: message.id, error: { code: -32600, message: "no rollout found for thread id " + params.threadId } });
+      const threadId = message.method === "thread/start" ? "thread-" + process.pid + "-" + (++threads) : params.threadId;
+      if (message.method === "thread/start") ownThreads.add(threadId);
       write({ id: message.id, result: { thread: { id: threadId, turns: [] } } });
       return;
     }
@@ -74,8 +82,18 @@ const answer = (message) => {
     case "thread/items/list": return write({ id: message.id, result: { data: [], nextCursor: null } });
     case "thread/read": return write({ id: message.id, result: { thread: { id: params.threadId, turns: [] } } });
     case "turn/start": {
-      const { log: lines, ageMinutes } = control();
-      const turnId = "turn-" + (++turns);
+      const { log: lines, ageMinutes, managed, loseOldThreads } = control();
+      if (loseOldThreads && !ownThreads.has(params.threadId)) {
+        lostThreads.add(params.threadId);
+        return write({ id: message.id, error: { code: -32600, message: "thread not found: " + params.threadId } });
+      }
+      if (managed) {
+        const refusal = params.sandboxPolicy.type === "dangerFullAccess"
+          ? ${JSON.stringify(POLICY_REFUSES_FULL_ACCESS)}
+          : params.sandboxPolicy.networkAccess ? ${JSON.stringify(POLICY_REFUSES_NETWORK)} : null;
+        if (refusal) return write({ id: message.id, error: { code: -32600, message: refusal } });
+      }
+      const turnId = "turn-" + process.pid + "-" + (++turns);
       const threadId = params.threadId;
       const roots = params.sandboxPolicy.writableRoots || [];
       const failing = lines.filter((line) => !line.root || roots.includes(line.root));
@@ -140,6 +158,7 @@ process.stdin.on("data", (chunk) => {
 const REFUSED = "SetSecurityInfo failed: 87";
 const FOLDERS_FAILED = sourceText("error.agent.codexSandboxFoldersFailed");
 const UNAVAILABLE = sourceText("error.agent.codexSandboxUnavailable");
+const POLICY_REFUSED = sourceText("error.provider.codexManagedPolicyRefused");
 const folderRefused = (folder: string) => sourceText("error.agent.codexSandboxFolderRefused", { folder });
 
 interface LogLine {
@@ -157,6 +176,13 @@ interface FolderCase {
   leftOut: boolean;
 }
 
+interface PolicyTurn {
+  name: string;
+  status: string | null;
+  error: string | null;
+  starts: { threadId: string | null; messageId: string | null; access: string | null; network: boolean | null }[];
+}
+
 interface TurnReport {
   roots: string[];
   workspaceRoots: string[];
@@ -166,10 +192,11 @@ interface TurnReport {
 const report: {
   cases: { name: string; turns: TurnReport[]; instructionsNameFolder: boolean; passed: boolean }[];
   windowsPaths: { name: string; refused: string[]; passed: boolean }[];
+  managedPolicy: PolicyTurn[];
   texts: { locale: string; longest: number }[];
   passed: boolean;
   error?: string;
-} = { cases: [], windowsPaths: [], texts: [], passed: false };
+} = { cases: [], windowsPaths: [], managedPolicy: [], texts: [], passed: false };
 
 const unused = () => Effect.die(new Error("Not used by this check."));
 const browser: AgentBrowserHost = {
@@ -335,6 +362,10 @@ agents.on("event", (event) => {
   if (event.type === "error" && event.code === "agent_warning")
     warnings.push({ agentId: event.agentId ?? null, message: event.message });
 });
+const startErrors: string[] = [];
+agents.on("event", (event) => {
+  if (event.type === "error" && event.code === "delivery_start_failed") startErrors.push(event.message);
+});
 const logLines: string[] = [];
 const stopLog = teeLogLines(["codex-app-server"], (line) => logLines.push(line));
 
@@ -357,6 +388,106 @@ async function runTurn(agentId: string, text: string): Promise<TurnReport> {
       .filter((warning) => warning.agentId === agentId)
       .map((warning) => warning.message),
   };
+}
+
+async function runPolicyTurn(agentId: string, name: string): Promise<PolicyTurn> {
+  const firstStart = requests("turn/start").length;
+  await runCauseEffect(agents.sendMessage({ agentId, text: name }));
+  const delivery = await waitFor(`the message "${name}" to end`, () =>
+    agents
+      .listQueue(agentId)
+      .deliveries.find((item) => item.text === name && (item.status === "completed" || item.status === "failed")),
+  );
+  const turn = {
+    name,
+    status: delivery.status,
+    error: delivery.error,
+    starts: requests("turn/start")
+      .slice(firstStart)
+      .map((params) => {
+        const policy = isRecord(params.sandboxPolicy) ? params.sandboxPolicy : {};
+        return {
+          threadId: getString(params, "threadId"),
+          messageId: getString(params, "clientUserMessageId"),
+          access: getString(policy, "type"),
+          network: typeof policy.networkAccess === "boolean" ? policy.networkAccess : null,
+        };
+      }),
+  };
+  report.managedPolicy.push(turn);
+  return turn;
+}
+
+async function createPolicyAgent(name: string): Promise<string> {
+  const agent = await runCauseEffect(
+    agents.createAgent({
+      name,
+      description: "Checks a managed Codex policy.",
+      avatarSeed: name.toLowerCase().replace(" ", "-"),
+      avatarHue: null,
+      initialMessage: "First message.",
+    }),
+  );
+  await waitFor("the first message to end", () =>
+    agents.listQueue(agent.id).deliveries.some((item) => item.status === "completed"),
+  );
+  await runCauseEffect(store.updateAgent({ agentId: agent.id, access: "workspace" }));
+  return agent.id;
+}
+
+const networks = (turn: PolicyTurn) => turn.starts.map((start) => start.network);
+
+async function checkManagedPolicy(): Promise<void> {
+  const setPolicy = (managed: boolean, loseOldThreads = false) =>
+    writeFile(controlPath, JSON.stringify({ log: [], ageMinutes: 0, managed, loseOldThreads }));
+  await setPolicy(false);
+  const first = await createPolicyAgent("Policy 1");
+  const second = await createPolicyAgent("Policy 2");
+
+  const open = await runPolicyTurn(first, "No managed policy");
+  assert.deepEqual([open.status, networks(open)], ["completed", [true]], "no managed policy keeps network access");
+
+  await setPolicy(true);
+  const refused = await runPolicyTurn(first, "The policy refuses network access");
+  assert.deepEqual(
+    [refused.status, networks(refused)],
+    ["completed", [true, false]],
+    "the refused turn runs again once",
+  );
+  assert.equal(new Set(refused.starts.map((start) => `${start.threadId} ${start.messageId}`)).size, 1);
+
+  const next = await runPolicyTurn(first, "The next message");
+  assert.deepEqual([next.status, networks(next)], ["completed", [false]], "the next turn asks for no network access");
+
+  const firstSession = requests("thread/start").length;
+  const other = await runPolicyTurn(second, "Another agent of the same Codex process");
+  assert.deepEqual([other.status, networks(other)], ["completed", [false]], "another agent asks for no network access");
+  const sessions = requests("thread/start").slice(firstSession);
+  assert.ok(sessions.length > 0, "the other agent has no new session");
+  for (const { config } of sessions) {
+    const sandbox = isRecord(config) ? config.sandbox_workspace_write : null;
+    assert.ok(isRecord(sandbox) && sandbox.network_access === false, "a new session asks for network access");
+  }
+  assert.deepEqual(startErrors, [], "the network refusal shows an error");
+
+  await runCauseEffect(store.updateAgent({ agentId: second, access: "full" }));
+  const full = await runPolicyTurn(second, "The policy refuses full access");
+  assert.deepEqual([full.status, full.error], ["failed", POLICY_REFUSED], "the refused full access has another text");
+  assert.equal(full.starts.length, 1, "the refused full access runs again");
+  assert.deepEqual(startErrors, [POLICY_REFUSED], "the chat shows another text");
+
+  await runCauseEffect(agents.restartProvider("codex"));
+  await setPolicy(true, true);
+  const recovered = await runPolicyTurn(first, "A lost session after a Codex restart");
+  assert.deepEqual(
+    [recovered.status, networks(recovered)],
+    ["completed", [true, true, false]],
+    "the start on the new session does not run again without network access",
+  );
+  const [lost, again, retried] = recovered.starts;
+  assert.notEqual(again?.threadId, lost?.threadId);
+  assert.equal(retried?.threadId, again?.threadId);
+  assert.equal(new Set(recovered.starts.map((start) => start.messageId)).size, 1);
 }
 
 try {
@@ -455,6 +586,7 @@ try {
     logLines.every((line) => !line.includes(join(root, "added"))),
     "A log line has a folder path",
   );
+  await checkManagedPolicy();
   report.passed = true;
 } catch (error) {
   report.error = error instanceof Error ? (error.stack ?? error.message) : String(error);

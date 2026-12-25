@@ -1,8 +1,104 @@
 [
   {
+    "version": "0.96.3",
+    "date": "2026-12-24",
+    "notices": ["Update your joined server to 0.96.3 to use the new server features and fixes."],
+    "groups": [
+      {
+        "type": "changed",
+        "items": ["Files that an agent attaches to a reply now show below the text. Before, they showed above it."]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Pictures in chats, agent pictures and server logos show again after OpenBot starts. Before, they could be missing until the window loaded again.",
+          "A message that you send at the moment when a Claude agent finishes now gets its answer. Before, it could show as delivered and get no answer.",
+          "Agents can read Apple Calendar again on a Mac with many calendars. macOS asks once if OpenBot can use your calendars: allow full access.",
+          "Agents enter the correct value in date, time and color fields on websites. Before, an agent could enter a wrong date and continue."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.96.2",
+    "date": "2026-12-24",
+    "notices": [
+      "Update your joined server to 0.96.2 to use the new server features and fixes.",
+      "Sign in to Mistral one more time on each Mac that runs Mistral agents. After that, agents with \"Workspace only\" stay signed in.",
+      "The folders of a channel now apply only in that channel. If an agent also needs such a folder in its own chats, add it in the agent's settings > Folders."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Archive old threads of an agent in one step. Open the thread list and select \"Archive finished threads\". Undo opens them again.",
+          "Add a skill to each new agent automatically. In the Marketplace, open a skill, select \"Add to agents\" and turn on \"Add to new agents too\".",
+          "Set the language of the speech recognition on a joined server. Open Server settings > Agent defaults > Speech recognition."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Long chats react faster when you type and when a message arrives. The first start after this update can take some seconds longer.",
+          "An agent can open pages in your own Chrome when you ask for it in the app. The OpenBot extension must be connected and have \"Share browser tabs\" on."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "A file that is over an attachment limit now shows as a red card in the message box. Before, OpenBot could send your message without the file.",
+          "The Stop button shows at once when an agent starts to work again. Before, this could take up to 30 seconds.",
+          "When you replace an API key or password for one agent, the new value stays. Before, the old value could come back.",
+          "A ChatGPT agent continues to work after the model refuses a picture.",
+          "OpenBot keeps your last words when you end a voice conversation.",
+          "\"Refresh usage\" gets new numbers from the provider. Before, it could show the same numbers for up to 4 minutes.",
+          "On a Mac, a command of an agent can ask for access to the camera. Your Mac asks you once."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.96.1",
+    "date": "2026-12-24",
+    "notices": [],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Use threads in a channel. Select \"New thread\" in the channel menu. The agents can work in several threads at the same time, and each thread keeps its own messages.",
+          "See what your agents keep in their tables. Open Tables from More in the left rail to search, sort and filter the records, or to export them as a CSV file.",
+          "Choose a model for each routine of an agent. Open the routine and use Model.",
+          "Start a voice conversation in a thread. The voice button is in the message box of a thread after its first message.",
+          "Run a workflow agent step in its own thread. Select the step and click \"Run in a separate thread\". You can then write to the agent in its main chat while the step works.",
+          "Delete the downloaded files of a provider on a joined server to free disk space. Turn the provider off in Server settings > Providers, then select \"Delete\"."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Long chats and busy channels are faster. OpenBot also uses less memory.",
+          "Muse is now called Muse Code, the name that Meta uses. When you connect it, OpenBot shows which Meta plan or key you need.",
+          "A voice conversation of the main chat ends when you open a thread in its place. Before, OpenBot continued to send your words to the main chat."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "The OpenBot window no longer stops and reloads again and again. This could occur since version 0.93.0.",
+          "On a Mac, OpenBot no longer stops responding when an agent selects an option in a list on a website.",
+          "When a message is not sent, the X button moves its text and files back to the message box. Before, they were deleted.",
+          "An agent also finds older parts of a long chat. Before, it could say that you never discussed a topic.",
+          "A server connects again about one minute after its internet comes back. Before, this could take 10 minutes.",
+          "In a Gemini live voice call, you hear the full answer when the agent completes the work. Before, you could hear only an unfinished answer.",
+          "The owner can choose who can control the computer of each server. Open Server settings > Remote desktop."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.96.0",
     "date": "2026-12-24",
-    "notices": ["Update your joined server to 0.96.0 to use the new server features and fixes."],
+    "notices": [],
     "groups": [
       {
         "type": "added",
@@ -226,7 +322,7 @@
     "version": "0.91.0",
     "date": "2026-12-16",
     "notices": [
-      "Update your joined server to 0.91.0 to use the new server features.",
+      "Update your joined server to 0.91.1 or later to use the new server features.",
       "If you saved an SSH private key in the Vault before, paste it again."
     ],
     "groups": [

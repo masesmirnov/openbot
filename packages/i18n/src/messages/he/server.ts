@@ -557,6 +557,7 @@ export const messages = {
     "שינויים בחברים, בתפקידים ובגישה לסוכנים בשרת הזה, מהחדש לישן. המארח שומר את 500 השינויים האחרונים.",
   "server.settings.remoteOnline": "המארח מחובר. הפרסום נשלט על ידי הבעלים שלו.",
   "server.settings.remoteOffline": "המארח אינו מחובר. הפרסום נשלט על ידי הבעלים שלו.",
+  "server.settings.thisComputerPublication": "OpenBot מפרסם את השרתים במחשב הזה כל עוד יש חיבור לחשבון.",
   "server.settings.reachable": "נגיש ברשת. רק אנשים שהוזמנו יכולים להתחבר.",
   "server.settings.notReachable": "אינו נגיש ברשת. חברים והזמנות קיימים נשארים.",
   "server.settings.notPublished": "אינו נגיש ברשת.",
@@ -725,6 +726,19 @@ export const messages = {
     two: "בשרת הזה יש את המספר המרבי של שני חברים. יש להסיר חבר כדי להזמין אדם חדש.",
     other: "בשרת הזה יש את המספר המרבי של {count} חברים. יש להסיר חבר כדי להזמין אדם חדש.",
   },
+  "server.invite.planFull": {
+    one: "התוכנית של השרת הזה מאפשרת חבר אחד, כולל הבעלים. כדי להזמין עוד אנשים, יש לשנות את התוכנית במסך החיוב.",
+    two: "התוכנית של השרת הזה מאפשרת שני חברים, כולל הבעלים. כדי להזמין עוד אנשים, יש לשנות את התוכנית במסך החיוב.",
+    other:
+      "התוכנית של השרת הזה מאפשרת {count} חברים, כולל הבעלים. כדי להזמין עוד אנשים, יש לשנות את התוכנית במסך החיוב.",
+  },
+  "server.invite.planFullAskOwner": {
+    one: "התוכנית של השרת הזה מאפשרת חבר אחד, כולל הבעלים. כדי להזמין עוד אנשים, יש לבקש מהבעלים לשנות את התוכנית.",
+    two: "התוכנית של השרת הזה מאפשרת שני חברים, כולל הבעלים. כדי להזמין עוד אנשים, יש לבקש מהבעלים לשנות את התוכנית.",
+    other:
+      "התוכנית של השרת הזה מאפשרת {count} חברים, כולל הבעלים. כדי להזמין עוד אנשים, יש לבקש מהבעלים לשנות את התוכנית.",
+  },
+  "server.invite.planFullLicense": "אין ברישיון שלך משתמש פנוי, ולכן אדם חדש גם מוסיף משתמש אחד לרישיון שלך.",
   "server.invite.qrLabel": "קוד QR של ההזמנה",
   "server.invite.qrDescription": "יש לסרוק את הקוד הזה ב-OpenBot Mobile כדי להצטרף לשרת הזה.",
   "server.invite.accepted": "ההזמנה התקבלה",
@@ -866,6 +880,7 @@ export const messages = {
   "server.update.dialog.downloadPreparing": "מכין את ההורדה…",
   "server.update.dialog.downloadRunning": "{progress} · הסוכנים ממשיכים לעבוד.",
   "server.update.dialog.downloadDone": "הורד.",
+  "server.update.dialog.downloadFailed": "ההורדה האחרונה נכשלה. אם היא תיכשל שוב, יש ליצור קשר עם מנהל המארח.",
   "server.update.dialog.restartStep": "הפעלה מחדש של {name}",
   "server.update.dialog.restartPending": "חברים מאבדים את החיבור לכדקה.",
   "server.update.dialog.restartWaiting": "ממתין לסיום: {reasons}.",

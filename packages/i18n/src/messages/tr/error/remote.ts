@@ -9,6 +9,9 @@ export const messages = {
   "error.remote.controlSessionNotFound": "Böyle bir uzaktan denetim oturumu yok.",
   "error.remote.controlNotAllowed": "Bu bilgisayarın sahibi, rolünüzün onu kontrol etmesine izin vermiyor.",
   "error.remote.controlDeclined": "Bu bilgisayarın başındaki kişi uzaktan kontrole izin vermedi.",
+  "error.remote.controlAskUnavailable":
+    "Bu sunucunun soru soracağı bir penceresi yok, bu yüzden uzaktan kontrolden önce soramaz.",
+  "error.remote.controlAskLocalOnly": "Bu soruyu yalnızca bu bilgisayarın başındaki kişi kapatabilir.",
   "error.remote.testRuntimeUpdate": "Bu testi yapabilmek için macOS uzak masaüstü çalışma zamanını güncelleyin.",
   "error.remote.testOtherSessions": "Test başlatmadan önce diğer uzak masaüstü oturumlarını sonlandırın.",
   "error.remote.testPermissions": "Testi başlatmadan önce ana makinedeki izinlere ve GUI oturumuna bakın.",
@@ -177,6 +180,7 @@ export const messages = {
   "error.remote.attachmentBusy": "Geçerli ekin bitmesini bekleyin.",
   "error.remote.attachmentChanged": "Dosya değişti veya kullanılamıyor. Yeniden seçin.",
   "error.remote.uploadTimeout": "Ek yüklemesi zaman aşımına uğradı.",
+  "error.remote.uploadStopped": "Yükleme durdu. Bağlantıyı kontrol edin, sonra tekrar deneyin.",
   "error.remote.hostSessionActive": "Ana makinede etkin bir uzak oturum zaten mevcut.",
   "error.remote.tooManyConnections": "Çok fazla etkin uzak bağlantı var.",
   "error.remote.serverRequestFailed": "Sunucu isteği tamamlanamadı.",
@@ -242,6 +246,8 @@ export const messages = {
   "error.remote.serverNotLoaded": "OpenBot sunucuyu yükleyemedi. Tekrar deneyin.",
   "error.remote.localServerNotStarted":
     "Bu bilgisayardaki sunucu başlamadı. Tekrar deneyin. Başlamazsa OpenBot'u bu bilgisayarda yeniden başlatın.",
+  "error.remote.localServerDatabaseDamaged":
+    "Bu sunucunun verileri hasarlı, bu yüzden sunucu başlatılamıyor. OpenBot verileri değiştirmedi veya silmedi. Diğer sunucuların çalışmaya devam ediyor. Yardım almak için Yardım > Sorun bildir'i seç.",
   "error.remote.restoreConflict":
     "Bazı sunucu dosyaları eksik veya değişmiş. OpenBot sunucuyu güvenli bir şekilde geri yükleyemiyor.",
   "error.remote.localServerShared":

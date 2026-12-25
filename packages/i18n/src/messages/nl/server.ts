@@ -529,6 +529,7 @@ export const messages = {
     "Wijzigingen in de leden, rollen en agenttoegang van deze server, nieuwste eerst. De host bewaart de nieuwste 500 wijzigingen.",
   "server.settings.remoteOnline": "De host is online. De publicatie wordt beheerd door de eigenaar.",
   "server.settings.remoteOffline": "De host is offline. De publicatie wordt beheerd door de eigenaar.",
+  "server.settings.thisComputerPublication": "OpenBot publiceert de servers op deze computer zolang je bent ingelogd.",
   "server.settings.reachable": "Online bereikbaar. Alleen uitgenodigde mensen kunnen inloggen.",
   "server.settings.notReachable": "Niet online bereikbaar. Bestaande leden en uitnodigingen blijven.",
   "server.settings.notPublished": "Niet online bereikbaar.",
@@ -694,6 +695,18 @@ export const messages = {
     one: "Deze server heeft het maximum van {count} lid. Verwijder een lid om een nieuwe persoon uit te nodigen.",
     other: "Deze server heeft het maximum van {count} leden. Verwijder een lid om een nieuwe persoon uit te nodigen.",
   },
+  "server.invite.planFull": {
+    one: "Het abonnement van deze server staat {count} lid toe, inclusief de eigenaar. Wijzig het abonnement bij Facturering om meer mensen uit te nodigen.",
+    other:
+      "Het abonnement van deze server staat {count} leden toe, inclusief de eigenaar. Wijzig het abonnement bij Facturering om meer mensen uit te nodigen.",
+  },
+  "server.invite.planFullAskOwner": {
+    one: "Het abonnement van deze server staat {count} lid toe, inclusief de eigenaar. Vraag de eigenaar het abonnement te wijzigen om meer mensen uit te nodigen.",
+    other:
+      "Het abonnement van deze server staat {count} leden toe, inclusief de eigenaar. Vraag de eigenaar het abonnement te wijzigen om meer mensen uit te nodigen.",
+  },
+  "server.invite.planFullLicense":
+    "Je licentie heeft geen vrije gebruiker, dus een nieuwe persoon voegt ook 1 gebruiker toe aan je licentie.",
   "server.invite.qrLabel": "QR-code van uitnodiging",
   "server.invite.qrDescription": "Scan deze code in OpenBot Mobile om lid te worden van deze server.",
   "server.invite.accepted": "Uitnodiging geaccepteerd",
@@ -837,6 +850,8 @@ export const messages = {
   "server.update.dialog.downloadPreparing": "Download voorbereiden…",
   "server.update.dialog.downloadRunning": "{progress} · Agents blijven werken.",
   "server.update.dialog.downloadDone": "Gedownload.",
+  "server.update.dialog.downloadFailed":
+    "De laatste download is mislukt. Neem contact op met de beheerder van de host als het weer mislukt.",
   "server.update.dialog.restartStep": "Herstart {name}",
   "server.update.dialog.restartPending": "Leden verliezen de verbinding ongeveer een minuut.",
   "server.update.dialog.restartWaiting": "Wacht tot {reasons} klaar is.",

@@ -17,6 +17,7 @@ A skill follows the [Agent Skills specification](https://agentskills.io/specific
 | `<workspace>/.gemini/skills/` | the user, the agent | Gemini |
 | `<workspace>/.cursor/skills/` | the user, the agent | Cursor |
 | `<workspace>/.cline/skills/`, `<workspace>/.clinerules/skills/` | the user, the agent | Cline |
+| `<workspace>/.omp/skills/`, `<workspace>/.agent/skills/` | the user, the agent | a custom agent that runs `omp` (Oh My Pi), which also reads `.agents/skills/`, `.claude/skills/`, `.codex/skills/` and `.opencode/skills/`. OpenBot lists these two folders only for such an agent |
 | `~/.agents/skills/` | the user | Codex, Grok, OpenCode, Cursor, Cline, Pi; Claude through OpenBot (see below) |
 | `~/.claude/skills/` | the user | Claude Code, OpenCode, Grok, Cursor |
 | `~/.codex/skills/`, `~/.config/opencode/skills/` | the user | Codex, OpenCode |
@@ -36,11 +37,13 @@ Marketplace keeps the limit of 200 files and 10 MB (`apps/auth-api/src/server/sk
 the account Worker expands it in 128 MB of memory, and older apps refuse a larger download. The
 GitHub preview lists the first 200 files, because the released Team API codec permits no more.
 
-`src/main/skill-folder-discovery.ts` lists all other skills in the seven workspace folders as
+`src/main/skill-folder-discovery.ts` lists all other skills in the workspace skill folders as
 `workspace` skills. The list is read-only: OpenBot never writes, moves or deletes these folders, and
 they do not count toward the agent's skill limit (`agent-skill-limit-v1` in [servers.md](servers.md)). A folder without `SKILL.md` is not a skill. A
 skill gets a `problem` when its `SKILL.md` does not follow the specification, or when it is in a
-folder that the agent's provider does not read. An agent keeps its workspace when its provider
+folder that the agent's provider does not read. A Codex agent's skill in such a folder has no problem
+when the `skills` folder of its Codex home (`CODEX_HOME`, the home of its added account, or
+`~/.codex`) has a skill with the same name, because Codex loads that copy. An agent keeps its workspace when its provider
 changes, so a skill in `.agents/skills` stops working after a change to Claude Code. A skill with a
 problem is not offered as a chat tag.
 
@@ -94,6 +97,23 @@ In a channel, the `$` list holds the skills of each agent in the channel, one en
 name, so an agent without that skill reads the name only. When the list of one agent fails, the list
 shows the skills that loaded and tries again after a reconnect.
 
+### Skills for new agents
+
+An owner or an admin can turn on "Add to new agents too" for a skill in the Marketplace. The host keeps
+the skill IDs in `openbot-new-agent-skills-v1.json`. `SkillMarketplaceService.installForNewAgent` installs
+the newest version of each one, after the agent has its own skills and before its first message.
+
+- It runs for an agent that a person, another agent, a chat app or an MCP client makes, and for an agent
+  from the Marketplace or a shared template. A duplicate, an import and a server transfer copy an agent
+  that exists, so they get only the skills of that agent.
+- A skill that the agent already has keeps its version.
+- A skill that cannot be installed (no network, the skill limit, a folder with the same name) goes to the
+  log and does not stop the new agent. The new agent waits at most 8 seconds for the installs, because a joined client waits 15 seconds for the new agent. Installs that take longer end in the background. An agent from the Marketplace or a shared template does not wait, because it has no first message.
+- "Your skills" in the Marketplace lists the skills that only new agents get, also a GitHub skill and a
+  skill that is no longer published.
+- Off removes the skill from no agent. A skill that is deleted from the library leaves the list.
+- A server transfer file does not have the list, because a library skill gets a new ID on the other server.
+
 MCP servers do not use folders. `projection_mcp_servers` in SQLite is the source of truth for the
 whole computer. No shared MCP file format exists: Claude Code reads `.mcp.json` and
 `~/.claude.json`, Codex reads `config.toml`, OpenCode reads `opencode.json`, and Cursor, Cline and
@@ -144,6 +164,16 @@ loads. The same rules apply to `fill_card`, and
 with private suffixes such as `github.io` counted. Agents and providers never receive the token, a
 password or a code.
 
+OpenBot keeps the list of 1Password logins for five minutes. When no login fits a page and the list
+is more than 30 seconds old, the lookup reads the vault again before it answers. It tries this at most
+once every 30 seconds, also after a failure, because 1Password limits the requests of a service
+account per day. When that read fails or takes more than 10 seconds, the lookup uses the list it has.
+`list_logins` then names 1Password in `unreadable`, not in `checked`, and its text says that a new login
+can be missing, in place of the advice to check the website of the login. An entry for the same site that OpenBot does
+not use is in `skipped` with its title and the reason: an `http://` website, an autofill setting that
+does not permit the page, a website field that is not one full address, or an item that is not of the
+type Login. The answer does not name entries of other sites (#38711).
+
 The Bitwarden connector also implements `PasswordVault`. It uses an installed `bw` executable,
 resolved to an absolute path from absolute `PATH` entries or common installation directories.
 It runs fixed arguments without a shell and with an allowlisted environment. The user supplies a
@@ -181,7 +211,15 @@ and not encrypted. A failed save leaves the form open. The agent gets only the n
 reads the file in its own command. Only the server owner or an admin can answer. The
 value is registered for log redaction when it is saved and at startup, and the stored block keeps no
 secret field value. `list_api_keys` and `remove_api_key` are the reverse actions, and deleting the agent
-deletes its folder. The form is refused in Slack, Discord and Telegram chats.
+deletes its folder. The form is refused in Slack, Discord and Telegram chats. For a key
+that the Vault already has, the answer there is `already_saved` with the path, not `saved`: nobody
+entered a value (#38487).
+
+`AgentApiKeys.syncVault` moves a plain file at `<agentId>/<NAME>` into the Vault, and its value wins,
+because a key that is saved while the Vault is closed is newer than the Vault key. A value that a
+person enters is newer than that file. So "Only this agent" saves the value and deletes the file under
+the file lock, before a sync can read it. `VaultService.save` and `VaultService.delete`, which the
+Vault page uses on each client, do the same through `AgentApiKeys.guardVaultChange` (#38487).
 
 When the agent already has a secret, such as one that the user pasted in the chat, `openbot.save_api_key`
 saves it in the encrypted Vault as an `apiKey` item for every agent (`VaultItems.saveApiKey`), and
@@ -206,7 +244,9 @@ has a key with that name for the agent, the agent then reads the Vault key, and 
 `bitwarden:` and Proton Pass ids with `proton:`. Existing 1Password ids stay unchanged. The
 router reads 1Password and Bitwarden from their services, and one source for each driver of the
 password-manager engine (see [integrations](integrations.md#password-managers-on-a-joined-server)). A failed list stops automatic account selection
-rather than hiding a source and selecting a different account. Main returns only connection state
+rather than hiding a source and selecting a different account. A password manager that is not
+connected gives no list. When no login fits, `list_logins` names the sources that OpenBot read in
+`checked`, so the agent can say that a manager outside this list is not connected. Main returns only connection state
 through the local Bitwarden IPC group. The shared panel is used in desktop Marketplace and server
 settings.
 
