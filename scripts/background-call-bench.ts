@@ -9,7 +9,7 @@ import type { AgentClient } from "../src/backend/agent-client";
 import { CodexAppServerClient } from "../src/backend/app-server-client";
 import { ClaudeAgentClient } from "../src/backend/claude-client";
 import {
-  type ClaudeCliInfo,
+  type AgentCliInfo,
   type CodexCliInfo,
   cliPathEnvironment,
   resolveClaudeCli,
@@ -120,7 +120,7 @@ async function listedModel(client: AgentClient, provider: Provider): Promise<Age
 }
 
 async function claudeRun(
-  cli: ClaudeCliInfo,
+  cli: AgentCliInfo,
   listed: AgentModelOption,
   testCase: (typeof CASES)[number],
   variant: Run["variant"],
@@ -149,7 +149,7 @@ async function claudeRun(
       return changed;
     },
   );
-  const client = new ClaudeAgentClient(cli, createQuery, undefined, TIMEOUT_MS);
+  const client = new ClaudeAgentClient(cli, createQuery, TIMEOUT_MS);
   const model = variant === "before" ? listed : withBackgroundEffort(listed);
   const answer = await runCauseEffect(generateTextWithoutTools(client, model, testCase.prompt));
   return {
@@ -230,7 +230,7 @@ for (const provider of providers) {
   try {
     if (provider === "claude") {
       const cli = await runCauseEffect(resolveClaudeCli());
-      const listed = await listedModel(new ClaudeAgentClient(cli, undefined, undefined, TIMEOUT_MS), provider);
+      const listed = await listedModel(new ClaudeAgentClient(cli, undefined, TIMEOUT_MS), provider);
       await runCases(provider, (testCase, variant) => claudeRun(cli, listed, testCase, variant));
     } else {
       const cli = await runCauseEffect(resolveCodexCli());

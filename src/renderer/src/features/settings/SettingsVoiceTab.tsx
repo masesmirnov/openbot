@@ -12,6 +12,7 @@ import {
   isVoiceTurnPause,
   isXaiSpeechVoice,
   LOCAL_SERVER_ID,
+  type LocalVoiceModelId,
   localVoiceModelBytes,
   SPEECH_MODEL,
   SPEECH_MODEL_ID,
@@ -24,7 +25,8 @@ import {
   type VoiceLanguage,
   type VoiceModelId,
 } from "@openbot/contracts/ipc";
-import { shortVoiceServerModel, voiceServerHost } from "@openbot/contracts/voice-server";
+import { serverAddressHost, shortVoiceServerModel } from "@openbot/contracts/voice-server";
+import { LANGUAGE_NAMES } from "@openbot/i18n";
 import {
   Button,
   buttonVariants,
@@ -68,10 +70,10 @@ import {
   FIXED_LANGUAGE,
   listenModel,
   type ModelKind,
+  parakeetLanguageModel,
   SPEAK_MODELS,
   SPEECH_VOICE_OPTIONS,
   shownVoiceLanguage,
-  VOICE_LANGUAGE_NAME,
 } from "./voice-model-catalog";
 
 type LiveVoiceChoice = CodexLiveVoice | "automatic";
@@ -237,6 +239,9 @@ export function SettingsVoiceTab(props: SettingsVoiceTabProps) {
     return model && !model.supportsLanguage && !serverDictates() ? FIXED_LANGUAGE[model.id] : undefined;
   };
   const parakeetFindsLanguage = () => !serverDictates() && settings()?.modelId === "parakeet-tdt-0.6b-v3";
+  const parakeetHearsEnglish = () => !serverDictates() && settings()?.modelId === "parakeet-unified-en-0.6b";
+  const languageChoosesModel = () => parakeetFindsLanguage() || parakeetHearsEnglish();
+  const modelSize = (id: LocalVoiceModelId) => format.fileSize(localVoiceModelBytes(id));
   const modelLanguages = createMemo(() => (serverDictates() ? undefined : activeModel()?.languages));
   const shownLanguage = (): VoiceLanguage | null => {
     const saved = settings();
@@ -245,19 +250,25 @@ export function SettingsVoiceTab(props: SettingsVoiceTabProps) {
   const languageDescription = (): string => {
     if (parakeetFindsLanguage())
       return t("settings.voice.language.parakeetChoose", {
-        size: format.fileSize(localVoiceModelBytes("whisper-turbo")),
+        englishSize: modelSize("parakeet-unified-en-0.6b"),
+        size: modelSize("whisper-turbo"),
+      });
+    if (parakeetHearsEnglish())
+      return t("settings.voice.language.parakeetEnglish", {
+        automaticSize: modelSize("parakeet-tdt-0.6b-v3"),
+        size: modelSize("whisper-turbo"),
       });
     const fixed = fixedLanguage();
-    if (fixed) return t(fixed.description);
+    if (fixed?.description) return t(fixed.description);
     return t(modelLanguages() ? "settings.voice.language.modelLanguages" : "settings.voice.language.description");
   };
   const languageLocked = () =>
-    !settings() || (!serverDictates() && activeModel()?.supportsLanguage === false && !parakeetFindsLanguage());
+    !settings() || (!serverDictates() && activeModel()?.supportsLanguage === false && !languageChoosesModel());
   const chooseLanguage = (language: VoiceLanguage) => {
-    if (parakeetFindsLanguage()) props.store.useModelForLanguage("whisper-turbo", language);
+    if (languageChoosesModel()) props.store.useModelForLanguage(parakeetLanguageModel(language), language);
     else props.store.setLanguage(language);
   };
-  const preferredText = () => format.list(preferredLanguages().map((language) => t(VOICE_LANGUAGE_NAME[language])));
+  const preferredText = () => format.list(preferredLanguages().map((language) => t(LANGUAGE_NAMES[language])));
 
   const speech = () => props.store.state.speech;
   const elevenLabsKeySaved = () => props.store.state.statuses[ELEVENLABS_VOICE_MODEL_ID]?.phase === "ready";
@@ -706,7 +717,7 @@ export function SettingsVoiceTab(props: SettingsVoiceTabProps) {
             {(saved) => (
               <Item class="settings-modal-row">
                 <ItemContent>
-                  <ItemTitle>{voiceServerHost(saved().address)}</ItemTitle>
+                  <ItemTitle>{serverAddressHost(saved().address)}</ItemTitle>
                   <Show when={!serverDictates() && !serverSpeaks()}>
                     <ItemDescription>{t("settings.voice.server.notInUse")}</ItemDescription>
                   </Show>

@@ -98,7 +98,7 @@ export interface CloudVoiceModelInfo extends VoiceModelCapabilities {
 
 export type VoiceModelInfo = LocalVoiceModelInfo | CloudVoiceModelInfo;
 
-const COHERE_TRANSCRIBE_LANGUAGES = [
+export const COHERE_TRANSCRIBE_LANGUAGES = [
   "ar",
   "de",
   "el",
@@ -120,7 +120,7 @@ export const VOICE_MODELS: readonly VoiceModelInfo[] = [
     kind: "local",
     id: "parakeet-tdt-0.6b-v3",
     name: "Parakeet TDT 0.6B v3",
-    bytes: 670_478_772,
+    bytes: 671_607_391,
     supportsLanguage: false,
     livePreview: true,
   },
@@ -327,7 +327,7 @@ export const DEFAULT_VOICE_SETTINGS: VoiceSettings = {
   preferredLanguages: null,
 };
 
-const PARAKEET_TDT_LANGUAGES = [
+export const PARAKEET_TDT_LANGUAGES = [
   "bg",
   "cs",
   "da",
@@ -355,7 +355,12 @@ const PARAKEET_TDT_LANGUAGES = [
   "uk",
 ] as const satisfies readonly WhisperLanguage[];
 
-const WHISPER_LANGUAGE_ALIASES: Readonly<Record<string, WhisperLanguage>> = { nb: "no", nn: "no", iw: "he", jv: "jw" };
+export const WHISPER_LANGUAGE_ALIASES: Readonly<Record<string, WhisperLanguage>> = {
+  nb: "no",
+  nn: "no",
+  iw: "he",
+  jv: "jw",
+};
 const QWEN3_ASR_FIRST_LANGUAGES = ["zh", "yue"] as const satisfies readonly WhisperLanguage[];
 
 export function multilingualVoiceModelId(languages: readonly string[]): LocalVoiceModelId {
@@ -397,6 +402,10 @@ export const VOICE_API_KEY_MAX_LENGTH = 512;
 
 export interface VoiceStream {
   streamId: string;
+}
+
+export interface VoiceSpeechCheckInput {
+  pcm: Uint8Array;
 }
 
 export interface VoiceStreamAudio extends VoiceStream {
@@ -820,9 +829,10 @@ export interface GeminiLiveStop {
 }
 
 export const GEMINI_LIVE_ANSWERED_MARK = "[answered in another call]";
+export const GEMINI_LIVE_LONG_ANSWER_MARK = "[long answer]";
 
 export type GeminiLiveEvent =
-  | { type: "answer"; sessionId: string; callId: string; success: boolean; text: string }
+  | { type: "answer"; sessionId: string; callId: string; success: boolean; text: string; more?: boolean }
   | { type: "ended"; sessionId: string; error: string | null };
 
 export interface SpeechModelStatus extends Omit<VoiceModelStatus, "modelId"> {

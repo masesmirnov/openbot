@@ -1,11 +1,12 @@
 import type { AppTextKey, AppTranslate } from "@openbot/i18n";
-import { Button, Check, Copy, LabelTooltip, LabelTooltipTrigger, WrapText } from "@openbot/ui";
+import { Button, LabelTooltip, LabelTooltipTrigger, toast, WrapText } from "@openbot/ui";
 import type { JSX } from "@solidjs/web";
 import { type ShjBuiltinLanguage, type ShjToken, tokenize } from "@speed-highlight/core";
 import { createEffect, createMemo, createSignal, For, onCleanup, onSettled, Show, untrack } from "solid-js";
 import { ScrollEdges } from "../../components/ScrollEdges";
 import { observeNearScreen, observeOnScreen } from "../../on-screen";
 import { useText } from "../../text";
+import { CopyStateIcons } from "./CopyStateIcons";
 import { keepHighlightRanges, selectionEndsIn } from "./code-highlight-ranges";
 import { type SettledCode, settledCodeStart } from "./code-highlight-settled";
 
@@ -235,6 +236,7 @@ export function CodeBlock(props: {
       copiedTimer = setTimeout(() => setCopied(false), 1_500);
     } catch {
       setCopied(false);
+      toast.error(t("app.clipboard.copyFailed"));
     }
   };
 
@@ -313,14 +315,7 @@ export function CodeBlock(props: {
             aria-label={copied() ? t("chat.code.copied") : t("chat.code.copy")}
             onClick={() => void copy()}
           >
-            <span class="message-code-copy-icons" aria-hidden="true">
-              <span data-visible={!copied() ? "true" : undefined}>
-                <Copy />
-              </span>
-              <span data-visible={copied() ? "true" : undefined}>
-                <Check />
-              </span>
-            </span>
+            <CopyStateIcons copied={copied()} />
             <span>{copied() ? t("common.copied") : t("common.copy")}</span>
           </Button>
           {props.trailingActions}

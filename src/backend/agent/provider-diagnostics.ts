@@ -1,4 +1,4 @@
-import { sourceText } from "@openbot/i18n/source";
+import { sourceText, sourceTextValues } from "@openbot/i18n/source";
 import type { CauseCode } from "@openbot/telemetry";
 import { getString, isRecord } from "../protocol";
 
@@ -247,7 +247,8 @@ export function usageLimitCause(cause: CauseCode, message: string): CauseCode {
   return cause === "unknown" && isUsageLimitDiagnostic(message) ? "usage_limit" : cause;
 }
 
-export const GOOGLE_TIMED_QUOTA = /\b(?:individual|third-party) quota reached\b[\s\S]{0,200}?\bresets? in \d/iu;
+export const GOOGLE_TIMED_QUOTA =
+  /\b(?:individual|third-party) quota reached\b[\s\S]{0,200}?\bresets? in \d|\b\d+-hour (?:third-party )?usage limit reached\b|\bYou have exhausted your quota on this model\b/iu;
 
 const CLAUDE_SPEND_CAP_AT_PLAN_LIMIT =
   /\bhit your (?:[\w'’-]+ ){0,2}spend limit\b[^\n]{0,400}?· your (?:[\w-]+ ){0,3}limit resets\b/iu;
@@ -353,11 +354,15 @@ export function isImageUnreadableDiagnostic(message: string): boolean {
   return /\bUnable to process input image\b/iu.test(message);
 }
 
+export function isRefusedPromptPicture(message: string): boolean {
+  return /\bInvalid prompt: prompt\[\d+\]: image: /u.test(message);
+}
+
 export function isMediaUnreadableDiagnostic(message: string): boolean {
   return /\bUnable to process input: the file or media data is empty, corrupted, or malformed\b/iu.test(message);
 }
 
-export const GEMINI_INVALID_ARGUMENT = /\bRequest contains an invalid argument\b/iu;
+export const GEMINI_INVALID_ARGUMENT = /\bRequest contains an invalid argument\b|\bmissing a `?thought_signature\b/iu;
 
 export const GEMINI_UNREADABLE_HISTORY = /\bcontains invalid UTF-8\b|\bdoes not match to a display_name\b/u;
 
@@ -365,10 +370,36 @@ export const GEMINI_INVALID_CREDENTIALS = /\bRequest had invalid authentication 
 
 export const GEMINI_LICENSE_REFUSED = /\b(?:do(?:es)? not|don't) have a valid license\b/iu;
 
-export function isGeminiLicenseRefusal(provider: string | undefined, message: string): boolean {
+function isGeminiLicenseRefusal(provider: string | undefined, message: string): boolean {
   if (provider !== "antigravity") return false;
   const shownRefusal = sourceText("error.provider.antigravityLicenseRefused", { detail: "" }).trimEnd();
   return GEMINI_LICENSE_REFUSED.test(message) || message.startsWith(shownRefusal);
+}
+
+export const GEMINI_ACCOUNT_DISABLED = /\bhas been disabled in this account for violation of Terms of Service\b/iu;
+
+const GEMINI_APPEAL_LINK =
+  /\bSubmit Appeal: (https:\/\/(?:(?:[\w-]+\.)*google(?:\.com)?|forms\.gle)\/[^\s<>"'`)\]}\\]+)/u;
+const GEMINI_APPEAL_PAGE = "https://antigravity.google.com/appeal";
+
+export function geminiAppealLink(text: string): string {
+  return (
+    sourceTextValues(text, "error.provider.geminiAccountDisabled")?.link ??
+    GEMINI_APPEAL_LINK.exec(text)?.[1]?.replace(/[.,;:]+$/u, "") ??
+    GEMINI_APPEAL_PAGE
+  );
+}
+
+export function isGeminiAccountDisabled(provider: string | undefined, message: string): boolean {
+  return (
+    provider === "antigravity" &&
+    (GEMINI_ACCOUNT_DISABLED.test(message) ||
+      sourceTextValues(message, "error.provider.geminiAccountDisabled") !== null)
+  );
+}
+
+export function isLastingGeminiRefusal(provider: string | undefined, message: string): boolean {
+  return isGeminiLicenseRefusal(provider, message) || isGeminiAccountDisabled(provider, message);
 }
 
 const IMAGE_COUNT_LIMIT =

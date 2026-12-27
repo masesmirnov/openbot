@@ -54,7 +54,7 @@ export const messages = {
   "channel.conversation.askSomeoneElse": "Başkasına sor",
   "channel.conversation.waitWork": "Bekliyor - {name}, mevcut işi bitince başlayacak",
   "channel.conversation.waitStart": "Bekliyor - {name} henüz başlamadı",
-  "channel.conversation.waitRestart": "Bekliyor - {name}, yeniden başladıktan sonra başlayacak",
+  "channel.conversation.waitRestart": "Bekliyor - {name}, çalışan görevler bitince yeniden başlatılır",
   "channel.conversation.waitServerBusy":
     "Bekliyor - {name}, bu bilgisayar bir mesaj dizisi daha çalıştırabildiğinde başlayacak",
   "channel.conversation.waitOneTurn": "Bekliyor - {name} sağlayıcısı aynı anda tek tur çalıştırır",
@@ -67,7 +67,7 @@ export const messages = {
   "channel.conversation.waitReasonBrowser": "Önce {holder} tarayıcıyı kullanıyor",
   "channel.conversation.waitReasonWork": "Mevcut işi bitince başlayacak",
   "channel.conversation.waitReasonStart": "Henüz başlamadı",
-  "channel.conversation.waitReasonRestart": "Yeniden başladıktan sonra başlayacak",
+  "channel.conversation.waitReasonRestart": "Çalışan görevler bitince yeniden başlatılır",
   "channel.conversation.waitReasonServerBusy": "Bu bilgisayar bir mesaj dizisi daha çalıştırabildiğinde başlayacak",
   "channel.conversation.waitReasonOneTurn": "Sağlayıcısı aynı anda tek tur çalıştırır",
   "channel.conversation.waitReasonLimit": "Kullanım sınırına ulaştı",
@@ -111,7 +111,7 @@ export const messages = {
   "channel.settings.deleteHistory.button": "Sil",
   "channel.settings.deleteHistory.confirmTitle": "{name} geçmişi silinsin mi?",
   "channel.settings.deleteHistory.confirmDescription":
-    "Bu kanalın tüm mesajları ve dosyaları OpenBot'tan silinir ve üyeler onları unutur. Bu işlem geri alınamaz. Üyeler, talimatlar, anılar, rutinler ve görevler değişmez.",
+    "Bu kanalın tüm mesajları ve dosyaları OpenBot'tan silinir ve üyeler onları unutur. Bu işlem geri alınamaz. Üyeler, talimatlar, anılar, rutinler ve görevler değişmez. OpenBot, CLI sağlayıcısının sakladığı geçmişi de siler. Bir kısmı kalabilir: Codex sohbetlerini yalnızca arşivler, bazı sağlayıcılar kendi geçmişini silemez ve eski sürümlü bir sunucu bu geçmişi saklar.",
   "channel.settings.deleteHistory.confirm": "Geçmişi sil",
   "channel.settings.deleteHistory.failed": "Geçmiş silinemedi.",
   "channel.settings.routines": "Rutinler",

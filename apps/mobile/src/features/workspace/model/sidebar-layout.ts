@@ -28,19 +28,6 @@ export type MobileSidebarItem =
 
 type MobileChatItem = Extract<MobileSidebarItem, { kind: "agent" | "channel" }>;
 
-export type MobileChatOrder = "manual" | "recent" | "unread-group" | "unread-first";
-
-export const MOBILE_CHAT_ORDERS = [
-  "manual",
-  "recent",
-  "unread-group",
-  "unread-first",
-] as const satisfies readonly MobileChatOrder[];
-
-export function mobileChatOrderSortsSections(order: MobileChatOrder): boolean {
-  return order === "recent" || order === "unread-first";
-}
-
 function chatActivity(chat: MobileChatItem): number {
   const at = chat.kind === "agent" ? chat.agent.updatedAt : (chat.channel.lastMessage?.at ?? chat.channel.createdAt);
   const time = at ? Date.parse(at) : Number.NaN;
@@ -73,7 +60,6 @@ export function mobileSidebarItems(
   layout: SidebarLayoutSnapshot | null,
   agents: MobileAgent[],
   channels: ChannelSummary[],
-  collapsedSectionIds: ReadonlySet<string> = new Set(),
   t: MobileTranslate = currentText().t,
   order: {
     recent?: boolean;
@@ -109,7 +95,6 @@ export function mobileSidebarItems(
   const parents = sidebarFolderParents(layout);
   return layout.order.flatMap((id) => {
     const ancestorIds = sidebarFolderAncestors(parents, id);
-    if (ancestorIds.some((ancestorId) => collapsedSectionIds.has(ancestorId))) return [];
     const all = groups.get(id) ?? [];
     const group = aside ? all.filter((chat) => !aside.has(chat.id)) : all;
     const custom = names.has(id);
@@ -131,7 +116,7 @@ export function mobileSidebarItems(
         custom,
         empty: all.length === 0 && ![...parents.values()].includes(id),
       },
-      ...(collapsedSectionIds.has(id) ? [] : group),
+      ...group,
     ];
   });
 }

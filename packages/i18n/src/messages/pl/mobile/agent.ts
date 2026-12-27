@@ -314,9 +314,18 @@ export const messages = {
   "mobile.agent.record.lateMonthDay": "Miesiące bez dnia {day} są pomijane.",
   "mobile.agent.record.cronHint":
     "Pięć pól: minuta, godzina, dzień miesiąca, miesiąc i dzień tygodnia. Na przykład 0 9 * * 1-5 oznacza uruchomienie o 9:00 w dni robocze.",
-  "mobile.agent.record.intervalMinutes": "Co {amount} min",
-  "mobile.agent.record.intervalHours": "Co {amount} godz.",
-  "mobile.agent.record.intervalDays": "Co {amount} dni",
+  "mobile.agent.record.intervalMinutes": {
+    one: "Co minutę",
+    other: "Co {count} min",
+  },
+  "mobile.agent.record.intervalHours": {
+    one: "Co godzinę",
+    other: "Co {count} godz.",
+  },
+  "mobile.agent.record.intervalDays": {
+    one: "Codziennie",
+    other: "Co {count} dni",
+  },
   "mobile.agent.record.intervalFirstRun": "Pierwsze uruchomienie: {start}",
   "mobile.agent.record.intervalStarted": "Start: {start}",
   "mobile.agent.record.problem.invalidDate": "Ten miesiąc nie ma takiego dnia.",
@@ -418,7 +427,7 @@ export const messages = {
     "Tryb Turbo jest włączony na tym hoście, więc każdy agent zatwierdza automatycznie.",
   "mobile.agent.access.workspaceNote": "Agent pracuje w swoim obszarze roboczym i w folderze współdzielonym na hoście.",
   "mobile.agent.access.askNote":
-    "Agent pyta cię, zanim użyje narzędzia OpenBot lub opublikuje witrynę, oraz gdy jego dostawca prosi o zgodę.",
+    "Agent pyta cię przed ważnymi działaniami, takimi jak publikacja witryny, oraz gdy jego dostawca prosi o zgodę.",
   "mobile.agent.access.fullNote": "Agent działa bez pytania, z wyjątkiem pytań, które ci zadaje.",
   "mobile.agent.access.fullTitle": "Dać temu agentowi pełny dostęp?",
   "mobile.agent.access.askTitle": "Pozwolić temu agentowi pracować poza obszarem roboczym?",
@@ -640,7 +649,9 @@ export const messages = {
   "mobile.agent.usage.tokenCount": "Tokeny: {tokens}",
   "mobile.agent.usage.noDailyCost": "Brak dziennych szacunków kosztów w tym zakresie.",
   "mobile.agent.usage.noDailyTokens": "Brak zapisanego dziennego użycia tokenów w tym zakresie.",
-  "mobile.agent.usage.selectedDay": "{date} · tokeny: {tokens} · {cost} · sesje: {sessions}",
+  "mobile.agent.usage.selectedDay": {
+    other: "{date} · tokeny: {tokens} · {cost} · sesje: {sessions}",
+  },
   "mobile.agent.usage.selectDay": "Wybierz dzień, aby zobaczyć jego sumy.",
   "mobile.agent.usage.tryOtherRange": "Wybierz inny zakres dat, aby zobaczyć wcześniejszą aktywność.",
   "mobile.agent.usage.activity": "Aktywność",
@@ -918,7 +929,7 @@ export const messages = {
     "Wiadomości tego czatu znikają, a agent o nich zapomina. Jego konfiguracja zostaje.",
   "mobile.agent.deleteHistory.confirmTitle": "Usunąć historię czatu z {name}?",
   "mobile.agent.deleteHistory.confirmBody":
-    "Wszystkie wiadomości i pliki tego czatu znikną z OpenBot, a agent o nich zapomni. Nie można tego cofnąć. Wątki poboczne, instrukcje, model, narzędzia, wspomnienia, przestrzeń robocza i przeglądarka się nie zmienią.",
+    "Wszystkie wiadomości i pliki tego czatu znikną z OpenBot, a agent o nich zapomni. Nie można tego cofnąć. Wątki poboczne, instrukcje, model, narzędzia, wspomnienia, przestrzeń robocza i przeglądarka się nie zmienią. OpenBot usuwa też historię przechowywaną przez dostawcę CLI. Część może zostać: Codex tylko archiwizuje swoje czaty, niektórzy dostawcy nie mogą usunąć swojej historii, a serwer ze starszą wersją ją zachowuje.",
   "mobile.agent.deleteHistory.confirm": "Usuń historię",
   "mobile.agent.deleteHistory.failed": "Nie udało się usunąć historii",
   "mobile.agent.deleteHistory.failedBody": "Host nie mógł usunąć historii.",

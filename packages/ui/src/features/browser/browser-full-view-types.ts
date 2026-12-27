@@ -4,15 +4,13 @@ import type {
   BrowserTab,
   BrowserTabAgent,
   BrowserTabLabel,
+  BrowserWindowHistoryEntry,
 } from "@openbot/contracts/ipc";
 import type { AppTranslate } from "@openbot/i18n";
 import type { JSX } from "@solidjs/web";
 import type { BrowserViewRuntime } from "./BrowserLiveView";
 import type { BrowserPageMenu } from "./browser-page-cover";
-import type { BrowserHistoryEntry } from "./browser-suggestions";
 import type { BrowserShortcutPlatform } from "./browser-view-shortcuts";
-
-export type { BrowserTabLabel } from "@openbot/contracts/ipc";
 
 export interface BrowserTeachBarProps {
   agentName: string;
@@ -35,7 +33,7 @@ export interface BrowserFullViewProps {
   onOpenFullView?: (() => void) | undefined;
   tabs: readonly BrowserTab[];
   activeTab: BrowserTab | undefined;
-  history: readonly BrowserHistoryEntry[];
+  history: readonly BrowserWindowHistoryEntry[];
   canReopen: boolean;
   controlForTab: (tab: BrowserTab) => BrowserControlSession | undefined;
   controllerForTab: (tab: BrowserTab) => BrowserTabAgent | undefined;
@@ -63,7 +61,6 @@ export interface BrowserFullViewProps {
   pageShownElsewhere?: BrowserPageShownElsewhere | undefined;
   canCloseTabs?: boolean;
   canEnterPip?: boolean;
-  canOpenWindow?: boolean;
   detached?: boolean;
   onBack: () => void;
   onEnterPip: () => void;

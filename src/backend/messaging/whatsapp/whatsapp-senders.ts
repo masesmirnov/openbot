@@ -28,7 +28,7 @@ export function senderDecision(rules: WhatsAppSenderRules, facts: SenderFacts): 
   if (facts.isSelfChat) return { type: "allow" };
   const allowedGroup = facts.isGroup && rules.groups.has(facts.chatJid);
   const allowedContact = !facts.isGroup && facts.contactNumber !== null && allowsContact(rules, facts.contactNumber);
-  if (facts.fromMe) return allowedGroup || allowedContact ? { type: "save" } : { type: "ignore" };
+  if (facts.fromMe && !allowedGroup) return allowedContact ? { type: "save" } : { type: "ignore" };
   if (facts.isGroup) {
     if (!allowedGroup) return { type: "ignore" };
     return rules.readOnly.has(facts.chatJid) ? { type: "save" } : { type: "allow" };
@@ -109,6 +109,10 @@ export class WhatsAppPairingRequests {
     };
     this.#requests.set(workspaceId, [...live, request]);
     return { code: request.code, created: true };
+  }
+
+  find(workspaceId: string, code: string): WhatsAppPairingRequest | null {
+    return this.list(workspaceId).find((request) => request.code === code) ?? null;
   }
 
   take(workspaceId: string, code: string): WhatsAppPairingRequest | null {

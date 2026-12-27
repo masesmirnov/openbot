@@ -35,18 +35,18 @@ import { z } from "zod";
 import { AgentSettingsRefused } from "../agent/agent-settings-refused";
 import type { ConversationRuntime } from "../agent/conversation-runtime";
 import {
+  callMessageId,
   type OpenThreadNote,
-  responseAttachmentMessageId,
   type ShownReport,
   TASK_HOLD_REASON,
   TASK_REPORT_CUT_MARK,
   type TaskReportState,
-  visualReplyMessageId,
 } from "../agent/delivery-content";
 import type { TaskLanes } from "../agent/drain-scheduler";
+import { MAIN_CHAT_TASK_ID } from "../agent/history-tools";
 import { isMcpTaskSender } from "../agent/mcp-task-access";
+import { type OpenBotToolResponse, openBotToolFailure, openBotToolResult } from "../agent/openbot-tool-result";
 import { profileToolErrorMessage } from "../agent/profile-tools";
-import { type OpenBotToolResponse, openBotToolFailure, openBotToolResult } from "../agent/routine-tools";
 import type { ThreadModels } from "../agent/thread-models";
 import {
   type AgentThreadBranchInput,
@@ -152,6 +152,7 @@ export const archiveThreadsToolSchema = z.strictObject({
 
 export interface ThreadWork extends Pick<AgentTask, "state" | "outcome" | "hold"> {
   waitingAgentMessages: number;
+  openWork: string | null;
 }
 
 export interface ShownTaskReport {
@@ -178,6 +179,7 @@ export interface AgentTasksHooks {
   backgroundWork(agentId: string, threadId: string): boolean;
   waitsForUser(agentId: string, threadId: string): boolean;
   activeRoutineIds(agentId: string): ReadonlySet<string>;
+  awaitsChannelResult?: (agentId: string, taskId: string) => boolean;
   archived(agentId: string, tasks: readonly AgentThreadRecord[]): Effect.Effect<void>;
   turnAnswer(agentId: string, threadId: string, turnId: string): string | null;
   closeTask(agentId: string, taskId: string): Effect.Effect<void, unknown>;
@@ -488,16 +490,23 @@ export class AgentTasks implements TaskLanes {
     const task = this.#store.task(taskId);
     if (!task || task.agentId !== agentId || task.closedAt !== null || !this.#unopenedRoutine(task)) return;
     if (this.#store.threadIdsWithUserMessages([task.threadId]).has(task.threadId)) return;
-    if (!this.#finished(task) || this.#mailbox.openRequestsHeldByTask(agentId, taskId).length) {
+    const waitsForUser = this.#hooks.waitsForUser(agentId, task.threadId);
+    if (waitsForUser || !this.#finished(task) || this.#owesTeammate(task)) {
       this.#pendingRoutineArchives.set(taskId, {
         agentId,
         threadId: task.threadId,
-        background: this.#hooks.backgroundWork(agentId, task.threadId),
+        background: waitsForUser || this.#hooks.backgroundWork(agentId, task.threadId),
       });
       return;
     }
     this.close(task);
     this.#hooks.fork(this.#hooks.archived(agentId, [task]));
+  }
+
+  keepOpenForAnswer(agentId: string, taskId: string): void {
+    this.#pendingRoutineArchives.delete(taskId);
+    const task = this.#store.task(taskId);
+    if (task?.agentId === agentId && task.routineId !== null) this.#openWithRoom(agentId, task);
   }
 
   workflowThreadOf(agentId: string, workflowId: string): AgentThreadRecord | null {
@@ -542,7 +551,8 @@ export class AgentTasks implements TaskLanes {
         (task) =>
           task.workflowId !== null &&
           this.#finished(task) &&
-          this.#mailbox.openRequestsHeldByTask(task.agentId, task.taskId).length === 0,
+          !this.#hooks.waitsForUser(task.agentId, task.threadId) &&
+          !this.#owesTeammate(task),
       )
       .sort((left, right) => left.updatedAt.localeCompare(right.updatedAt))
       .slice(0, placesToFree);
@@ -691,7 +701,7 @@ export class AgentTasks implements TaskLanes {
         if (files.has(attachment.id)) continue;
         const file = yield* this.#mailbox.resolveAttachment(attachment.id);
         if (!file) continue;
-        const copy = yield* this.#mailbox.stageGeneratedCopy({
+        const copy = yield* this.#mailbox.stageGenerated({
           sourcePath: file.path,
           name: file.name,
           mimeType: file.mimeType,
@@ -802,14 +812,44 @@ export class AgentTasks implements TaskLanes {
   }
 
   #idle(task: AgentThreadRecord): boolean {
-    return (
-      !this.#hooks.sideSessionActive?.(task.taskId) &&
-      this.#finished(task) &&
-      !this.#hooks.backgroundWork(task.agentId, task.threadId) &&
-      !this.#mailbox.taskAwaitsTeammate(task.agentId, task.taskId) &&
-      this.#mailbox.openRequestsHeldByTask(task.agentId, task.taskId).length === 0 &&
-      !this.#hooks.waitsForUser(task.agentId, task.threadId)
-    );
+    return this.#openWork(task) === null;
+  }
+
+  #openWork(task: AgentThreadRecord): string | null {
+    const { agentId, taskId, threadId } = task;
+    if (this.#hooks.sideSessionActive?.(taskId)) return "is in a live meeting";
+    if (this.#hooks.waitsForUser(agentId, threadId)) return "waits for an answer from the user";
+    if (this.#mailbox.taskAwaitsTeammate(agentId, taskId))
+      return `waits for a reply from ${this.#awaitedTeammates(agentId, taskId)}`;
+    if (this.#hooks.backgroundWork(agentId, threadId)) return "has background work that still runs";
+    if (!this.#finished(task)) return "still works, or has a message that waits to start";
+    if (this.#owesTeammate(task)) return "still owes a teammate an answer";
+    return null;
+  }
+
+  #awaitedTeammates(agentId: string, taskId: string): string {
+    const teammateIds = this.#mailbox
+      .awaitedThreadRequests()
+      .flatMap((request) =>
+        request.senderAgentId === agentId && request.taskId === taskId ? [request.recipientAgentId] : [],
+      );
+    return [...new Set(teammateIds)].map((id) => this.#hooks.agent(id)?.name ?? id).join(", ");
+  }
+
+  whyNotArchivable(agentId: string, taskIds: readonly string[]): string {
+    const idsByReason = new Map<string, string[]>();
+    for (const taskId of new Set(taskIds)) {
+      const reason = this.#whyNotArchivable(agentId, taskId);
+      if (reason !== null) idsByReason.set(reason, [...(idsByReason.get(reason) ?? []), taskId]);
+    }
+    return [...idsByReason].map(([reason, ids]) => `${ids.join(", ")}: ${reason}.`).join(" ");
+  }
+
+  #whyNotArchivable(agentId: string, taskId: string): string | null {
+    if (taskId === MAIN_CHAT_TASK_ID) return "your main chat, which cannot be archived";
+    const task = this.#store.task(taskId);
+    if (task?.agentId !== agentId) return "not one of your threads, use a taskId from history_search";
+    return task.closedAt === null ? this.#openWork(task) : "already archived";
   }
 
   idleThreads(agentId: string, taskIds: readonly string[]): AgentThreadRecord[] {
@@ -1229,7 +1269,12 @@ export class AgentTasks implements TaskLanes {
     taskId: string,
   ): Effect.fn.Return<OpenBotToolResponse> {
     const task = this.#startedBy(caller.agentId, taskId);
-    if (!task) return openBotToolFailure(sourceText("error.backend.taskNotFound"));
+    if (!task)
+      return openBotToolFailure(
+        this.has(caller.agentId, taskId)
+          ? "close_task closes only a task that you started. For this thread, use archive_threads when the user asks."
+          : sourceText("error.backend.taskNotFound"),
+      );
     if (task.closedAt === null || !this.#finished(task) || this.#hooks.backgroundWork(task.agentId, task.threadId)) {
       const closed = yield* this.#hooks.closeTask(caller.agentId, task.taskId).pipe(
         Effect.as(true),
@@ -1326,7 +1371,8 @@ export class AgentTasks implements TaskLanes {
         eligible(task) &&
         !this.#hooks.sideSessionActive?.(task.taskId) &&
         this.#finished(task) &&
-        this.#mailbox.openRequestsHeldByTask(task.agentId, task.taskId).length === 0,
+        !this.#hooks.waitsForUser(task.agentId, task.threadId) &&
+        !this.#owesTeammate(task),
     );
     const userWrittenThreadIds = this.#store.threadIdsWithUserMessages(idleStartedTasks.map((task) => task.threadId));
     return idleStartedTasks
@@ -1399,10 +1445,20 @@ export class AgentTasks implements TaskLanes {
   }
 
   #requestsLeft(task: AgentThreadRecord): string[] {
-    return this.#mailbox.requestsLeftByTask(task.agentId, task.taskId).filter((requestId) => {
-      const requesterId = this.#mailbox.requestSenderAgentId(requestId);
-      return requesterId !== null && this.#hooks.agent(requesterId) !== undefined;
-    });
+    return this.#mailbox
+      .requestsLeftByTask(task.agentId, task.taskId)
+      .filter((requestId) => this.#requesterExists(requestId));
+  }
+
+  #owesTeammate(task: AgentThreadRecord): boolean {
+    return this.#mailbox
+      .openRequestsHeldByTask(task.agentId, task.taskId)
+      .some((requestId) => this.#requesterExists(requestId));
+  }
+
+  #requesterExists(requestId: string): boolean {
+    const requesterId = this.#mailbox.requestSenderAgentId(requestId);
+    return requesterId !== null && this.#hooks.agent(requesterId) !== undefined;
   }
 
   changed(agentId: string): void {
@@ -1446,7 +1502,7 @@ export class AgentTasks implements TaskLanes {
   }
 
   #stepShown(taskId: string, event: Extract<AgentEvent, { type: "turn-progress" }>): void {
-    const { agentId, threadId, turnId, running, error } = event;
+    const { agentId, threadId, turnId, running, error, callId } = event;
     const detail = event.detail.slice(0, INPUT_LIMITS.agentTaskProgress);
     if (!detail.trim()) return;
     const counted = this.#steps.get(taskId);
@@ -1462,6 +1518,7 @@ export class AgentTasks implements TaskLanes {
       detail,
       ...(running ? { running } : {}),
       ...(error ? { error } : {}),
+      ...(callId ? { callId } : {}),
     });
   }
 
@@ -1605,7 +1662,7 @@ export class AgentTasks implements TaskLanes {
     const answerShown = direct && mainThreadId !== null;
     if (answerShown) {
       const shownAnswer = withChatPageLinks(answer, (pageId) =>
-        visualReplyMessageId(mainThreadId, task.threadId, pageId),
+        callMessageId("visual-reply", mainThreadId, task.threadId, pageId),
       );
       const createdAt = this.#showReport(task, mainThreadId, event.turnId, shownId, shownAnswer);
       if (createdAt !== null)
@@ -1735,6 +1792,7 @@ export class AgentTasks implements TaskLanes {
       outcome,
       hold,
       waitingAgentMessages: (queue ?? []).filter(({ sender }) => sender.kind === "agent").length,
+      openWork: task.closedAt === null ? this.#openWork(task) : null,
     };
   }
 
@@ -1868,7 +1926,7 @@ export class AgentTasks implements TaskLanes {
             allShown = false;
             continue;
           }
-          const copy = yield* this.#mailbox.stageGeneratedCopy({
+          const copy = yield* this.#mailbox.stageGenerated({
             sourcePath: file.path,
             name: file.name,
             mimeType: file.mimeType,
@@ -1939,7 +1997,8 @@ export class AgentTasks implements TaskLanes {
       !this.#mailbox.taskBusy(task.agentId, task.taskId) &&
       (task.routineId === null ||
         (!this.#hooks.backgroundWork(task.agentId, task.threadId) &&
-          !this.#mailbox.taskAwaitsTeammate(task.agentId, task.taskId)))
+          !this.#mailbox.taskAwaitsTeammate(task.agentId, task.taskId) &&
+          !this.#hooks.awaitsChannelResult?.(task.agentId, task.taskId)))
     );
   }
 
@@ -2015,9 +2074,8 @@ export class AgentTasks implements TaskLanes {
 }
 
 function resultCopyId(chatThreadId: string, taskThreadId: string, result: ConversationMessage): string {
-  return chatVisualReply(result)
-    ? visualReplyMessageId(chatThreadId, taskThreadId, result.id)
-    : responseAttachmentMessageId(chatThreadId, taskThreadId, result.id);
+  const prefix = chatVisualReply(result) ? "visual-reply" : "agent-attachments";
+  return callMessageId(prefix, chatThreadId, taskThreadId, result.id);
 }
 
 function runResults(messages: readonly ConversationMessage[]): { results: ConversationMessage[]; complete: boolean } {
@@ -2148,12 +2206,12 @@ export function publicHold(reason: string | null): AgentTaskHold | null {
       return null;
     case "task-limit":
       return "task-limit";
-    case "agent-client-changing":
     case "provider-cli-replaced":
     case "endpoint-reload":
       return "agent-restarting";
     case "usage-limit":
       return "usage-limit";
+    case "agent-client-changing":
     case "provider-failover":
       return "agent-busy";
     case "machine":

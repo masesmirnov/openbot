@@ -9,7 +9,7 @@ import { z } from "zod";
 import type { DynamicToolResult } from "../protocol";
 import { type GameBuildHost, gameProject } from "./game-build";
 import { readFile } from "./game-source-files";
-import { openBotToolFailure } from "./routine-tools";
+import { openBotToolFailure } from "./openbot-tool-result";
 
 const key = z.string().regex(/^(?:[a-zA-Z0-9]|Arrow(?:Left|Right|Up|Down)|Space|Enter|Escape|Shift)$/u);
 const position = z.number().int().nonnegative();

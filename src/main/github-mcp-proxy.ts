@@ -30,6 +30,7 @@ import { GITHUB_TEXT_PAGES_HEADER } from "../backend/mcp-provider-shapes";
 import type { GitHubFetch } from "./github-device-flow";
 import { GitHubOperationError, githubCall, toGitHubOperationError } from "./github-effects";
 import {
+  failed,
   GITHUB_PAGE_TOOL,
   GITHUB_RESULT_BYTES,
   GitHubMcpResults,
@@ -300,12 +301,8 @@ export class GitHubMcpProxy {
             ),
           );
           if (access.revoked) return accessChangedResult();
-          if (result === null) return unreachableToolResult();
-          if (!isToolResult(result))
-            return {
-              isError: true,
-              content: [{ type: "text", text: "GitHub returned an unsupported reply. Do not repeat a write." }],
-            };
+          if (result === null) return failed(GITHUB_TOOL_SERVER_UNREACHABLE);
+          if (!isToolResult(result)) return failed("GitHub returned an unsupported reply. Do not repeat a write.");
           if (params.name === "create_repository") addRepositoryCreationHint(result);
           if (owner && isSingleSignOnRefused(result)) {
             this.#revokePages(access.user, owner, null);
@@ -552,15 +549,8 @@ function logUnreachable(error: unknown): void {
   });
 }
 
-function unreachableToolResult(): Awaited<ReturnType<Client["callTool"]>> {
-  return { isError: true, content: [{ type: "text", text: GITHUB_TOOL_SERVER_UNREACHABLE }] };
-}
-
 function accessChangedResult(): CallToolResult {
-  return {
-    isError: true,
-    content: [{ type: "text", text: "GitHub access changed. The reply is unavailable. Do not repeat a write." }],
-  };
+  return failed("GitHub access changed. The reply is unavailable. Do not repeat a write.");
 }
 
 function addHint(result: Awaited<ReturnType<Client["callTool"]>>, hint: string): void {
@@ -575,10 +565,7 @@ function accessFailure(result: CallToolResult, hint: string): CallToolResult {
   }
   const guidance = safeGitHubResult({ isError: true, content: result.content.slice(0, 1) });
   if (Buffer.byteLength(JSON.stringify(guidance)) <= GITHUB_RESULT_BYTES) return guidance;
-  return {
-    isError: true,
-    content: [{ type: "text", text: "GitHub refused access. Check the repository and sign-in." }],
-  };
+  return failed("GitHub refused access. Check the repository and sign-in.");
 }
 
 function isToolResult(result: Awaited<ReturnType<Client["callTool"]>>): result is CallToolResult {

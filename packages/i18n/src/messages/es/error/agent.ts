@@ -12,7 +12,7 @@ export const messages = {
   "error.agent.toolRequestInvalid":
     "Los argumentos de descubrimiento de herramientas no son válidos. Usa el esquema declarado y un nombre de herramienta cualificado original.",
   "error.agent.mcpTaskToolsOff":
-    "La herramienta no se ejecutó. Las herramientas de OpenBot están desactivadas en una tarea que envió otro servidor o una app. Solo funciona la delegación, cuando el acceso del remitente la permite. No pruebes otras herramientas de OpenBot en esta tarea. Da tu respuesta como texto. Si una herramienta del servidor que envió la tarea acepta archivos, puedes enviar archivos con ella.",
+    "La herramienta no se ejecutó. Las herramientas de OpenBot están desactivadas en una tarea que envió otro servidor o una app. Solo funciona la delegación, cuando el acceso del remitente la permite. No pruebes otras herramientas de OpenBot en esta tarea. Da tu respuesta como texto.",
   "error.agent.toolCallArgumentsNotObject":
     "La herramienta no se ejecutó. En tool_call, arguments debe ser un objeto JSON, no texto. Envía la llamada de nuevo con arguments como objeto.",
   "error.agent.toolCallDiscoveryTool":
@@ -55,6 +55,8 @@ export const messages = {
   "error.agent.instructionsReadFailed": "No se pudo leer el archivo de instrucciones.",
   "error.agent.instructionsSaveFailed": "No se pudo guardar el archivo de instrucciones.",
   "error.agent.profileGenerationBusy": "La generación de perfiles está ocupada. Inténtalo de nuevo en breve.",
+  "error.agent.routineHiddenText":
+    "Esta rutina tiene partes que los scripts no pueden ver, como direcciones de correo o claves, y el cambio las borraría. Envía el texto con los valores reales o cambia la rutina en OpenBot.",
   "error.agent.instructionsChanged":
     "El agente cambió el archivo de instrucciones. Tu último cambio no se guardó. Vuelve a hacerlo.",
   "error.agent.initialMessageRequired": "Se requiere un mensaje inicial.",
@@ -192,6 +194,10 @@ export const messages = {
     "Otro programa todavía usa la carpeta de este agente, por ejemplo un programa que inició el agente. Cierra ese programa o reinicia el ordenador en el que funciona este agente y vuelve a eliminar el agente.",
   "error.agent.deleteFolderNoPermission":
     "OpenBot no tiene permiso para quitar algunos archivos de la carpeta de este agente. Pide al administrador del ordenador en el que funciona este agente que los quite y vuelve a eliminar el agente.",
+  "error.agent.deletedFolderHeld":
+    "Otro programa todavía usa la carpeta de un agente eliminado. Cierra ese programa y OpenBot eliminará la carpeta automáticamente.",
+  "error.agent.deletedFolderRefused":
+    "Windows no permitió quitar algunos archivos de un agente eliminado. Cierra los programas que inició el agente o reinicia su ordenador, y OpenBot quitará los archivos automáticamente. Si quedan archivos en la carpeta Agents de OpenBot, pide al administrador que los quite.",
   "error.agent.deleteWhenFolderFree":
     "Otro trabajo en OpenBot todavía usa la carpeta de este agente. OpenBot elimina este agente cuando ese trabajo termine. Si OpenBot se cierra o se reinicia antes, vuelve a eliminar este agente.",
   "error.agent.duplicationBusy": "Este agente ya se está duplicando.",
@@ -231,6 +237,19 @@ export const messages = {
     "Ningún modelo de respaldo puede tomar el relevo: en Windows y Linux, los respaldos de este agente no funcionan con Solo espacio de trabajo. Cambia Acceso a Acceso completo en los ajustes del agente, añade un respaldo de Claude o ChatGPT, o espera al reinicio.",
   "error.agent.backupModelsProviderPaused":
     "Ningún modelo de respaldo puede tomar el relevo ahora: el proveedor de un modelo de respaldo no se inició varias veces seguidas. OpenBot intenta iniciarlo de nuevo. Cuando se inicie, envía tu mensaje otra vez. Si no se inicia, actualiza los proveedores o espera al reinicio.",
+  "error.agent.backupNoteAtLimit":
+    "{detail}\n\nNingún modelo de respaldo tomó el relevo: cada uno está en su límite o falló hace poco. Añade uno de otro proveedor en los ajustes del agente.",
+  "error.agent.backupNoteWorkspaceOnly":
+    "{detail}\n\nNingún modelo de respaldo tomó el relevo: un modelo de respaldo no funciona aquí con Solo espacio de trabajo. Añade uno de Claude o ChatGPT en los ajustes del agente.",
+  "error.agent.backupNoteProviderPaused":
+    "{detail}\n\nNingún modelo de respaldo tomó el relevo: el proveedor de un modelo de respaldo no se inició varias veces seguidas. OpenBot intenta iniciarlo de nuevo.",
+  "error.agent.backupNoteStarting":
+    "{detail}\n\nNingún modelo de respaldo tomó el relevo: el proveedor de un modelo de respaldo aún se estaba iniciando. Inténtalo de nuevo en un momento.",
+  "error.agent.backupNoteSignIn":
+    "{detail}\n\nNingún modelo de respaldo tomó el relevo: el proveedor de un modelo de respaldo necesita que inicies sesión. Inicia sesión en él e inténtalo de nuevo.",
+  "error.agent.backupNoteShort": "{detail}\n\nNingún modelo de respaldo estaba listo.",
+  "error.agent.backupNoteUnavailable":
+    "{detail}\n\nNingún modelo de respaldo tomó el relevo: ninguno está disponible ahora. Revisa Modelos de respaldo en los ajustes del agente.",
   "error.agent.taskLimitLocalOnly": "El límite de tareas solo se puede configurar en el equipo que ejecuta el agente.",
   "error.agent.localScriptsOff": "Este agente no permite scripts locales.",
   "error.agent.localScriptsRateLimited":
@@ -278,6 +297,8 @@ export const messages = {
   "error.agent.creditMediaNotSaved": "El archivo se creó, pero OpenBot no pudo guardarlo en el chat.",
   "error.agent.mcpToolDeclined":
     "El usuario no permitió esta llamada a la herramienta MCP. La herramienta no se ejecutó.",
+  "error.agent.mcpServerNotForAgent":
+    "La app {name} no está activada para este agente. El usuario puede elegir los agentes que pueden usarla en Marketplace, Apps, {name}, Agentes.",
   "error.agent.screenCaptureWindowMissing":
     "Esa ventana no está abierta ahora. Llama a list_capture_sources para obtener los ID de ventana actuales.",
   "error.agent.screenCaptureDisplayMissing":

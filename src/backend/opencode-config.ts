@@ -89,6 +89,7 @@ interface OpenCodeModelEntry {
   readonly limit?: { readonly context: number; readonly output: number };
   readonly variants?: Readonly<Record<string, { readonly reasoningEffort: string }>>;
   readonly modalities?: { readonly input: readonly string[]; readonly output: readonly string[] };
+  readonly interleaved?: { readonly field: "reasoning_content" };
   readonly provider?: { readonly npm: string };
 }
 
@@ -182,6 +183,19 @@ function usesResponsesApi(provider: CustomProviderConfig): boolean {
   );
 }
 
+const REASONING_CONTENT_REPLAY = { field: "reasoning_content" } as const;
+
+const IFM_MODEL_PREFIX = "ifm/";
+
+function isHttpsApiOn(baseUrl: string, domain: string): boolean {
+  const url = URL.parse(baseUrl);
+  return url?.protocol === "https:" && (url.hostname === domain || url.hostname.endsWith(`.${domain}`));
+}
+
+function requiresReasoningReplay(baseUrl: string, modelId: string): boolean {
+  return isHttpsApiOn(baseUrl, "ifm.ai") || modelId.toLowerCase().startsWith(IFM_MODEL_PREFIX);
+}
+
 function sendsEffortPerRequest(provider: CustomProviderConfig): boolean {
   return usesResponsesApi(provider) && URL.parse(provider.baseUrl)?.hostname !== "api.openai.com";
 }
@@ -210,6 +224,9 @@ function providerEntry(provider: CustomProviderConfig): OpenCodeProviderEntry {
         const key = customModelKey(provider.id, model.id);
         const entry = {
           ...modelEntry(model, model.reasoningEfforts ?? provider.endpointEfforts?.get(model.id)),
+          ...(npm === OPENCODE_COMPATIBLE_NPM && requiresReasoningReplay(provider.baseUrl, model.id)
+            ? { interleaved: REASONING_CONTENT_REPLAY }
+            : {}),
           provider: { npm },
         };
         return [key, key === model.id ? entry : { id: model.id, ...entry }];
@@ -262,15 +279,13 @@ function customProviderEntries(
 }
 
 export function isMistralApi(baseUrl: string): boolean {
-  const url = URL.parse(baseUrl);
-  return url?.protocol === "https:" && (url.hostname === "mistral.ai" || url.hostname.endsWith(".mistral.ai"));
+  return isHttpsApiOn(baseUrl, "mistral.ai");
 }
 
 const OPENCODE_MISTRAL_PACKAGE = "aisdk:@ai-sdk/mistral";
 
 function isGroqApi(baseUrl: string): boolean {
-  const url = URL.parse(baseUrl);
-  return url?.protocol === "https:" && (url.hostname === "groq.com" || url.hostname.endsWith(".groq.com"));
+  return isHttpsApiOn(baseUrl, "groq.com");
 }
 
 function nativeProviderCompatibility(provider: CustomProviderConfig): OpenCodeNativeProviderEntry["compatibility"] {

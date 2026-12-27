@@ -3,7 +3,7 @@ import type { AgentEvent, AgentWait, AgentWaitsSnapshot, RoutineRun } from "@ope
 import { sourceText } from "@openbot/i18n/source";
 import { redactText } from "@openbot/logging";
 import { z } from "zod";
-import { type OpenBotToolResponse, openBotToolFailure, openBotToolResult } from "../agent/routine-tools";
+import { type OpenBotToolResponse, openBotToolFailure, openBotToolResult } from "../agent/openbot-tool-result";
 import type { RunWaits } from "../agent-routine-store";
 import type { MailboxStore } from "../mailbox-store";
 import type { DynamicToolCallParams } from "../protocol";
@@ -14,6 +14,8 @@ export const CLOSE_WAIT_TOOL = "close_wait";
 export const LIST_WAITS_TOOL = "list_waits";
 
 const NEAR_LIMIT_MARGIN = 3;
+const ANSWER_DUE_NOTE =
+  "You closed a wait after you asked to end this turn without a message. Its request needs an answer: write the full result for the user now.";
 
 const waitOwnerSchema = z
   .string()
@@ -40,6 +42,7 @@ export interface AgentWaitsHooks {
   hasRoutine(agentId: string): boolean;
   requireKnownAgent(agentId: string): void;
   isSideThread(agentId: string, taskId: string): boolean;
+  wokenWaitClosed(agentId: string, turnId: string, wakeDeliveryId: string): "answer-due" | null;
 }
 
 export interface AgentWaitsOptions {
@@ -73,11 +76,14 @@ export class AgentWaits {
     return { agentId, waits: this.#store.list(agentId) };
   }
 
-  openInChat(agentId: string, isChat: (taskId: string | null) => boolean): boolean {
-    return this.#store.list(agentId).some((wait) => {
-      const taskId = this.#requestChatOf(wait);
-      return taskId !== undefined && isChat(taskId);
-    });
+  openInChat(agentId: string, isChat: (taskId: string | null) => boolean): AgentWait[] {
+    return this.#store
+      .list(agentId)
+      .filter(
+        ({ requestMessageId }) =>
+          this.#mailbox.getDelivery(requestMessageId) !== null &&
+          isChat(this.#mailbox.taskIdForDelivery(requestMessageId)),
+      );
   }
 
   servesDeliveries(agentId: string, deliveryIds: readonly string[]): boolean {
@@ -109,10 +115,10 @@ export class AgentWaits {
     this.#changed(agentId);
   }
 
-  sideThreadOfWait(agentId: string, waitId: string): string | null {
+  chatOfWait(agentId: string, waitId: string): string | null | undefined {
     const wait = this.#store.get(agentId, waitId);
-    if (!wait || (wait.wakeDeliveryId && this.#isPending(wait.wakeDeliveryId))) return null;
-    return this.#sideThreadOf(wait);
+    if (!wait || (wait.wakeDeliveryId && this.#isPending(wait.wakeDeliveryId))) return undefined;
+    return this.#requestChatOf(wait);
   }
 
   wakeForRun(
@@ -259,10 +265,17 @@ export class AgentWaits {
     const parsed = closeWaitToolSchema.safeParse(params.arguments);
     if (!parsed.success) return openBotToolFailure(z.prettifyError(parsed.error));
     const agentId = this.#waitOwner(parsed.data.agentId, caller);
+    const wakeDeliveryId = this.#store.get(agentId, parsed.data.waitId)?.wakeDeliveryId ?? null;
     if (!this.#store.delete(agentId, parsed.data.waitId))
       return openBotToolFailure(sourceText("error.backend.agentWaitGone"));
     this.#changed(agentId);
-    return openBotToolResult({ closed: parsed.data.waitId });
+    const answerDue =
+      wakeDeliveryId !== null &&
+      this.#hooks.wokenWaitClosed(caller.agentId, params.turnId, wakeDeliveryId) === "answer-due";
+    return openBotToolResult({
+      closed: parsed.data.waitId,
+      ...(answerDue ? { status: "shown", note: ANSWER_DUE_NOTE } : {}),
+    });
   }
 
   #listWaits(params: DynamicToolCallParams, caller: AgentWaitCaller): OpenBotToolResponse {
@@ -297,11 +310,6 @@ export class AgentWaits {
     const request = this.#mailbox.getDelivery(wait.requestMessageId)?.delivery;
     if (request?.sender.kind !== "agent" || request.sender.agentId === wait.agentId) return [];
     return this.#mailbox.userRequestsOfReply(wait.agentId, request.messageId).map((context) => context.delivery.id);
-  }
-
-  #sideThreadOf(wait: AgentWait): string | null {
-    const taskId = this.#mailbox.taskIdForDelivery(wait.requestMessageId);
-    return taskId !== null && this.#hooks.isSideThread(wait.agentId, taskId) ? taskId : null;
   }
 
   #wakesText(wait: AgentWait): string {

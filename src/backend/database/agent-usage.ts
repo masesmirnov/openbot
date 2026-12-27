@@ -535,12 +535,24 @@ export function noteThreadRun(
     ).run(provider, model, agentId, `message:${messageId}`);
 }
 
+function isCountedUsageMessage(message: ConversationMessage): boolean {
+  if (message.author !== "user" && message.author !== "assistant") return false;
+  if (
+    message.author === "assistant" &&
+    (message.status !== "completed" ||
+      (message.itemType && message.itemType !== "agentMessage" && message.itemType !== "final_answer"))
+  )
+    return false;
+  return true;
+}
+
 export function recordThreadUsageMessage(
   db: DatabaseSync,
   agent: { id: string; provider: string; model: string },
   threadId: string | null,
   message: ConversationMessage,
 ): void {
+  if (!isCountedUsageMessage(message)) return;
   const run = threadId === null ? undefined : threadRuns.get(db)?.get(threadId);
   if (run) {
     recordUsageMessage(db, agent.id, message, run.provider, run.model);
@@ -594,13 +606,6 @@ function recordUsageMessage(
   provider: string,
   model: string,
 ): void {
-  if (message.author !== "user" && message.author !== "assistant") return;
-  if (
-    message.author === "assistant" &&
-    (message.status !== "completed" ||
-      (message.itemType && message.itemType !== "agentMessage" && message.itemType !== "final_answer"))
-  )
-    return;
   cachedStatement(
     db,
     `INSERT OR IGNORE INTO agent_usage_activity

@@ -479,9 +479,6 @@ export const messages = {
   "settings.telemetryOff.confirm": "Nonaktifkan",
   "settings.tab.general.title": "Umum",
   "settings.tab.general.description": "Pilih cara kerja obrolan dan data yang dibagikan OpenBot.",
-  "settings.tab.agents.title": "Agen",
-  "settings.tab.agents.description":
-    "Pilih tindakan yang boleh dilakukan agen di komputer ini jika Anda tidak menetapkan izin khusus untuk agen tersebut.",
   "settings.tab.notifications.title": "Notifikasi",
   "settings.tab.notifications.description": "Pilih cara OpenBot memberi tahu Anda.",
   "settings.tab.voice.title": "Suara",
@@ -519,8 +516,6 @@ export const messages = {
   "settings.preferences.loadFailed": "Gagal memuat pengaturan Anda.",
   "settings.preferences.saveFailed": "Gagal menyimpan pengaturan ini. Coba lagi.",
   "settings.agentSelect.placeholder": "Pilih agen",
-  "settings.agentSelect.empty": "Tidak ada agen lokal",
-  "settings.agentSelect.label": "Instal di",
   "settings.disconnect.action": "Putuskan koneksi",
   "settings.disconnect.pending": "Memutuskan koneksi…",
   "settings.mobileConnect.phones.title": "Ponsel Anda",
@@ -682,7 +677,7 @@ export const messages = {
   },
   "settings.profile.deletion.sharedServers": {
     other:
-      "Anda memiliki {count} server yang digunakan orang lain. Keluarkan pengguna lain atau alihkan kepemilikan server.",
+      "Anda memiliki {count} server yang digunakan orang lain. Di setiap server, keluarkan pengguna lain di Pengaturan server > Anggota. Jika “Alihkan kepemilikan” muncul di sana, Anda juga dapat mengalihkan server itu ke pemilik baru.",
   },
   "settings.profile.deletion.openBilling": "Buka Tagihan",
   "settings.profile.deletion.action": "Hapus akun",
@@ -803,9 +798,6 @@ export const messages = {
   "settings.hostedSites.deleting": "Menghapus…",
   "settings.hostedSites.loadFailed": "Gagal memuat situs yang dihosting.",
   "settings.hostedSites.deleteFailed": "Gagal menghapus situs.",
-  "settings.hostedSites.reloadFailed": "Gagal memuat ulang situs yang dihosting.",
-  "settings.hostedServers.title": "Server Anda",
-  "settings.hostedServers.description": "Tiap server memiliki agen, file, dan rutinitas sendiri.",
   "settings.hostedServers.add": "Tambah server",
   "settings.hostedServers.planSpec": "{plan} · {vcpu} vCPU, memori {memory} GB, penyimpanan {disk} GB",
   "settings.hostedServers.creating": "Membuat…",
@@ -893,11 +885,11 @@ export const messages = {
   "settings.voice.language.modelLanguages":
     "Bahasa yang Anda gunakan saat berbicara. Model ini hanya mengenali bahasa berikut dan tidak mendeteksinya secara otomatis.",
   "settings.voice.language.parakeetChoose":
-    "Parakeet mendeteksi bahasa lisan secara otomatis. Jika bahasa yang ditulis salah, pilih bahasa Anda di sini. Dikte lalu menggunakan Whisper large-v3 turbo ({size}) dan teks baru muncul setelah Anda berhenti.",
+    "Parakeet mendeteksi bahasa lisan secara otomatis. Jika bahasa yang ditulis salah, pilih bahasa Anda di sini. Bahasa Inggris menggunakan Parakeet Unified EN ({englishSize}). Bahasa lain menggunakan Whisper large-v3 turbo ({size}), yang baru menampilkan teks setelah Anda berhenti.",
   "settings.voice.language.englishOnly":
     "Bark hanya mengenali bahasa Inggris. Untuk menetapkan bahasa, gunakan Whisper, Cohere, atau ElevenLabs.",
-  "settings.voice.language.parakeetUnifiedEnglishOnly":
-    "Parakeet Unified hanya mengenali bahasa Inggris. Untuk menetapkan bahasa, gunakan Whisper, Cohere, atau ElevenLabs.",
+  "settings.voice.language.parakeetEnglish":
+    "Parakeet Unified hanya mengenali bahasa Inggris. Pilihan otomatis menggunakan Parakeet TDT ({automaticSize}). Bahasa lain menggunakan Whisper large-v3 turbo ({size}), yang baru menampilkan teks setelah Anda berhenti.",
   "settings.voice.language.automatic": "Otomatis",
   "settings.voice.pause.title": "Jeda sebelum mengirim",
   "settings.voice.pause.description":
@@ -1094,6 +1086,8 @@ export const messages = {
   "settings.voice.model.results": "Hasil",
   "settings.voice.model.noMatches": "Tidak ada model yang cocok dengan pencarian.",
   "settings.voice.model.noSuggested": "Tidak ada model di sini yang menguasai semua bahasa Anda.",
+  "settings.voice.model.noneKnowsWell":
+    "Belum ada model di sini yang menguasai bahasa berikut dengan baik: {languages}.",
   "settings.voice.model.gradeHelp":
     "Nilai huruf menunjukkan perkiraan OpenBot tentang kemampuan model dalam tiap bahasa Anda, dari A (terbaik) hingga C. Jika Anda memilih 3 bahasa atau lebih, baris menampilkan nilai terendah. Tanda pisah berarti model tidak mendukung bahasa tersebut.",
   "settings.voice.model.parakeetUltra.description":

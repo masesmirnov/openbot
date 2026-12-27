@@ -11,7 +11,7 @@ export const messages = defineMessages("error.agent", {
   "error.agent.toolRequestInvalid":
     "Invalid tool discovery arguments. Use the declared schema and an original qualified tool name.",
   "error.agent.mcpTaskToolsOff":
-    "The tool did not run. OpenBot tools are off in a task that another server or an app sent. Only delegation runs, when the access of the sender permits it. Do not try other OpenBot tools in this task. Give your answer as text. If a tool of the server that sent the task takes files, you can send files with it.",
+    "The tool did not run. OpenBot tools are off in a task that another server or an app sent. Only delegation runs, when the access of the sender permits it. Do not try other OpenBot tools in this task. Give your answer as text.",
   "error.agent.toolCallArgumentsNotObject":
     "The tool did not run. In tool_call, arguments must be a JSON object, not text. Send the call again with arguments as an object.",
   "error.agent.toolCallDiscoveryTool":
@@ -55,6 +55,8 @@ export const messages = defineMessages("error.agent", {
   "error.agent.profileGenerationBusy": "Profile generation is busy. Try again shortly.",
   "error.agent.instructionsHiddenSecrets":
     "The instructions contain secrets that scripts cannot see. Change them in the agent's settings in OpenBot.",
+  "error.agent.routineHiddenText":
+    "This routine has parts that scripts cannot see, such as email addresses or keys, and the update would erase them. Send the text with the real values, or change the routine in OpenBot.",
   "error.agent.instructionsChanged":
     "The agent changed the instructions file. Your last change was not saved. Make it again.",
   "error.agent.initialMessageRequired": "Initial message is required.",
@@ -181,6 +183,10 @@ export const messages = defineMessages("error.agent", {
     "Another program still uses this agent's folder, for example a program that the agent started. Close that program or restart the computer that this agent runs on, then delete the agent again.",
   "error.agent.deleteFolderNoPermission":
     "OpenBot does not have permission to remove some files in this agent's folder. Ask the administrator of the computer that this agent runs on to remove them, then delete the agent again.",
+  "error.agent.deletedFolderHeld":
+    "Another program still uses the folder of a deleted agent. Close that program, and OpenBot removes the folder by itself.",
+  "error.agent.deletedFolderRefused":
+    "Windows refused to remove some files of a deleted agent. Close programs that the agent started, or restart its computer, and OpenBot removes the files by itself. If files stay in OpenBot's Agents folder, ask the administrator to remove them.",
   "error.agent.deleteWhenFolderFree":
     "Other work in OpenBot still uses this agent's folder. OpenBot deletes this agent when that work ends. If OpenBot closes or restarts before then, delete this agent again.",
   "error.agent.duplicationBusy": "This agent is already being duplicated.",
@@ -218,6 +224,19 @@ export const messages = defineMessages("error.agent", {
     "No backup model can take over now: on Windows and Linux, the backup models of this agent do not work with Workspace only. To continue now, change Permissions to Full access in the agent settings, add a backup model from Claude or ChatGPT, or wait for the reset.",
   "error.agent.backupModelsProviderPaused":
     "No backup model can take over now: the provider of a backup model did not start several times in a row. OpenBot tries to start it again. When it starts, send your message again. If it does not start, refresh the providers or wait for the reset.",
+  "error.agent.backupNoteAtLimit":
+    "{detail}\n\nNo backup model took over: each one is at its limit or failed a short time ago. Add one from another provider in the agent settings.",
+  "error.agent.backupNoteWorkspaceOnly":
+    "{detail}\n\nNo backup model took over: a backup model does not work with Workspace only here. Add one from Claude or ChatGPT in the agent settings.",
+  "error.agent.backupNoteProviderPaused":
+    "{detail}\n\nNo backup model took over: the provider of a backup model did not start several times in a row. OpenBot tries to start it again.",
+  "error.agent.backupNoteStarting":
+    "{detail}\n\nNo backup model took over: the provider of a backup model was still starting. Try again in a moment.",
+  "error.agent.backupNoteSignIn":
+    "{detail}\n\nNo backup model took over: you need to sign in to the provider of a backup model. Sign in, then try again.",
+  "error.agent.backupNoteShort": "{detail}\n\nNo backup model was ready.",
+  "error.agent.backupNoteUnavailable":
+    "{detail}\n\nNo backup model took over: none is available now. Check Backup models in the agent settings.",
   "error.agent.taskLimitLocalOnly": "The task limit can only be set on the computer that runs the agent.",
   "error.agent.localScriptsOff": "This agent does not allow local scripts.",
   "error.agent.localScriptsRateLimited":
@@ -268,6 +287,8 @@ export const messages = defineMessages("error.agent", {
   "error.agent.cardNotSaved": "The card did not show, because OpenBot could not save it. Nothing was done. Try again.",
   "error.agent.mcpServerDeclined": "The user did not allow this MCP server change. Nothing changed.",
   "error.agent.mcpToolDeclined": "The user did not allow this MCP tool call. The tool did not run.",
+  "error.agent.mcpServerNotForAgent":
+    "The app {name} is not on for this agent. The user can choose the agents that can use it in Marketplace, Apps, {name}, Agents.",
   "error.agent.mcpServerNotSaved": "The MCP server did not answer, so it was not saved. {error}",
   "error.agent.mcpServerKeysMove":
     "The MCP server {name} holds keys for its current server. Ask the user to change its address, command, arguments or transport in Marketplace, Apps, {name}.",

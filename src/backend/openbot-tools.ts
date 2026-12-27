@@ -464,7 +464,7 @@ export const OPENBOT_TOOL_DEFINITIONS: readonly OpenBotToolDefinition[] = [
   {
     name: "dashboard",
     description:
-      'Dashboard cards. list with cardId includes chart lines. Only add or remove on request. add needs title, request (user words), refresh and chart (chart lines), number (optional caption, change, progress, trend, sparkline), numbers (2-4 values) or text. By cardId: update title/request/content, move before another card or last, resize cols/rows 1-4, remove. refresh {command,everySeconds} runs in your workspace now and every 10-86400 s with no model; never call a model or agent from it (a routine can write a file that it prints). It prints chart lines, number with optional caption on line 2, JSON like {"number":"7","trend":[3,7]} or numbers fields, or text. refresh null stops.',
+      'Dashboard cards. list with cardId includes chart lines. Add/remove only on request. add needs title, request (user words), refresh and chart (lines), number (optional caption, change, progress, trend, sparkline), 2-4 numbers or text. By cardId: update title/request/content, move before a card/last, resize cols/rows 1-4, remove. refresh {command,everySeconds} runs in your workspace now and every 10-86400 s; no model or agent calls in it (a routine can write a file it prints). Print chart lines, number with caption on line 2, JSON like {"number":"7","trend":[3,7]} or numbers fields, or Markdown text, never empty: with no rows, say so; failed read: exit 1. refresh null stops.',
     shape: dashboardToolSchema.shape,
   },
   {
@@ -607,7 +607,7 @@ export const OPENBOT_TOOL_DEFINITIONS: readonly OpenBotToolDefinition[] = [
   {
     name: "list_agents",
     description:
-      "List local agents: name, title, description (300 chars; read_agent: all), status, queuedMessages, queuedBecause, turnStartedAt, waitingFor (approval, answer, browser), waitingForAgents, lastActivityAt, openWaits. Changed files are not tracked.",
+      "List local agents: name, title, description (300 chars; read_agent: all), status, queuedMessages, queuedThreadMessages, queuedBecause, turnStartedAt, waitingFor (user), waitingForAgents, lastActivityAt, openWaits. No changed files are tracked.",
     shape: {},
   },
   {
@@ -814,7 +814,7 @@ export const OPENBOT_TOOL_DEFINITIONS: readonly OpenBotToolDefinition[] = [
   {
     name: ROUTINE_NO_UPDATE_TOOL,
     description:
-      "Only when nothing is for the user: a scheduled, script or webhook routine run with nothing to report, or a teammate's update or task report with nothing new. Write no text before or with it; it sends no notification. A requested reminder, message or result is a report, unless the task's conditions say to send nothing. A Test run shows your answer.",
+      "Only when nothing is for the user: a scheduled, script or webhook routine run, a teammate's update, a task report, or an event for a wait you keep open. Write no text before or with it; it sends no notification. A requested reminder, message or result is a report, unless the task's conditions say to send nothing. A Test run shows your answer.",
     shape: { forNextAgent: z.string().optional() },
   },
   {

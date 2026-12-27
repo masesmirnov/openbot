@@ -35,9 +35,16 @@ export const messages = {
   "status.agent.routineSkippedUsageLimit": "تشغيل متخطى: تم بلوغ حد الاستخدام",
   "status.agent.routineSkippedNotRunning": "تشغيل متخطى: لم يكن OpenBot قيد التشغيل",
   "status.agent.modelSwitchedForError": "خطأ في المزوّد. تم التبديل إلى {model}.",
+  "status.agent.modelSwitchedForErrorReason": "تم التبديل إلى {model} بعد خطأ في المزوّد: {reason}",
+  "status.agent.modelSwitchCauseOutputLimit": "كان رد النموذج أطول من حد الإخراج ثلاث مرات.",
+  "status.agent.modelSwitchCauseContextFull": "ملأت هذه الدردشة نافذة سياق النموذج، فلم يبقَ للنموذج مكان للرد.",
+  "status.agent.modelSwitchCauseStalled": "توقّف {provider} عن الاستجابة.",
+  "status.agent.modelSwitchCauseConnectionLost": "فقد {provider} اتصاله.",
   "status.agent.modelSwitchedForNoAnswer": "أنهى {previous} الدور بدون إجابة. تم التبديل إلى {model}.",
   "status.agent.modelSwitchedForSpentBalance":
     "لم يتبق رصيد في {previous}. تم التبديل إلى {model}. لاستخدامه مرة أخرى، أضف رصيدًا ثم اختره.",
+  "status.agent.modelSwitchedForDisabledAccount":
+    "عطّلت Google حساب Google هذا لاستخدام Gemini. تم التبديل إلى {model}. لطلب تفعيل الحساب مرة أخرى من Google: {link}",
   "status.agent.modelSwitchedForNoLicense":
     "تقول Google إن حسابك لا يمكنه استخدام {previous}. تم التبديل إلى {model}. لتجربته مرة أخرى، اختره.",
   "status.agent.modelReturnedAfterError": "تمت العودة إلى {model} بعد خطأ المزوّد.",
@@ -156,6 +163,7 @@ export const messages = {
   "status.agent.browserActing": "جارٍ استخدام صفحة الويب…",
   "status.agent.browserPaying": "جارٍ إرسال الدفعة…",
   "status.agent.browserReviewing": "جارٍ مراجعة صفحة الويب…",
+  "status.agent.sharedComputerWaiting": "في انتظار {computer}. إذا ظهر طلب عليه، فاسمح بالإجراء هناك.",
   "status.agent.memoriesSearching": "جارٍ البحث في ذكرياته…",
   "status.agent.chatsSearching": "جارٍ البحث في دردشاته السابقة…",
   "status.agent.memoriesSearched": {
@@ -186,7 +194,19 @@ export const messages = {
   "status.agent.agentCoordinating": "جارٍ التنسيق مع وكيل آخر…",
   "status.agent.agentResponseReviewing": "جارٍ مراجعة رد الوكيل الآخر…",
   "status.agent.commandRunningUnnamed": "جارٍ تشغيل أمر…",
+  "status.agent.stepsRunning": {
+    zero: "لا خطوات قيد التنفيذ",
+    one: "جارٍ تنفيذ خطوة واحدة…",
+    two: "جارٍ تنفيذ خطوتين…",
+    few: "جارٍ تنفيذ {count} خطوات…",
+    many: "جارٍ تنفيذ {count} خطوةً…",
+    other: "جارٍ تنفيذ {count} خطوة…",
+  },
   "status.agent.toolStepWorking": "جارٍ العمل على الخطوة التالية بمساعدة الأدوات…",
+  "status.agent.toolsFinding": "جارٍ البحث عن الأداة المناسبة…",
+  "status.agent.toolsReading": "جارٍ قراءة طريقة استخدام الأدوات…",
+  "status.agent.toolUsing": "جارٍ استخدام الأداة «{tool}»…",
+  "status.agent.appToolUsing": "جارٍ استخدام «{tool}» في {app}…",
   "status.agent.webSearching": "جارٍ البحث في الويب عن «{query}»…",
   "status.agent.urlFetching": "جارٍ فتح {host}…",
   "status.agent.fileReading": "جارٍ قراءة {name}…",
@@ -219,6 +239,7 @@ export const messages = {
   "status.agent.vaultAdded": "تم الحفظ في الخزنة: {name}",
   "status.agent.vaultUpdated": "تم التغيير في الخزنة: {name}",
   "status.agent.vaultDeleted": "تم الحذف من الخزنة: {name}",
+  "status.agent.vaultPasswordNotSaved": "لم تُحفظ كلمة المرور في الخزنة: {name}",
   "status.agent.vaultSave": "حفظ في الخزنة",
   "status.agent.apiKeyScope.label": "الحفظ لـ",
   "status.agent.apiKeyScope.vault": "كل الوكلاء (الخزنة)",
@@ -255,6 +276,15 @@ export const messages = {
   "status.agent.planContinues": "في الخطة خطوات مفتوحة. سيتابع الوكيل ({current} من {limit}).",
   "status.agent.planStopped": "توقف الوكيل وفي خطته خطوات مفتوحة. أرسل رسالة للمتابعة.",
   "status.agent.turnStopped": "توقف الوكيل.",
+  "status.agent.turnStoppedVideo":
+    "توقف الوكيل، لكن الفيديو الذي بدأه لا يتوقف. يستهلك {credits} من الأرصدة ويظهر في هذه المحادثة عندما يصبح جاهزًا.",
+  "status.agent.turnStoppedImage":
+    "توقف الوكيل، لكن الصورة التي بدأها لا تتوقف. تستهلك {credits} من الأرصدة وتظهر في هذه المحادثة عندما تصبح جاهزة.",
+  "status.agent.turnStoppedMedia":
+    "توقف الوكيل، لكن الفيديوهات والصور التي بدأها (العدد: {files}) لا تتوقف. تستهلك {credits} من الأرصدة وتظهر في هذه المحادثة عندما تصبح جاهزة.",
+  "status.agent.turnStoppedMediaNotMade": "توقف الوكيل. لم يتم إنشاء فيديو أو صورة بدأها ولم تُستهلك أي أرصدة.",
+  "status.agent.turnStoppedMediaMissing": "توقف الوكيل. تعذر على OpenBot الحصول على فيديو أو صورة بدأها. {reason}",
+  "status.agent.turnStoppedMediaPart": "{detail} لم يحصل OpenBot على فيديو آخر أو صورة أخرى بدأها.",
   "status.agent.restartStopped": "أُعيد تشغيل OpenBot قبل أن ينتهي الوكيل. أرسل رسالة للمتابعة.",
   "status.agent.restartContinues": "أُعيد تشغيل OpenBot قبل أن ينتهي الوكيل. يتابع الوكيل.",
   "status.agent.continuationLimitReached":

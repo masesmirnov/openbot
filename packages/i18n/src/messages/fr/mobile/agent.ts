@@ -299,9 +299,18 @@ export const messages = {
   "mobile.agent.record.lateMonthDay": "Les mois sans jour {day} sont ignorés.",
   "mobile.agent.record.cronHint":
     "Cinq champs : minute, heure, jour du mois, mois et jour de la semaine. Par exemple, 0 9 * * 1-5 s’exécute à 9 h 00 en semaine.",
-  "mobile.agent.record.intervalMinutes": "Toutes les {amount} minutes",
-  "mobile.agent.record.intervalHours": "Toutes les {amount} heures",
-  "mobile.agent.record.intervalDays": "Tous les {amount} jours",
+  "mobile.agent.record.intervalMinutes": {
+    one: "Toutes les minutes",
+    other: "Toutes les {count} minutes",
+  },
+  "mobile.agent.record.intervalHours": {
+    one: "Toutes les heures",
+    other: "Toutes les {count} heures",
+  },
+  "mobile.agent.record.intervalDays": {
+    one: "Tous les jours",
+    other: "Tous les {count} jours",
+  },
   "mobile.agent.record.intervalFirstRun": "Première exécution : {start}",
   "mobile.agent.record.intervalStarted": "Début : {start}",
   "mobile.agent.record.problem.invalidDate": "Ce mois n’a pas ce jour.",
@@ -406,7 +415,7 @@ export const messages = {
     "Le mode Turbo est activé sur cet hôte, donc chaque agent approuve automatiquement.",
   "mobile.agent.access.workspaceNote": "L’agent travaille dans son espace de travail et le dossier partagé de l’hôte.",
   "mobile.agent.access.askNote":
-    "L’agent vous demande avant d’utiliser un outil OpenBot ou de publier un site, et quand son fournisseur demande une approbation.",
+    "L’agent vous demande avant les actions sensibles, comme publier un site, et quand son fournisseur demande une approbation.",
   "mobile.agent.access.fullNote": "L’agent agit sans demander, sauf pour les questions qu’il vous pose.",
   "mobile.agent.access.fullTitle": "Donner un accès complet à cet agent ?",
   "mobile.agent.access.askTitle": "Laisser cet agent travailler hors de son espace de travail ?",
@@ -618,7 +627,10 @@ export const messages = {
   "mobile.agent.usage.tokenCount": "Jetons : {tokens}",
   "mobile.agent.usage.noDailyCost": "Aucune estimation de coût quotidien dans cette période.",
   "mobile.agent.usage.noDailyTokens": "Aucune utilisation de jetons enregistrée dans cette période.",
-  "mobile.agent.usage.selectedDay": "{date} · jetons : {tokens} · {cost} · sessions : {sessions}",
+  "mobile.agent.usage.selectedDay": {
+    one: "{date} · jetons : {tokens} · {cost} · session : {sessions}",
+    other: "{date} · jetons : {tokens} · {cost} · sessions : {sessions}",
+  },
   "mobile.agent.usage.selectDay": "Sélectionnez un jour pour voir ses totaux.",
   "mobile.agent.usage.tryOtherRange": "Essayez une autre période pour voir l’activité antérieure.",
   "mobile.agent.usage.activity": "Activité",
@@ -867,7 +879,7 @@ export const messages = {
     "Les messages de cette discussion sont supprimés et l’agent les oublie. Sa configuration reste.",
   "mobile.agent.deleteHistory.confirmTitle": "Supprimer l’historique de la discussion avec {name} ?",
   "mobile.agent.deleteHistory.confirmBody":
-    "Tous les messages et fichiers de cette discussion sont supprimés d’OpenBot et l’agent les oublie. Cette action est irréversible. Les fils secondaires, les instructions, le modèle, les outils, les mémoires, l’espace de travail et le navigateur ne changent pas.",
+    "Tous les messages et fichiers de cette discussion sont supprimés d’OpenBot et l’agent les oublie. Cette action est irréversible. Les fils secondaires, les instructions, le modèle, les outils, les mémoires, l’espace de travail et le navigateur ne changent pas. OpenBot supprime aussi l’historique conservé par le fournisseur CLI. Une partie peut rester : Codex archive seulement ses discussions, certains fournisseurs ne peuvent pas supprimer le leur, et un serveur avec une version plus ancienne le conserve.",
   "mobile.agent.deleteHistory.confirm": "Supprimer l’historique",
   "mobile.agent.deleteHistory.failed": "Impossible de supprimer l’historique",
   "mobile.agent.deleteHistory.failedBody": "L’hôte n’a pas pu supprimer l’historique.",

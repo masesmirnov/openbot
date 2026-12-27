@@ -178,7 +178,7 @@ export const messages = {
   "agentSettings.runtime.fullAccessNote":
     "Ajan, çalışma alanı ve paylaşılan klasör üzerinden bilgisayara tam erişimle çalışır.",
   "agentSettings.runtime.askNote":
-    "Bir OpenBot aracı kullanmadan veya bir site yayımlamadan önce ve sağlayıcısı onay istediğinde size sorar.",
+    "Site yayımlamak gibi hassas işlemlerden önce ve sağlayıcısı onay istediğinde size sorar.",
   "agentSettings.runtime.fullNote": "Size sorduğu sorular hariç, sormadan hareket eder.",
   "agentSettings.access.workspace": "Sadece çalışma alanı",
   "agentSettings.access.ask": "Önce sor",
@@ -210,7 +210,7 @@ export const messages = {
   "agentSettings.deleteHistory.button": "Sil",
   "agentSettings.deleteHistory.confirmTitle": "{name} ile sohbet geçmişi silinsin mi?",
   "agentSettings.deleteHistory.confirmDescription":
-    "Bu sohbetin tüm mesajları ve dosyaları OpenBot'tan silinir ve ajan onları unutur. Bu işlem geri alınamaz. Yan konular, talimatlar, model, araçlar, anılar, çalışma alanı ve tarayıcı değişmez.",
+    "Bu sohbetin tüm mesajları ve dosyaları OpenBot'tan silinir ve ajan onları unutur. Bu işlem geri alınamaz. Yan konular, talimatlar, model, araçlar, anılar, çalışma alanı ve tarayıcı değişmez. OpenBot, CLI sağlayıcısının sakladığı geçmişi de siler. Bir kısmı kalabilir: Codex sohbetlerini yalnızca arşivler, bazı sağlayıcılar kendi geçmişini silemez ve eski sürümlü bir sunucu bu geçmişi saklar.",
   "agentSettings.deleteHistory.confirm": "Geçmişi sil",
   "agentSettings.deleteHistory.failed": "Geçmiş silinemedi.",
   "agentSettings.deleteAgent.title": "Ajanı sil",

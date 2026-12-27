@@ -24,6 +24,7 @@ import {
   workOutsideMainChat,
 } from "@openbot/team-client/dynamic-island-coordinator";
 import { approvalIsCut } from "@openbot/team-client/runtime-attention";
+import { shownTurnProgress } from "@openbot/team-client/turn-progress";
 import { classifyFailure, type NotificationMetadata } from "@openbot/telemetry";
 import { toast } from "@openbot/ui";
 import { currentText } from "@openbot/ui/text";
@@ -49,12 +50,14 @@ import { agentConversationKey, composerDraftKey, promptRequestKey } from "../con
 import { latestIncomingConversationMessage } from "../conversation/conversation-read-state";
 import { createPromptSuggestionTracker } from "../conversation/prompt-suggestions";
 import { noteSocialFollowReplyCompleted } from "../conversation/social-follow-prompt";
-import { appendTurnStepLine } from "../conversation/turn-step-lines";
+import { appendTurnStepLine, withRunningTurnSteps } from "../conversation/turn-step-lines";
 import { serverCanManageMcp } from "../servers/server-capabilities";
 import { useServers } from "../servers/servers-context";
+import { appSettingLinkTarget } from "../settings/setting-link-targets";
 import { useSettings } from "../settings/settings-context";
 import { useSidebar } from "../sidebar/sidebar-context";
 import { readDictatedReplies, setAgentSpeechVoices } from "../speech/speech-replies";
+import { setVoiceSettingOpener } from "../speech/voice-key-notice";
 import { isReaderAuthor } from "../team/reader-identity";
 import { usePresence } from "../team/team-context";
 import {
@@ -100,7 +103,7 @@ export function AgentEventBridge() {
   const channels = useChannels();
   const platform = usePlatform();
   const { activeServer, activeServerId, hostStatus } = useServers();
-  const { setSkillsMarketplaceOpen } = useSettings();
+  const { openAppSettingRow, setSkillsMarketplaceOpen } = useSettings();
   const { applyAccountUsage, accountUsageTargetKey, refreshAccountUsage, centralAuth } = useAuth();
   const { readerMemberId } = usePresence();
   const isReader = (senderId: string) => {
@@ -157,6 +160,7 @@ export function AgentEventBridge() {
     setFailedModels,
     setAgentFailedModels,
     setAgentsWithPoolRoom,
+    setAgentsWaitingForBackup,
     setWorkingAgentIds,
     setWorkElsewhere,
     setWaitedUsageLimits,
@@ -282,16 +286,7 @@ export function AgentEventBridge() {
         }
         return;
       case "conversation-invalidated":
-        {
-          const request = ++readRefresh;
-          const serverId = activeServerId();
-          void agentsPort()
-            .agent.listConversationReads()
-            .then((reads) => {
-              if (request === readRefresh && serverId === activeServerId()) applyConversationReads(reads);
-            })
-            .catch(() => undefined);
-        }
+        void reloadSyncedCollection(activeServerId(), CONVERSATION_READS_SYNC_COLLECTION.name);
         return;
       case "conversation-delta":
         applyConversationDelta(event);
@@ -303,14 +298,16 @@ export function AgentEventBridge() {
           );
         return;
       case "turn-progress": {
-        const detail = cleanAgentMessageText(event.detail);
+        const shown = shownTurnProgress(event);
+        const detail = cleanAgentMessageText(shown.detail);
         setTurnProgress((current) => {
           const progress = current[event.agentId];
           if (
             progress?.turnId === event.turnId &&
             progress.detail === detail &&
             progress.running === (event.running ? true : undefined) &&
-            progress.activity === (event.activity || undefined) &&
+            progress.activity === (shown.activity || undefined) &&
+            progress.openCount === shown.openCount &&
             sameData(progress.retry, event.retry)
           ) {
             return;
@@ -319,11 +316,22 @@ export function AgentEventBridge() {
             turnId: event.turnId,
             detail,
             ...(event.running ? { running: true } : {}),
-            ...(event.activity ? { activity: event.activity } : {}),
+            ...(shown.activity ? { activity: shown.activity } : {}),
+            ...(shown.openCount ? { openCount: shown.openCount } : {}),
             ...(event.retry ? { retry: event.retry } : {}),
           };
         });
-        setTurnStepLines((current) => appendTurnStepLine(current, event.turnId, detail, event.error));
+        setTurnStepLines((current) =>
+          appendTurnStepLine(
+            current,
+            event.turnId,
+            cleanAgentMessageText(event.detail),
+            event.error,
+            undefined,
+            undefined,
+            event.callId,
+          ),
+        );
         return;
       }
       case "queue-changed":
@@ -343,11 +351,14 @@ export function AgentEventBridge() {
         );
         return;
       case "agent-task-step": {
-        const { turnId, step, error } = event;
+        const { turnId, step, error, callId } = event;
         const detail = cleanAgentMessageText(event.detail);
-        setTurnStepLines((current) => appendTurnStepLine(current, turnId, detail, error, Date.now(), step));
+        setTurnStepLines((current) => appendTurnStepLine(current, turnId, detail, error, Date.now(), step, callId));
         return;
       }
+      case "running-turn-steps":
+        setTurnStepLines((current) => withRunningTurnSteps(current, event));
+        return;
       case "agent-tasks-changed":
       case "agent-task-conversation":
       case "agent-task-conversation-delta":
@@ -691,6 +702,7 @@ export function AgentEventBridge() {
     setFailedModels((current) => keepEqualList(current, [...(snapshot.failedModels ?? [])]));
     setAgentFailedModels((current) => keepEqualList(current, [...(snapshot.agentFailedModels ?? [])]));
     setAgentsWithPoolRoom((current) => keepEqualList(current, [...(snapshot.agentsWithPoolRoom ?? [])]));
+    setAgentsWaitingForBackup((current) => keepEqualList(current, [...(snapshot.agentsWaitingForBackup ?? [])]));
     setSubagentTurns((current) =>
       keepEqualRecord(
         current,
@@ -779,6 +791,10 @@ export function AgentEventBridge() {
     setAgentSpeechVoices((serverId, agentId) =>
       serverId === activeServerId() ? agentList().find((agent) => agent.id === agentId)?.spokenVoice : undefined,
     );
+    setVoiceSettingOpener((setting) => {
+      const { tab, row } = appSettingLinkTarget(setting, undefined);
+      openAppSettingRow(tab, row);
+    });
     const unsubscribe = agentsPort().agent.onEvent((event) => {
       rendererPerfCount(`agent.event ${event.type}`);
       if (event.type === "channels-changed") {
@@ -807,6 +823,7 @@ export function AgentEventBridge() {
       stopSync();
       syncedReloads.clear();
       setAgentSpeechVoices(undefined);
+      setVoiceSettingOpener(undefined);
       completedTurnByAgent.clear();
     };
   });

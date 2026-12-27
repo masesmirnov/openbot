@@ -1,27 +1,29 @@
-import { existsSync, rmSync, statSync } from "node:fs";
+import { existsSync, readFileSync, rmSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { type AcpPeer, type AcpRequest, logEntry, serveFakeAcpAgent } from "../acp-agent";
+import { type AcpPeer, type AcpRequest, logEntry, promptText, serveFakeAcpAgent } from "../acp-agent";
 
-const MODELS = { availableModels: [{ modelId: "gemini-fake", name: "Gemini Fake" }], currentModelId: "gemini-fake" };
+const BACKUP_MODEL = "gemini-backup";
+const MODELS = {
+  availableModels: [
+    { modelId: "gemini-fake", name: "Gemini Fake" },
+    ...(process.env.FAKE_BACKUP_MODEL === "1" ? [{ modelId: BACKUP_MODEL, name: "Gemini Backup" }] : []),
+  ],
+  currentModelId: "gemini-fake",
+};
 const COMMAND = "tool-linger";
 const SECOND_COMMAND = "tool-linger-2";
+const LATER_THAN_POLL_MS = 2_300;
 const ownReply = process.env.FAKE_OWN_REPLY === "1";
 const silentWake = process.env.FAKE_SILENT_WAKE === "1";
 const holdsPrompt = process.env.FAKE_HOLD_PROMPT === "1";
 const usageBefore = process.env.FAKE_USAGE_BEFORE ?? "";
+const usedTokens = Number(process.env.FAKE_USED ?? 100);
 const sessions = new Map<string, { cwd: string; updatedAt: number; commandAt: number | null; finished: boolean }>();
 let opened = 0;
 let replies = 0;
 const heldPrompts = new Map<string, AcpRequest>();
 const followedSessions = new Map<string, AcpPeer>();
-
-function promptText(request: AcpRequest): string {
-  return (request.params.prompt ?? [])
-    .map((block) => block.text ?? "")
-    .join("")
-    .replace(/^[\s\S]*<\/openbot-developer-instructions>/u, "")
-    .trim();
-}
+const backupSessions = new Set<string>();
 
 function replyAfterCommand(peer: AcpPeer, sessionId: string): void {
   peer.update(sessionId, { sessionUpdate: "tool_call_update", toolCallId: COMMAND, status: "completed" });
@@ -44,7 +46,7 @@ function finishedCommand(sessionId: string, peer?: AcpPeer): boolean {
 }
 
 function endResponse(peer: AcpPeer, sessionId: string): void {
-  peer.update(sessionId, { sessionUpdate: "usage_update", used: 100, size: 1000 });
+  peer.update(sessionId, { sessionUpdate: "usage_update", used: usedTokens, size: 1000 });
 }
 
 function sayResponse(peer: AcpPeer, sessionId: string, text: string): void {
@@ -94,11 +96,29 @@ function followHeldCommand(peer: AcpPeer, sessionId: string): void {
       peer.update(sessionId, { sessionUpdate: "tool_call_update", toolCallId: SECOND_COMMAND, status: "completed" });
       sayResponse(peer, sessionId, "The second command finished.");
     }
+    if (takeSignal(sessionId, "both-end")) {
+      peer.update(sessionId, { sessionUpdate: "tool_call_update", toolCallId: COMMAND, status: "completed" });
+      peer.update(sessionId, { sessionUpdate: "tool_call_update", toolCallId: SECOND_COMMAND, status: "completed" });
+      sayResponse(peer, sessionId, "The first command finished.");
+    }
+    const limit = join(process.env.FAKE_FINISH_DIR ?? "", `${sessionId}.limit-end`);
+    if (existsSync(limit)) {
+      const notice = readFileSync(limit, "utf8");
+      rmSync(limit);
+      clearInterval(poll);
+      peer.update(sessionId, { sessionUpdate: "tool_call_update", toolCallId: COMMAND, status: "completed" });
+      peer.say(sessionId, notice);
+      const open = heldPrompts.get(sessionId);
+      heldPrompts.delete(sessionId);
+      if (open) answerPrompt(peer, open);
+      return;
+    }
     const silent = takeSignal(sessionId, "silent-end");
     const failed = takeSignal(sessionId, "failed-end");
-    if (!silent && !failed && !takeSignal(sessionId, "end")) return;
+    const last = takeSignal(sessionId, "last-answer");
+    if (!silent && !failed && !last && !takeSignal(sessionId, "end")) return;
     clearInterval(poll);
-    peer.update(sessionId, { sessionUpdate: "tool_call_update", toolCallId: COMMAND, status: "completed" });
+    if (!last) peer.update(sessionId, { sessionUpdate: "tool_call_update", toolCallId: COMMAND, status: "completed" });
     if (!silent && !failed) {
       if (heldPrompts.has(sessionId)) sayResponse(peer, sessionId, "\n\nThe command finished by itself.");
       else peer.say(sessionId, "\n\nThe command finished by itself.");
@@ -129,10 +149,22 @@ function promptWhileHeld(request: AcpRequest, peer: AcpPeer, sessionId: string, 
     peer.fail(request, { code: -32603, message: "The agent waits for a permission." });
     return;
   }
+  if (word === "refuse-late") {
+    setTimeout(
+      () => peer.fail(request, { code: -32603, message: "The agent waits for a permission." }),
+      LATER_THAN_POLL_MS,
+    );
+    return;
+  }
   heldPrompts.set(sessionId, request);
   if (held) answerPrompt(peer, held);
   if (followedSessions.has(sessionId)) {
     if (word === "slowly") return;
+    if (word === "stream") {
+      setTimeout(() => peer.say(sessionId, "The long "), LATER_THAN_POLL_MS);
+      return;
+    }
+    if (word === "interrupt") sayResponse(peer, sessionId, "answer.");
     if (word === "quota") {
       peer.say(sessionId, "\n\u26A0 Usage Limit Reached\n\nYou have reached your current quota for this period.");
       return;
@@ -151,6 +183,11 @@ function promptWhileHeld(request: AcpRequest, peer: AcpPeer, sessionId: string, 
   startCommand(peer, sessionId, COMMAND);
   sayResponse(peer, sessionId, "The report is ready.");
   followHeldCommand(peer, sessionId);
+}
+
+if (process.argv.includes("--version")) {
+  process.stdout.write(`${process.env.FAKE_VERSION ?? "1.5.14"}\n`);
+  process.exit(0);
 }
 
 serveFakeAcpAgent(
@@ -184,6 +221,12 @@ serveFakeAcpAgent(
         });
       peer.reply(request, { models: MODELS });
     },
+    "session/set_model": (request, peer) => {
+      const sessionId = request.params.sessionId ?? "";
+      if (request.params.modelId === BACKUP_MODEL) backupSessions.add(sessionId);
+      else backupSessions.delete(sessionId);
+      peer.reply(request, {});
+    },
     "session/list": (request, peer) => {
       const listed = [...sessions.entries()]
         .filter(([sessionId, session]) => {
@@ -202,19 +245,16 @@ serveFakeAcpAgent(
       const sessionId = request.params.sessionId ?? "";
       const text = promptText(request);
       logEntry({ event: "prompt", sessionId, text });
+      if (backupSessions.has(sessionId)) {
+        peer.say(sessionId, "The backup finished the work.");
+        return answerPrompt(peer, request);
+      }
       if (holdsPrompt) return promptWhileHeld(request, peer, sessionId, text);
       const session = sessions.get(sessionId);
       if (text.endsWith("linger") && session) {
         session.commandAt = Date.now();
         session.finished = false;
-        peer.update(sessionId, {
-          sessionUpdate: "tool_call",
-          toolCallId: COMMAND,
-          title: "ffprobe -",
-          kind: "execute",
-          status: "in_progress",
-          rawInput: { CommandLine: "ffprobe -" },
-        });
+        startCommand(peer, sessionId, COMMAND);
         peer.say(sessionId, "The report is ready.");
         peer.update(sessionId, { sessionUpdate: "usage_update", used: 100, size: 1000 });
       } else if (text.includes("<openbot_background_wake>") && finishedCommand(sessionId)) {

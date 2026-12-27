@@ -2,6 +2,10 @@ import type { PartialTranslation } from "../../message";
 import type { messages as source } from "../en/server";
 
 export const messages = {
+  "server.mcp.place": "应用运行位置",
+  "server.mcp.placeLocal": "在此服务器的计算机上",
+  "server.mcp.placeLocalHint": "使用本地地址。其他计算机无法连接。",
+  "server.mcp.placeRemote": "在另一台计算机或云端",
   "server.mcp.relayHint": "请求和回复会经过 OpenBot。OpenBot 不会存储它们。",
   "server.connection.planEnded": "{name} 的套餐已到期",
   "server.connection.wakeFailed": "{name} 启动失败",
@@ -831,6 +835,7 @@ export const messages = {
   "server.update.reason.fileTransfer": "文件传输结束",
   "server.update.reason.browserControl": "助手对浏览器的控制",
   "server.update.reason.updateOperation": "另一个更新步骤完成",
+  "server.update.reason.temporarySpace": "服务器临时文件空间的释放",
   "server.update.reason.initialization": "OpenBot 的启动",
   "server.update.reason.openQuestion": "助手所提问题的回答",
   "server.update.reason.other": "其他工作结束",

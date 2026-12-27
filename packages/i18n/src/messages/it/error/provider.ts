@@ -17,10 +17,14 @@ export const messages = {
   "error.provider.acpRefusedUntilRestart":
     "{provider} ha rifiutato un messaggio, quindi OpenBot ha terminato il suo processo. Invia di nuovo il messaggio.",
   "error.provider.acpServerLost": "{provider} ha perso la connessione. Invia di nuovo il messaggio.",
+  "error.provider.accountCheckFailed":
+    "Non è stato possibile verificare {provider}. La connessione esistente resta attiva.",
   "error.provider.acpServerLostEnded":
     "{provider} ha perso la connessione, quindi OpenBot ha terminato il suo processo.",
   "error.provider.acpModelLimited":
     "{provider} non può usare questo modello ora. Riprova tra poco o scegli un altro modello.",
+  "error.provider.acpProviderFailed":
+    "{provider} ha avuto un errore dal suo lato, quindi la risposta si è interrotta. Invia di nuovo il messaggio o scegli un altro modello.",
   "error.provider.acpStopUnfinished":
     "{provider} non ha completato un turno interrotto, quindi OpenBot ha terminato il suo processo.",
   "error.provider.acpSettingsTimedOut": "{provider} non ha risposto in tempo. Riprova tra un momento.",
@@ -119,10 +123,16 @@ export const messages = {
     "Installazione del runtime non riuscita: un altro programma sta usando i suoi file. Chiudilo e riprova.",
   "error.provider.runtimeInstallFailed":
     "Il download è completo, ma OpenBot non è riuscito a installare i file. Un antivirus o un altro programma può bloccarli. Riprova.",
+  "error.provider.runtimeStartTimedOut":
+    "Il download è completo, ma il programma non si è avviato entro il tempo previsto. Forse il computer è sotto carico. Riprova. Se succede di nuovo, riavvia il computer che esegue OpenBot.",
+  "error.provider.runtimeFilesNotInstalled":
+    "Il download è completo, ma OpenBot non è riuscito a installare i file su questo computer. Riprova. Se l’errore continua, segnala il problema a OpenBot.",
   "error.provider.runtimeSetupFailed": "OpenBot non è riuscito a completare la configurazione. Riprova.",
   "error.provider.metadataHttp": "Il download dei metadati del runtime è fallito con HTTP {status}.",
   "error.provider.metadataIntegrity": "Il controllo di integrità dei metadati del runtime è fallito.",
   "error.provider.diskSpace": "Non c’è abbastanza spazio libero su disco per questo provider.",
+  "error.provider.storageLimit":
+    "OpenBot ha raggiunto il suo limite di archiviazione su questo computer. Libera spazio, poi riprova.",
   "error.provider.unexpectedVersion": "La versione restituita dal runtime del provider non è quella prevista.",
   "error.provider.metadataNoData": "Il download dei metadati del runtime è arrivato vuoto.",
   "error.provider.metadataTooLarge": "I metadati del runtime hanno dimensioni eccessive.",
@@ -271,6 +281,8 @@ export const messages = {
   "error.provider.cliActivateFailed": "Attivazione della CLI gestita non riuscita.",
   "error.provider.noMainlandChinaSignIn": "{provider} non ha un accesso per la Cina continentale.",
   "error.provider.cliNewVersionNotStarted": "La nuova versione non si è avviata.",
+  "error.provider.cliVersionNotStarted":
+    "La versione {version} non si avvia su questo computer. OpenBot mantiene la versione che funziona.",
   "error.provider.cliBusyReconnect":
     "La CLI di {provider} sta lavorando a un turno. Aspetta che finisca, poi riconnetti.",
   "error.provider.signOutBusyAgents":
@@ -319,6 +331,8 @@ export const messages = {
     "OpenCode non ha usato la chiave che hai salvato in OpenBot. Ha usato un’altra chiave OpenCode Go che OpenCode conserva da sé, e OpenCode Go ha rifiutato quella chiave. Per rimuovere quella chiave, esegui `opencode auth logout opencode-go` in un terminale sul computer che esegue l’agente e scegli la chiave. Poi riprova.",
   "error.provider.opencodeGoRequestRefused":
     "OpenCode Go ha rifiutato la richiesta. Una nuova chiave API non risolve il problema. Il tuo piano OpenCode Go potrebbe non essere attivo, oppure OpenCode Go potrebbe bloccare la tua rete: alcuni servizi bloccano VPN, proxy o alcuni paesi. Verifica che il piano sia attivo in OpenCode Console o disattiva la VPN, poi riprova. Puoi anche scegliere un altro modello.",
+  "error.provider.opencodeGoRefusalReason":
+    "OpenCode Go ha rifiutato la richiesta. Controlla piano e chiave API in OpenCode Console o scegli un altro modello.\n{detail}",
   "error.provider.opencodeServiceFailure":
     "OpenCode non è riuscito a completare questo turno perché il suo servizio locale ha avuto un errore. Riprova. Se l'errore continua, riconnetti OpenCode nelle Impostazioni.",
   "error.provider.opencodeStorageFailure":
@@ -330,6 +344,10 @@ export const messages = {
     "OpenCode non riesce a raggiungere il proprio servizio locale sul computer su cui è in esecuzione. Un firewall, un'app di sicurezza o un'app proxy o VPN può bloccarlo. Consenti OpenCode in quell'app, poi riprova.",
   "error.provider.opencodeRateLimited":
     "Il provider del modello ha rifiutato la richiesta per via del suo limite di frequenza. Aspetta qualche minuto o scegli un altro modello, poi riprova.\n{detail}",
+  "error.provider.opencodeRateLimitedMinutes":
+    "Il provider del modello ha rifiutato la richiesta per via del suo limite di frequenza. Accetta di nuovo le richieste tra circa {minutes} min. Aspetta o scegli un altro modello, poi riprova.\n{detail}",
+  "error.provider.opencodeRateLimitedHours":
+    "Il provider del modello ha rifiutato la richiesta per via del suo limite di frequenza. Accetta di nuovo le richieste tra circa {hours} h. Aspetta o scegli un altro modello, poi riprova.\n{detail}",
   "error.provider.opencodeBilling":
     "Il provider del modello ha rifiutato la richiesta a causa della fatturazione dell'account. Aspettare non risolve il problema. Aggiungi un metodo di pagamento o dei fondi nell'account del provider, oppure scegli un altro modello.\n{detail}",
   "error.provider.opencodeInvalidUpload":
@@ -392,12 +410,16 @@ export const messages = {
     "{provider} non ha accettato lo spazio di lavoro selezionato. Accedi di nuovo e scegli il tuo account personale o un altro spazio di lavoro.",
   "error.provider.codexThreadInUse":
     "Un'altra app Codex ha aperto questa chat, ad esempio l'app desktop di Codex, Codex CLI o un'estensione IDE. Solo un'app alla volta può scrivere in una chat di Codex. Chiudi la chat in quell'app, poi invia di nuovo il messaggio.",
+  "error.provider.codexHistoryBusy":
+    "Codex era impegnato a salvare la cronologia della chat, quindi questo messaggio non è partito. Attendi un momento, poi invia di nuovo il messaggio. Se succede spesso, fai lavorare meno agenti Codex contemporaneamente.",
   "error.provider.codexManagedPolicyRefused":
     "La policy Codex della tua organizzazione non consente l'accesso usato da questo agente. Chiedi all'amministratore di cambiare la policy oppure scegli un altro provider per questo agente.",
   "error.provider.realtimeLimitZero":
     "Linux ha fermato il provider perché OpenBot ha un limite di CPU in tempo reale pari a 0. Il limite viene dal tuo sistema. Installa e avvia rtkit (`rtkit-daemon`), esegui `systemctl --user restart xdg-desktop-portal`, poi riavvia OpenBot. Riavviare solo xdg-desktop-portal non basta finché manca rtkit.",
   "error.provider.cpuUnsupported":
     "Il processore di questo computer non può eseguire questo provider. Usa un altro provider.",
+  "error.provider.programNotAllowed":
+    "Questo computer non consente a OpenBot di avviare programmi dalla sua cartella dei dati. Chiedi alla persona che gestisce questo computer di consentirlo.",
   "error.provider.programRefused":
     "Il sistema operativo di questo computer non può avviare questo provider. Usa un altro provider.",
   "error.provider.programRefusedUpdate":
@@ -728,6 +750,8 @@ export const messages = {
     "Gemini non riesce ad aprire il file delle impostazioni di questo account, quindi non può accedere. Rimuovi questo account e aggiungilo di nuovo.",
   "error.provider.geminiSettingsUnreadable":
     "Gemini non riesce ad aprire il suo file delle impostazioni su questo computer, quindi non può accedere. Chiudi le altre app che usano Gemini, poi chiudi e riapri OpenBot.",
+  "error.provider.geminiAccountDisabled":
+    "Google ha disattivato questo account Google per Gemini. Il blocco riguarda l’account, non il tuo messaggio. Scegli un modello di un altro provider o chiedi a Google di riattivare l’account: {link}",
   "error.provider.geminiVerificationRequired":
     "Google deve verificare il tuo account prima che Gemini possa rispondere. Verifica il tuo account Google in un browser, poi invia di nuovo il messaggio.",
   "error.provider.geminiSignInVerifyAccount":
@@ -852,6 +876,8 @@ export const messages = {
     "Gli altri account sono fuori dal pool o hanno raggiunto il limite di utilizzo. Accedi di nuovo o rimetti un account nel pool in Impostazioni server > Provider.",
   "error.provider.poolNoneReady":
     "Nessun altro account del pool è pronto. Accedi di nuovo o controlla gli account in Impostazioni server > Provider.",
+  "error.provider.workflowChatClaudeKey":
+    "L'accesso a Claude è scaduto. Accedi di nuovo o usa la tua chiave API: in Impostazioni server > Provider, seleziona Disconnetti per l'account Claude disconnesso. Tutti gli agenti di quell'account useranno quindi la chiave.",
   "error.provider.sessionSettingUnavailable": "Questa impostazione non esiste nella sessione corrente del provider.",
   "error.provider.sessionSettingInvalid": "Questo valore non è disponibile per l’impostazione.",
   "error.provider.sessionSettingsBusy":
@@ -903,7 +929,6 @@ export const messages = {
   "error.provider.museUnexpectedProvider": "Il provider di modelli restituito da Muse Code non è quello previsto.",
   "error.provider.museNoActiveTurn": "Muse Code non ha alcun turno attivo da indirizzare.",
   "error.provider.museInvalidProtocol": "La risposta di protocollo restituita da Muse Code non è valida.",
-  "error.provider.museNotStarted": "Avvio di Muse Code non riuscito.",
   "error.provider.museNativeWindows": "Su Windows Muse Code richiede un eseguibile nativo.",
   "error.provider.museStartTimeout": "Tempo scaduto per l'inizializzazione di Muse Code.",
   "error.provider.museStartStopped": "Muse Code si è fermato durante l’inizializzazione.",

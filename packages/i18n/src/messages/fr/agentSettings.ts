@@ -182,7 +182,7 @@ export const messages = {
   "agentSettings.runtime.fullAccessNote":
     "L’agent s’exécute avec un accès complet à l’ordinateur depuis son espace de travail et le dossier partagé.",
   "agentSettings.runtime.askNote":
-    "Il vous demande avant d’utiliser un outil OpenBot ou de publier un site, et quand son fournisseur demande une approbation.",
+    "Il vous demande avant les actions sensibles, comme publier un site, et quand son fournisseur demande une approbation.",
   "agentSettings.runtime.fullNote": "Il agit sans demander, sauf pour les questions qu’il vous pose.",
 
   "agentSettings.access.workspace": "Espace de travail seul",
@@ -217,7 +217,7 @@ export const messages = {
   "agentSettings.deleteHistory.button": "Supprimer",
   "agentSettings.deleteHistory.confirmTitle": "Supprimer l’historique de la discussion avec {name} ?",
   "agentSettings.deleteHistory.confirmDescription":
-    "Tous les messages et fichiers de cette discussion sont supprimés d’OpenBot et l’agent les oublie. Cette action est irréversible. Les fils secondaires, les instructions, le modèle, les outils, les mémoires, l’espace de travail et le navigateur ne changent pas.",
+    "Tous les messages et fichiers de cette discussion sont supprimés d’OpenBot et l’agent les oublie. Cette action est irréversible. Les fils secondaires, les instructions, le modèle, les outils, les mémoires, l’espace de travail et le navigateur ne changent pas. OpenBot supprime aussi l’historique conservé par le fournisseur CLI. Une partie peut rester : Codex archive seulement ses discussions, certains fournisseurs ne peuvent pas supprimer le leur, et un serveur avec une version plus ancienne le conserve.",
   "agentSettings.deleteHistory.confirm": "Supprimer l’historique",
   "agentSettings.deleteHistory.failed": "Impossible de supprimer l’historique.",
   "agentSettings.deleteAgent.title": "Supprimer l’agent",

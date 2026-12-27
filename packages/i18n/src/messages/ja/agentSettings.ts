@@ -174,8 +174,7 @@ export const messages = {
   "agentSettings.runtime.notAvailable": "まだ利用できません",
   "agentSettings.runtime.fullAccessNote":
     "エージェントは、ワークスペースと共有フォルダーからコンピューターへのフルアクセスで実行されます。",
-  "agentSettings.runtime.askNote":
-    "OpenBot のツールを使う前、サイトを公開する前、およびプロバイダーが承認を求めたときに確認します。",
+  "agentSettings.runtime.askNote": "サイトの公開など慎重な操作の前、およびプロバイダーが承認を求めたときに確認します。",
   "agentSettings.runtime.fullNote": "あなたへの質問を除き、確認せずに操作します。",
 
   "agentSettings.access.workspace": "ワークスペースのみ",
@@ -211,7 +210,7 @@ export const messages = {
   "agentSettings.deleteHistory.button": "削除",
   "agentSettings.deleteHistory.confirmTitle": "{name} とのチャット履歴を削除しますか？",
   "agentSettings.deleteHistory.confirmDescription":
-    "このチャットのすべてのメッセージとファイルをOpenBotから削除し、エージェントも忘れます。元に戻せません。サイドスレッド、指示、モデル、ツール、メモリー、ワークスペース、ブラウザーは変わりません。",
+    "このチャットのすべてのメッセージとファイルをOpenBotから削除し、エージェントも忘れます。元に戻せません。サイドスレッド、指示、モデル、ツール、メモリー、ワークスペース、ブラウザーは変わりません。CLI プロバイダーが保存している履歴も OpenBot が削除します。一部は残ることがあります。Codex はチャットをアーカイブするだけで、履歴を削除できないプロバイダーもあり、古いバージョンのサーバーでは履歴が残ります。",
   "agentSettings.deleteHistory.confirm": "履歴を削除",
   "agentSettings.deleteHistory.failed": "履歴を削除できませんでした。",
   "agentSettings.deleteAgent.title": "エージェントを削除",

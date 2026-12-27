@@ -49,6 +49,7 @@ export interface BrowserHostTab {
   popupFailure?: BrowserTab["popupFailure"];
   permissionRequest?: BrowserPermissionRequest | undefined;
   closing?: boolean;
+  pageClosing?: boolean;
   ownerThreadId: string | null;
   ownerAgentId: string | null;
   sharedThreadIds?: Set<string>;

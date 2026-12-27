@@ -1,5 +1,6 @@
 import type {
   AgentApproval,
+  AgentDockSecretVault,
   BrowserPermissionRequest,
   BrowserPreview,
   BrowserTab,
@@ -31,7 +32,7 @@ import {
   toast,
 } from "@openbot/ui";
 import { StandingApprovalConfirmation } from "@openbot/ui/components/StandingApprovalConfirmation";
-import { BrowserSecretCard, type BrowserSecretVault } from "@openbot/ui/features/conversation/BrowserSecretCard";
+import { BrowserSecretCard } from "@openbot/ui/features/conversation/BrowserSecretCard";
 import { BrowserTakeoverPreview } from "@openbot/ui/features/conversation/BrowserTakeoverPreview";
 import {
   MediaApprovalCard,
@@ -188,7 +189,12 @@ export function ApprovalCard(props: {
         <>
           <Show when={creditsHold()}>
             {(credits) => (
-              <CreditsHoldCard approval={props.approval} hold={credits().hold} controls={credits().controls} />
+              <CreditsHoldCard
+                approval={props.approval}
+                hold={credits().hold}
+                controls={credits().controls}
+                onHold={props.onHold}
+              />
             )}
           </Show>
           <Show when={mediaOffer()}>
@@ -406,7 +412,7 @@ interface BrowserTakeoverCardProps {
   signInOnDesktop?: boolean | undefined;
   browserSecret?: {
     loadPreview?: (tabId: string) => Promise<BrowserPreview>;
-    vault?: BrowserSecretVault | undefined;
+    vault?: AgentDockSecretVault | undefined;
     onRespond: (input: LocalBrowserSecretResponse) => Promise<void>;
   };
 }
@@ -629,9 +635,9 @@ function browserPageDetails(tab: BrowserTab | undefined, t: TextValue["t"]): { t
   }
 }
 
-function approvalTitle(approval: AgentApproval | undefined) {
-  if (approval?.kind === "command") return "prompt.approval.title.command";
-  if (approval?.kind === "file-change") return "prompt.approval.title.fileChange";
+function approvalTitle(approval: AgentApproval) {
+  if (approval.kind === "command") return "prompt.approval.title.command";
+  if (approval.kind === "file-change") return "prompt.approval.title.fileChange";
   return "prompt.approval.title.permissions";
 }
 

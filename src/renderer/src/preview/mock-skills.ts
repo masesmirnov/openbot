@@ -12,11 +12,11 @@ import {
   type MarketplaceSkillSummary,
   type OpenBotDesktopApi,
 } from "@openbot/contracts/ipc";
-import { STORY_INSTALLED_SKILLS, STORY_MARKETPLACE_SKILL_DETAILS, STORY_MARKETPLACE_SKILLS } from "./fixtures";
+import { STORY_MARKETPLACE_SKILLS } from "@openbot/ui/features/marketplace/marketplace-story-fixtures";
+import { STORY_INSTALLED_SKILLS, STORY_MARKETPLACE_SKILL_DETAILS } from "./fixtures";
 import { clone, matchesQuery } from "./mock-support";
 
 export interface MockSkillsOptions {
-  localSkills?: MarketplaceSkillDetail[];
   installedSkills?: Record<string, InstalledSkill[]>;
 }
 
@@ -108,19 +108,17 @@ function mockGithubDetail(skillId: string): MarketplaceSkillDetail | undefined {
 
 export function createMockSkills(options: MockSkillsOptions, onChanged: (agentId: string) => void = () => {}) {
   const marketplaceSkills = clone(STORY_MARKETPLACE_SKILLS);
-  const localSkills = clone(
-    options.localSkills ?? [
-      {
-        ...storyReleaseNotesSkill(),
-        id: "local-skill-11111111-1111-4111-8111-111111111111",
-        name: "Weekly summary",
-        slug: "weekly-summary",
-        creatorName: "Local",
-        version: 1,
-        versionId: "1",
-      },
-    ],
-  );
+  const localSkills = clone([
+    {
+      ...storyReleaseNotesSkill(),
+      id: "local-skill-11111111-1111-4111-8111-111111111111",
+      name: "Weekly summary",
+      slug: "weekly-summary",
+      creatorName: "Local",
+      version: 1,
+      versionId: "1",
+    },
+  ]);
   const localRevisions = new Map(localSkills.map((skill) => [`${skill.id}:${skill.version}`, skill]));
   const installedSkills = new Map(Object.entries(clone(options.installedSkills ?? STORY_INSTALLED_SKILLS)));
 

@@ -38,8 +38,17 @@ import {
   requireProviderDriver,
 } from "../src/backend/provider-drivers";
 import { CustomAgentStore } from "../src/main/custom-agent-store";
+import { mcpServerConfig } from "./mcp-e2e-support";
 import { referenceRequest } from "./provider-fakes/api-reference";
-import { installFakeAgent, readJsonl, runTurn, startThread, stopClients, xorCipher } from "./provider-fakes/host";
+import {
+  installFakeAgent,
+  readJsonl,
+  runTurn,
+  startThread,
+  stopClients,
+  waitForEntry,
+  xorCipher,
+} from "./provider-fakes/host";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/provider-conformance-e2e");
 const NOT_COVERED = ["codex", "claude", "pi", "inception", "deepseek", "openrouter", "muse"] as const;
@@ -89,6 +98,8 @@ interface ReplyTurn {
   streamed: string;
   shown: string[];
   status?: "failed";
+  error?: string;
+  answerOptional?: true;
 }
 
 const GOAL_MARKER_TURNS: readonly ReplyTurn[] = [
@@ -432,6 +443,41 @@ const TEXT_TOOL_CALL_TURNS: readonly ReplyTurn[] = [
   })),
 ];
 
+const CHECK_THOUGHT: SessionUpdate = {
+  sessionUpdate: "agent_thought_chunk",
+  content: { type: "text", text: "Check." },
+};
+const FINISHED_PLAN: SessionUpdate = {
+  sessionUpdate: "plan",
+  entries: [{ content: "Check", status: "completed", priority: "low" }],
+};
+const SHORT_REPLY_TURNS: readonly ReplyTurn[] = [
+  ...[".", ".....", "…", "—"].map((reply) => ({
+    steps: [CHECK_THOUGHT, ...reply],
+    streamed: `Check.${reply}`,
+    shown: ["commentary: Check.", "commentary: "],
+    status: "failed" as const,
+    error: sourceText("error.provider.opencodeReasoningWithoutAnswer"),
+  })),
+  ...["......", "...Done", "OK", "42", "[]", "{}", "是", "✅"].map((reply) => ({
+    steps: [CHECK_THOUGHT, ...reply],
+    streamed: `Check.${reply}`,
+    shown: ["commentary: Check.", `final_answer: ${reply}`],
+  })),
+  { steps: ["."], streamed: ".", shown: ["final_answer: ."] },
+  {
+    steps: [CHECK_THOUGHT, "."],
+    streamed: "Check..",
+    shown: ["commentary: Check.", "final_answer: ."],
+    answerOptional: true,
+  },
+  ...[FINISHED_COMMAND, [FINISHED_PLAN]].map((work) => ({
+    steps: [CHECK_THOUGHT, ...work, "."],
+    streamed: "Check..",
+    shown: ["commentary: Check.", "final_answer: ."],
+  })),
+];
+
 const RETRIED_ATTEMPT: SessionUpdate = {
   sessionUpdate: "session_info_update",
   _meta: { "opencode/retry": { attempt: 1, error: { message: "The provider failed." } } },
@@ -510,6 +556,7 @@ interface DriverResult {
   goalMarkers?: ShownReply[];
   inventedPrompts?: ShownReply[];
   textToolCalls?: ShownReply[];
+  shortReplies?: ShownReply[];
   noUpdateCalls?: ShownReply[];
   thinkTags?: ShownReply[];
   mcpServers?: Record<string, McpServersResult>;
@@ -561,14 +608,6 @@ const root = await mkdtemp(join(tmpdir(), "openbot-provider-conformance-e2e-"));
 const report: Report = { passed: false, drivers: [], notCovered: NOT_COVERED };
 const clients: AgentClient[] = [];
 
-async function waitForEntry(log: string, match: (entry: LogEntry) => boolean, timeoutMs = 10_000): Promise<void> {
-  const deadline = Date.now() + timeoutMs;
-  while (!(await readJsonl<LogEntry>(log)).some(match)) {
-    if (Date.now() > deadline) throw new Error("The fake agent did not log the expected request.");
-    await new Promise((settle) => setTimeout(settle, 25));
-  }
-}
-
 async function driverSetup(
   driver: DriverCase,
   name: string,
@@ -610,7 +649,7 @@ async function shownReplies(
   cases: readonly ReplyTurn[],
 ): Promise<ShownReply[]> {
   const turns: ShownReply[] = [];
-  for (const { steps, status = "completed", ...expected } of cases) {
+  for (const { steps, status = "completed", error, answerOptional, ...expected } of cases) {
     const seen: ShownReply = { streamed: "", shown: [] };
     const unfinished = new Set<string | null>();
     const onNotification = ({ method, params }: AppServerNotification) => {
@@ -623,9 +662,14 @@ async function shownReplies(
       seen.shown.push(`${getString(item, "phase")}: ${getString(item, "text")}`);
     };
     client.on("notification", onNotification);
-    const turn = await runTurn(client, thread, { model, text: `send steps: ${JSON.stringify(steps)}` });
+    const turn = await runTurn(client, thread, {
+      model,
+      text: `send steps: ${JSON.stringify(steps)}`,
+      ...(answerOptional ? { answerOptional } : {}),
+    });
     client.off("notification", onNotification);
     assert.equal(turn.status, status, `Unexpected end of the turn for ${JSON.stringify(steps)}`);
+    if (error !== undefined) assert.equal(turn.error, error, `Unexpected error for ${JSON.stringify(steps)}`);
     assert.deepEqual(seen, expected);
     if (steps.includes(MODEL_NOT_FOUND))
       assert.ok(
@@ -703,19 +747,15 @@ async function customAgentMcpServers(driver: DriverCase, command: string): Promi
   const folder = join(await realpath(root), `${command}-server`);
   await mkdir(folder);
   await writeFile(join(folder, "server.cjs"), FOLDER_SERVER);
-  const server = (name: string, workingDirectory: string): McpServerConfig => ({
-    id: name,
-    name,
-    transport: "stdio",
-    enabled: true,
-    command: process.execPath,
-    args: ["./server.cjs"],
-    env: [],
-    envPassthrough: [],
-    workingDirectory,
-    url: "",
-    headers: [],
-  });
+  const server = (name: string, workingDirectory: string) =>
+    mcpServerConfig({
+      id: name,
+      name,
+      transport: "stdio",
+      command: process.execPath,
+      args: ["./server.cjs"],
+      workingDirectory,
+    });
   const log = join(root, `${command}-mcp.jsonl`);
   const drops: McpServerDrop[] = [];
   const servers = [server("folder", folder), server("plain", "")];
@@ -751,19 +791,7 @@ async function busyFolderCalls(version: string, processes: number): Promise<Busy
   const log = join(root, `${name}.jsonl`);
   const executable = join(root, name, "bin", "opencode");
   await installFakeAgent(executable, "opencode-session-calls", { FAKE_LOG: log, FAKE_VERSION: version });
-  const app: McpServerConfig = {
-    id: "app",
-    name: "app",
-    transport: "http",
-    enabled: true,
-    command: "",
-    args: [],
-    env: [],
-    envPassthrough: [],
-    workingDirectory: "",
-    url: "https://app.example/mcp",
-    headers: [],
-  };
+  const app = mcpServerConfig({ id: "app", name: "app", url: "https://app.example/mcp" });
   const computerUse: McpServerConfig = {
     ...app,
     id: COMPUTER_USE_MCP_SERVER_ID,
@@ -1064,6 +1092,9 @@ async function conform(driver: DriverCase): Promise<DriverResult> {
   const textToolCalls =
     driver.provider === "opencode" ? await shownReplies(client, thread, beta, TEXT_TOOL_CALL_TURNS) : undefined;
 
+  const shortReplies =
+    driver.provider === "opencode" ? await shownReplies(client, thread, beta, SHORT_REPLY_TURNS) : undefined;
+
   const noUpdateCalls = driver.provider === "opencode" ? await noUpdateCallTexts(driver) : undefined;
 
   const thinkTags =
@@ -1164,6 +1195,7 @@ async function conform(driver: DriverCase): Promise<DriverResult> {
     ...(goalMarkers ? { goalMarkers } : {}),
     ...(inventedPrompts ? { inventedPrompts } : {}),
     ...(textToolCalls ? { textToolCalls } : {}),
+    ...(shortReplies ? { shortReplies } : {}),
     ...(noUpdateCalls ? { noUpdateCalls } : {}),
     ...(thinkTags ? { thinkTags } : {}),
     ...(mcpServers ? { mcpServers } : {}),

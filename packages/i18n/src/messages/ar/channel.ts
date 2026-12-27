@@ -64,7 +64,7 @@ export const messages = {
   "channel.conversation.askSomeoneElse": "اسأل عضوًا آخر",
   "channel.conversation.waitWork": "في الانتظار - يبدأ {name} عند انتهاء عمله الحالي",
   "channel.conversation.waitStart": "في الانتظار - لم يبدأ {name} بعد",
-  "channel.conversation.waitRestart": "في الانتظار - يبدأ {name} بعد إعادة تشغيله",
+  "channel.conversation.waitRestart": "في الانتظار - يُعاد تشغيل {name} بعد انتهاء المهام الجارية",
   "channel.conversation.waitServerBusy": "في الانتظار - يبدأ {name} عندما يستطيع هذا الحاسوب تشغيل سلسلة أخرى",
   "channel.conversation.waitOneTurn": "في الانتظار - يشغّل مزوّد {name} دورًا واحدًا في كل مرة",
   "channel.conversation.waitingCount": {
@@ -83,7 +83,7 @@ export const messages = {
   "channel.conversation.waitReasonBrowser": "يستخدم {holder} المتصفح أولًا",
   "channel.conversation.waitReasonWork": "يبدأ عند انتهاء عمله الحالي",
   "channel.conversation.waitReasonStart": "لم يبدأ بعد",
-  "channel.conversation.waitReasonRestart": "يبدأ بعد إعادة تشغيله",
+  "channel.conversation.waitReasonRestart": "يُعاد تشغيله بعد انتهاء المهام الجارية",
   "channel.conversation.waitReasonServerBusy": "يبدأ عندما يستطيع هذا الحاسوب تشغيل سلسلة أخرى",
   "channel.conversation.waitReasonOneTurn": "يشغّل مزوّده دورًا واحدًا في كل مرة",
   "channel.conversation.waitReasonLimit": "وصل إلى حد الاستخدام",
@@ -131,7 +131,7 @@ export const messages = {
   "channel.settings.deleteHistory.button": "حذف",
   "channel.settings.deleteHistory.confirmTitle": "هل تريد حذف سجل {name}؟",
   "channel.settings.deleteHistory.confirmDescription":
-    "تُحذف كل رسائل هذه القناة وملفاتها من OpenBot وينساها الأعضاء. لا يمكن التراجع عن ذلك. لا يتغير الأعضاء والتعليمات والذكريات والروتينات والمهام.",
+    "تُحذف كل رسائل هذه القناة وملفاتها من OpenBot وينساها الأعضاء. لا يمكن التراجع عن ذلك. لا يتغير الأعضاء والتعليمات والذكريات والروتينات والمهام. يحذف OpenBot أيضًا السجل الذي يحفظه مزوّد CLI. قد يبقى بعضه: يؤرشف Codex محادثاته فقط، ولا يستطيع بعض المزوّدين حذف سجلهم، ويحتفظ به الخادم ذو الإصدار الأقدم.",
   "channel.settings.deleteHistory.confirm": "حذف السجل",
   "channel.settings.deleteHistory.failed": "تعذّر حذف السجل.",
   "channel.settings.routines": "المهام الدورية",

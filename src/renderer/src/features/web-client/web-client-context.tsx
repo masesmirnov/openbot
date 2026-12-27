@@ -9,7 +9,6 @@ import type {
   AgentRuntimeApproval,
   AgentStatus,
   AgentVoiceEntry,
-  AttachmentSummary,
   BrowserControlState,
   BrowserTab,
   BrowserTakeoverRequest,
@@ -84,11 +83,12 @@ import {
   withWholeApproval,
 } from "@openbot/team-client/runtime-attention";
 import { markRemoteSync } from "@openbot/team-client/sync-profile";
+import { shownTurnProgress } from "@openbot/team-client/turn-progress";
+import { toAgentProfile } from "@openbot/ui/features/agents/agent-profile";
 import { duplicateSection as duplicateSectionWith } from "@openbot/ui/features/sidebar/duplicate-section";
 import { currentText } from "@openbot/ui/text";
 import { errorReference, type UserErrorDetails } from "@openbot/user-errors";
 import { createEffect, createMemo, createSignal, createStore, onSettled, snapshot } from "solid-js";
-import { toAgentProfile } from "../../app-message-projection";
 import {
   cancelQueueEdit,
   patchQueueDeliveries,
@@ -114,7 +114,7 @@ import {
   sameReadState,
 } from "../conversation/conversation-read-state";
 import type { PromptAnswerOptions } from "../conversation/conversation-types";
-import { appendTurnStepLine, type TurnStepLines } from "../conversation/turn-step-lines";
+import { appendTurnStepLine, type TurnStepLines, withRunningTurnSteps } from "../conversation/turn-step-lines";
 import { forgetLoadedSchedules, keepLoadedSchedules } from "../schedule/schedule-cache";
 import {
   deleteRemoteWorkspaceFrame,
@@ -158,8 +158,6 @@ import { readWebServerSelection, writeWebServerSelection } from "./web-server-se
 interface WebConversation {
   page: ConversationPage | null;
   missingReferences?: Record<string, true>;
-  draft: string;
-  attachments: AttachmentSummary[];
   loading: boolean;
   olderLoading?: boolean;
   error?: string | null;
@@ -218,7 +216,14 @@ interface WebWorkspaceState {
   prompts: Array<Extract<AgentEvent, { type: "prompt" }>>;
   progress: Record<
     string,
-    { turnId: string; detail: string; running?: boolean; activity?: string; retry?: TurnRetryWait }
+    {
+      turnId: string;
+      detail: string;
+      running?: boolean;
+      activity?: string;
+      retry?: TurnRetryWait;
+      openCount?: number;
+    }
   >;
   takeovers: BrowserTakeoverRequest[];
   contextStates: Record<string, AgentContextState>;
@@ -262,9 +267,6 @@ interface WebWorkspaceState {
   hostsError: UserErrorDetails | null;
   revocationRevision: number;
   error: UserErrorDetails | null;
-  busy: boolean;
-  uploading: boolean;
-  hiddenIds: string[];
   memberId: string | null;
   duplicatingAgentIds: string[];
   sidebarLayout: SidebarLayoutSnapshot;
@@ -391,9 +393,6 @@ export function createWebWorkspace(
     hostsError: null,
     revocationRevision: 0,
     error: null,
-    busy: false,
-    uploading: false,
-    hiddenIds: [],
     memberId: null,
     duplicatingAgentIds: [],
     sidebarLayout: defaultSidebarLayout(),
@@ -832,31 +831,38 @@ export function createWebWorkspace(
             draft.prompts = draft.prompts.filter((item) => String(item.requestId) !== String(event.requestId));
           });
         } else if (event.type === "turn-progress") {
-          const { turnId, error } = event;
-          const detail = cleanAgentMessageText(event.detail);
+          const { turnId, error, callId } = event;
+          const shown = shownTurnProgress(event);
+          const detail = cleanAgentMessageText(shown.detail);
           setState((draft) => {
-            const shown = draft.progress[event.agentId];
+            const previous = draft.progress[event.agentId];
             if (
-              shown?.turnId === turnId &&
-              shown.detail === detail &&
-              shown.running === (event.running ? true : undefined) &&
-              shown.activity === (event.activity || undefined) &&
-              sameData(shown.retry, event.retry)
+              previous?.turnId === turnId &&
+              previous.detail === detail &&
+              previous.running === (event.running ? true : undefined) &&
+              previous.activity === (shown.activity || undefined) &&
+              previous.openCount === shown.openCount &&
+              sameData(previous.retry, event.retry)
             )
               return;
             draft.progress[event.agentId] = {
               turnId,
               detail,
               ...(event.running ? { running: true } : {}),
-              ...(event.activity ? { activity: event.activity } : {}),
+              ...(shown.activity ? { activity: shown.activity } : {}),
+              ...(shown.openCount ? { openCount: shown.openCount } : {}),
               ...(event.retry ? { retry: event.retry } : {}),
             };
           });
-          setStepLines((lines) => appendTurnStepLine(lines, turnId, detail, error));
+          setStepLines((lines) =>
+            appendTurnStepLine(lines, turnId, cleanAgentMessageText(event.detail), error, undefined, undefined, callId),
+          );
         } else if (event.type === "agent-task-step") {
-          const { turnId, step, error } = event;
+          const { turnId, step, error, callId } = event;
           const detail = cleanAgentMessageText(event.detail);
-          setStepLines((lines) => appendTurnStepLine(lines, turnId, detail, error, Date.now(), step));
+          setStepLines((lines) => appendTurnStepLine(lines, turnId, detail, error, Date.now(), step, callId));
+        } else if (event.type === "running-turn-steps") {
+          setStepLines((lines) => withRunningTurnSteps(lines, event));
         } else if (event.type === "turn-started") {
           setState((draft) => {
             delete draft.progress[event.agentId];
@@ -1189,7 +1195,6 @@ export function createWebWorkspace(
     running = true;
     const current = generation;
     setState((draft) => {
-      draft.busy = true;
       draft.error = null;
     });
     try {
@@ -1198,10 +1203,6 @@ export function createWebWorkspace(
       if (current === generation) report(error);
     } finally {
       running = false;
-      if (!disposed)
-        setState((draft) => {
-          draft.busy = false;
-        });
     }
   }
   async function readSidebarLayout(
@@ -1285,7 +1286,6 @@ export function createWebWorkspace(
       draft.studioProjects = studioProjects;
       draft.agentsLoaded = true;
       draft.agentsFromFrame = false;
-      draft.hiddenIds = draft.hiddenIds.filter((id) => ids.has(id));
       draft.duplicatingAgentIds = draft.duplicatingAgentIds.filter((id) => ids.has(id));
       for (const id of removed) {
         delete draft.conversations[id];
@@ -1657,7 +1657,6 @@ export function createWebWorkspace(
       if (!sameHost) {
         draft.conversations = {};
         draft.queues = {};
-        draft.hiddenIds = [];
       }
       clearLiveRequests(draft);
       if (keepWorkspace) keepPromptsUnconfirmed(draft.prompts);
@@ -1710,7 +1709,7 @@ export function createWebWorkspace(
           );
           if (frameSelected) {
             draft.selectedId = frameSelected.id;
-            draft.conversations[frameSelected.id] ??= { page: null, draft: "", attachments: [], loading: true };
+            draft.conversations[frameSelected.id] ??= { page: null, loading: true };
           }
         });
         markRemoteSync("workspace-frame");
@@ -2227,8 +2226,6 @@ export function createWebWorkspace(
       draft.selectedId = id;
       draft.conversations[id] ??= {
         page: null,
-        draft: "",
-        attachments: [],
         loading: true,
       };
       draft.conversations[id].loading = true;
@@ -2250,7 +2247,7 @@ export function createWebWorkspace(
         const id = pending[next++];
         if (!id || state.conversations[id] || state.userHiddenAgents.some((entry) => entry.agentId === id)) continue;
         setState((draft) => {
-          draft.conversations[id] = { page: null, draft: "", attachments: [], loading: false, trimmed: true };
+          draft.conversations[id] = { page: null, loading: false, trimmed: true };
         });
         try {
           await load(id, false, false, INITIAL_PAGE_SIZE);
@@ -3121,75 +3118,6 @@ export function createWebWorkspace(
         item.page = { ...page, messages: [...page.messages] };
         item.missingReferences = missingReplyOriginals(page);
         if (page.readState) draft.reads[id] = page.readState;
-      });
-    },
-    setDraft(text: string) {
-      const id = selectedId;
-      if (id)
-        setState((draft) => {
-          const conversation = draft.conversations[id];
-          if (conversation) conversation.draft = text;
-        });
-    },
-    async upload(file: File) {
-      const id = selectedId;
-      if (!id) return;
-      if ((state.conversations[id]?.attachments.length ?? 0) >= INPUT_LIMITS.attachments) {
-        report(new Error(currentText().t("webClient.error.attachmentLimit", { limit: INPUT_LIMITS.attachments })));
-        return;
-      }
-      const current = generation;
-      await run(async () => {
-        setState((draft) => {
-          draft.uploading = true;
-        });
-        try {
-          const attachment = await runtime.upload(file);
-          if (current !== generation || disposed) return;
-          if (!state.conversations[id]) {
-            await runtime.discard(attachment.id);
-            return;
-          }
-          setState((draft) => {
-            draft.conversations[id]?.attachments.push(attachment);
-          });
-        } finally {
-          if (!disposed)
-            setState((draft) => {
-              draft.uploading = false;
-            });
-        }
-      });
-    },
-    cancelUpload: () => runtime.cancelUpload().catch(report),
-    toggleHidden(id: string) {
-      setState((draft) => {
-        draft.hiddenIds = draft.hiddenIds.includes(id)
-          ? draft.hiddenIds.filter((value) => value !== id)
-          : [...draft.hiddenIds, id];
-      });
-    },
-    toggleNotifications: () =>
-      run(async () => {
-        const agent = state.agents.find((value) => value.id === selectedId);
-        if (!agent) return;
-        const current = generation;
-        await runtime.updateAgent({ agentId: agent.id, notifications: !agent.notifications });
-        const agents = await runtime.listAgents();
-        if (!disposed && current === generation) reconcileAgents(agents);
-      }),
-    async discard(attachmentId: string) {
-      const id = selectedId;
-      const current = generation;
-      if (!id) return;
-      await run(async () => {
-        await runtime.discard(attachmentId);
-        if (current === generation && !disposed)
-          setState((draft) => {
-            const conversation = draft.conversations[id];
-            if (conversation)
-              conversation.attachments = conversation.attachments.filter((item) => item.id !== attachmentId);
-          });
       });
     },
   };

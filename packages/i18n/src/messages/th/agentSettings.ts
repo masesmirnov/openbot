@@ -168,7 +168,7 @@ export const messages = {
   "agentSettings.runtime.workingDirectory": "ไดเรกทอรีทำงาน",
   "agentSettings.runtime.notAvailable": "ยังไม่พร้อมใช้งาน",
   "agentSettings.runtime.fullAccessNote": "เอเจนต์ทำงานด้วยสิทธิ์เข้าถึงคอมพิวเตอร์เต็มรูปแบบจากเวิร์กสเปซของตนและโฟลเดอร์ที่แชร์",
-  "agentSettings.runtime.askNote": "เอเจนต์จะถามคุณก่อนใช้เครื่องมือของ OpenBot หรือเผยแพร่เว็บไซต์ และเมื่อผู้ให้บริการขอการอนุมัติ",
+  "agentSettings.runtime.askNote": "เอเจนต์จะถามคุณก่อนทำสิ่งสำคัญ เช่น เผยแพร่เว็บไซต์ และเมื่อผู้ให้บริการขอการอนุมัติ",
   "agentSettings.runtime.fullNote": "เอเจนต์ทำงานโดยไม่ถาม ยกเว้นคำถามที่ต้องการให้คุณตอบ",
   "agentSettings.access.workspace": "เฉพาะเวิร์กสเปซ",
   "agentSettings.access.ask": "ถามก่อน",
@@ -198,7 +198,7 @@ export const messages = {
   "agentSettings.deleteHistory.button": "ลบ",
   "agentSettings.deleteHistory.confirmTitle": "ลบประวัติแชทกับ {name} ไหม",
   "agentSettings.deleteHistory.confirmDescription":
-    "ข้อความและไฟล์ทั้งหมดของแชทนี้จะถูกลบออกจาก OpenBot และเอเจนต์จะลืมข้อมูลเหล่านั้น คุณเลิกทำไม่ได้ เธรดย่อย คำสั่ง โมเดล เครื่องมือ ความจำ เวิร์กสเปซ และเบราว์เซอร์จะไม่เปลี่ยนแปลง",
+    "ข้อความและไฟล์ทั้งหมดของแชทนี้จะถูกลบออกจาก OpenBot และเอเจนต์จะลืมข้อมูลเหล่านั้น คุณเลิกทำไม่ได้ เธรดย่อย คำสั่ง โมเดล เครื่องมือ ความจำ เวิร์กสเปซ และเบราว์เซอร์จะไม่เปลี่ยนแปลง OpenBot จะลบประวัติที่ผู้ให้บริการ CLI เก็บไว้ด้วย บางส่วนอาจยังอยู่: Codex จะเก็บแชทไว้ในคลังเท่านั้น ผู้ให้บริการบางรายลบประวัติของตนไม่ได้ และเซิร์ฟเวอร์เวอร์ชันเก่าจะยังเก็บประวัตินี้ไว้",
   "agentSettings.deleteHistory.confirm": "ลบประวัติ",
   "agentSettings.deleteHistory.failed": "ลบประวัติไม่สำเร็จ",
   "agentSettings.deleteAgent.title": "ลบเอเจนต์",

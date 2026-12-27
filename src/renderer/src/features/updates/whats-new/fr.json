@@ -1,5 +1,151 @@
 [
   {
+    "version": "0.96.8",
+    "date": "2026-12-27",
+    "notices": [
+      "Mettez à jour le serveur que vous avez rejoint en version 0.96.8 pour utiliser les corrections du serveur."
+    ],
+    "groups": [
+      {
+        "type": "changed",
+        "items": [
+          "Les réponses longues des agents utilisent moins de processeur pendant leur arrivée. OpenBot écrit aussi moins de données sur le disque."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "OpenBot ne s’arrête plus lorsqu’un agent ferme un onglet du navigateur qui a planté. Auparavant, cela pouvait interrompre le travail en cours dans toutes les discussions actives.",
+          "Un agent Gemini passe à son modèle de secours lorsqu’il atteint une limite d’utilisation après une commande en arrière-plan. Le modèle de secours poursuit la même requête.",
+          "« Supprimer l’historique » supprime aussi la copie de la discussion conservée par OpenCode, Claude Code ou Pi. Si vous avez poursuivi la discussion dans l’application du fournisseur, elle y est aussi supprimée.",
+          "Les agents voient désormais pourquoi une étape d’un workflow attend. Auparavant, un agent pouvait relancer le même travail."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.96.7",
+    "date": "2026-12-26",
+    "notices": [
+      "Mettez à jour le serveur que vous avez rejoint en version 0.96.7 pour utiliser les corrections du serveur."
+    ],
+    "groups": [
+      {
+        "type": "fixed",
+        "items": [
+          "Les agents peuvent de nouveau lire les PDF. La version 0.96.6 ne pouvait lire aucun PDF.",
+          "Les cellules de tableur et App Studio refonctionnent. Vous pouvez modifier des cellules, revenir à une version antérieure d’une application et ouvrir un modèle de départ d’App Studio.",
+          "Un nouveau fil dans un canal d’un serveur rejoint s’ouvre de nouveau. Votre premier message est envoyé.",
+          "ChatGPT et Gemini reviennent d’eux-mêmes après une longue panne réseau. OpenBot réessaie toutes les 5 minutes.",
+          "Les agents conservent toute leur conversation lorsqu’une mise à jour apporte une nouvelle version de Bun. Les agents ChatGPT et Kimi continuent malgré tout à partir d’un historique court.",
+          "Une dictée qui s’arrête d’elle-même joue désormais un son et affiche la raison."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.96.6",
+    "date": "2026-12-26",
+    "notices": [
+      "Mettez à jour le serveur que vous avez rejoint en version 0.96.6 pour utiliser les nouvelles fonctions du serveur et les corrections."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Les scripts locaux peuvent voir ce que fait chaque agent. La commande « openbot-cli list --json » indique si un agent est prêt, au travail, en file d’attente ou en attente d’une personne."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Chaque serveur reçoit désormais 50 000 appels gratuits par mois à Gmail, Google Calendar et Google Drive. Avant, il en recevait 5 000.",
+          "La vue de l’ordinateur d’un serveur rejoint s’ouvre plus vite. Cela aide surtout avec une connexion lente."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Un agent Claude ne reste plus bloqué sur « En cours » après avoir terminé. Il prend en compte vos messages suivants.",
+          "Le texte non envoyé revient après un plantage ou une fermeture forcée. Au pire, seules la ou les deux dernières secondes sont perdues.",
+          "Les modèles que vous avez désactivés restent désactivés quand le fichier de vos choix est endommagé. OpenBot utilise les choix du dernier démarrage normal.",
+          "Un mot de passe saisi avec « Save to Vault » activé est désormais enregistré même si OpenBot ne peut pas terminer le formulaire.",
+          "L’application de bureau se reconnecte d’elle-même à un serveur rejoint lorsque celui-ci ne répond plus.",
+          "Les agents OpenRouter, DeepSeek et Inception continuent de fonctionner après la mise à jour de Pi par OpenBot."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.96.5",
+    "date": "2026-12-25",
+    "notices": [
+      "Mettez à jour le serveur que vous avez rejoint en version 0.96.5 pour utiliser les nouvelles fonctions du serveur et les corrections."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Connectez une application installée sur un autre ordinateur ou dans le cloud à un serveur connecté à OpenBot. Créez une connexion MCP access et choisissez où l’application s’exécute."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Le chat indique quand un agent exécute plusieurs outils en même temps. La liste des étapes contient une ligne pour chaque étape.",
+          "Les étapes dépliées d’une réponse terminée s’affichent maintenant au-dessus de la réponse. Avant, elles s’affichaient en dessous."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Après une mise à jour, les fournisseurs ne restent plus bloqués sur « Vérification » à cause d’un gros dossier Gemini.",
+          "Les routines reprennent quand « Redémarrer maintenant » ne peut pas d’abord enregistrer les données du navigateur. La mise à jour s’installe maintenant aussi dans ce cas.",
+          "Un agent ne peut plus modifier ni supprimer par erreur toutes les lignes d’une table partagée. OpenBot refuse la modification et indique à l’agent comment la corriger.",
+          "Le navigateur intégré vous garde connecté à Discord et à des sites similaires. Avant, il fallait parfois vous reconnecter après avoir quitté OpenBot.",
+          "OpenBot sous Linux garde l’ancien AppImage lorsqu’une mise à jour ne peut pas s’installer. Avant, OpenBot pouvait disparaître de l’ordinateur.",
+          "Les agents que vous transférez sur un nouvel ordinateur gardent leur modèle. Cela fonctionne aussi lorsque vous connectez le fournisseur après l’importation."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.96.4",
+    "date": "2026-12-25",
+    "notices": [
+      "Mettez à jour le serveur que vous avez rejoint en version 0.96.4 pour utiliser les nouvelles fonctions du serveur et les corrections.",
+      "Dans un groupe WhatsApp réglé sur « Chaque message », vos propres messages démarrent maintenant aussi vos agents et utilisent des tours d’agent."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Choisissez un modèle et un effort de raisonnement pour un fil. Ouvrez le menu des modèles dans le fil. « Comme l’agent » rétablit le modèle de l’agent.",
+          "Recevez une notification quand le travail d’un canal s’arrête avant d’être terminé. Ouvrez le canal, puis sélectionnez « Continuer » ou confiez la tâche à un autre agent.",
+          "Approuvez en un clic toutes les suggestions du CRM que vous voyez. Sélectionnez « Tout approuver » dans le panneau Suggestions."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Vos messages dans une discussion utilisent maintenant votre propre couleur de chat. Pour retrouver la couleur de l’agent, réglez « Couleur du chat » sur « Aucune ».",
+          "La zone de message d’un agent a de nouveau un seul bouton +. « Joindre des fichiers » est le premier élément de son menu."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "OpenBot sur un Mac ne plante plus quand « Lire la sélection à voix haute » lit du texte dans OpenBot lui-même.",
+          "OpenBot sous Linux ne se ferme plus quand le bureau ne peut pas ouvrir la fenêtre de fichiers. Il indique maintenant ce qu’il faut installer.",
+          "Les routines reprennent quand « Redémarrer maintenant » constate que le fichier de mise à jour manque. Avant, elles restaient arrêtées jusqu’au redémarrage d’OpenBot.",
+          "Une routine ne s’arrête plus au milieu de son plan pour s’afficher ensuite comme réussie. L’agent continue maintenant avec les étapes restantes.",
+          "Un Mac dont « Empêcher la mise en veille » est activé reste éveillé pendant qu’OpenBot redémarre pour installer une mise à jour.",
+          "Vous pouvez ouvrir la même page du navigateur d’un agent sur deux appareils en même temps."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.96.3",
     "date": "2026-12-24",
     "notices": [

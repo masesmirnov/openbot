@@ -50,7 +50,7 @@ export const messages = {
   "channel.conversation.askSomeoneElse": "다른 멤버에게 묻기",
   "channel.conversation.waitWork": "대기 중 - 지금 하는 작업이 끝나면 {name}이(가) 시작해요",
   "channel.conversation.waitStart": "대기 중 - {name}이(가) 아직 시작하지 않았어요",
-  "channel.conversation.waitRestart": "대기 중 - 다시 시작되면 {name}이(가) 시작해요",
+  "channel.conversation.waitRestart": "대기 중 - 실행 중인 작업이 끝나면 {name}이(가) 다시 시작돼요",
   "channel.conversation.waitServerBusy":
     "대기 중 - 이 컴퓨터가 스레드를 하나 더 실행할 수 있으면 {name}이(가) 시작해요",
   "channel.conversation.waitOneTurn": "대기 중 - {name}의 제공자는 한 번에 한 턴씩 실행해요",
@@ -63,7 +63,7 @@ export const messages = {
   "channel.conversation.waitReasonBrowser": "{holder}이(가) 브라우저를 먼저 사용해요",
   "channel.conversation.waitReasonWork": "지금 하는 작업이 끝나면 시작해요",
   "channel.conversation.waitReasonStart": "아직 시작하지 않았어요",
-  "channel.conversation.waitReasonRestart": "다시 시작되면 시작해요",
+  "channel.conversation.waitReasonRestart": "실행 중인 작업이 끝나면 다시 시작돼요",
   "channel.conversation.waitReasonServerBusy": "스레드를 하나 더 실행할 수 있으면 시작해요",
   "channel.conversation.waitReasonOneTurn": "제공자가 한 번에 한 턴씩 실행해요",
   "channel.conversation.waitReasonLimit": "사용 한도에 도달했어요",
@@ -106,7 +106,7 @@ export const messages = {
   "channel.settings.deleteHistory.button": "삭제",
   "channel.settings.deleteHistory.confirmTitle": "{name}의 기록을 삭제할까요?",
   "channel.settings.deleteHistory.confirmDescription":
-    "이 채널의 모든 메시지와 파일이 OpenBot에서 삭제되고 멤버도 잊어요. 되돌릴 수 없어요. 멤버, 지침, 메모리, 루틴, 작업은 바뀌지 않아요.",
+    "이 채널의 모든 메시지와 파일이 OpenBot에서 삭제되고 멤버도 잊어요. 되돌릴 수 없어요. 멤버, 지침, 메모리, 루틴, 작업은 바뀌지 않아요. CLI 제공자가 저장한 기록도 OpenBot이 삭제해요. 일부는 남을 수 있어요. Codex는 채팅을 보관만 하고, 일부 제공자는 기록을 삭제할 수 없고, 이전 버전의 서버에는 기록이 남아요.",
   "channel.settings.deleteHistory.confirm": "기록 삭제",
   "channel.settings.deleteHistory.failed": "기록을 삭제할 수 없어요.",
   "channel.settings.routines": "루틴",

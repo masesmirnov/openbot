@@ -17,9 +17,12 @@ export const messages = {
   "error.provider.acpRefusedUntilRestart":
     "{provider} דחה הודעה, ולכן OpenBot סיים את התהליך שלו. יש לשלוח את ההודעה שוב.",
   "error.provider.acpServerLost": "{provider} איבד את החיבור שלו. יש לשלוח את ההודעה שוב.",
+  "error.provider.accountCheckFailed": "לא ניתן לאמת את {provider}. החיבור הקיים נשמר.",
   "error.provider.acpServerLostEnded": "{provider} איבד את החיבור שלו, ולכן OpenBot סיים את התהליך שלו.",
   "error.provider.acpModelLimited":
     "{provider} לא יכול להפעיל את המודל הזה כרגע. יש לנסות שוב בעוד רגע, או לבחור מודל אחר.",
+  "error.provider.acpProviderFailed":
+    "אירעה שגיאה בצד של {provider}, ולכן התשובה נעצרה. יש לשלוח את ההודעה שוב או לבחור מודל אחר.",
   "error.provider.acpStopUnfinished": "{provider} לא סיים תור שנעצר, ולכן OpenBot סיים את התהליך שלו.",
   "error.provider.acpSettingsTimedOut": "{provider} לא הגיב בזמן. יש לנסות שוב בעוד רגע.",
   "error.provider.acpPlanUsedUp":
@@ -112,10 +115,15 @@ export const messages = {
     "לא ניתן להתקין את סביבת ההרצה כי תוכנה אחרת מחזיקה את הקבצים שלה פתוחים. יש לסגור אותה ולנסות שוב.",
   "error.provider.runtimeInstallFailed":
     "ההורדה הסתיימה, אבל OpenBot לא הצליח להתקין את הקבצים. תוכנת אנטי-וירוס או תוכנה אחרת יכולה לחסום אותם. אפשר לנסות שוב.",
+  "error.provider.runtimeStartTimedOut":
+    "ההורדה הסתיימה, אבל התוכנה לא התחילה לפעול בזמן. ייתכן שהמחשב עמוס. אפשר לנסות שוב. אם זה קורה שוב, יש להפעיל מחדש את המחשב שבו פועל OpenBot.",
+  "error.provider.runtimeFilesNotInstalled":
+    "ההורדה הסתיימה, אבל OpenBot לא הצליח להתקין את הקבצים במחשב הזה. אפשר לנסות שוב. אם השגיאה נמשכת, יש לדווח על הבעיה ל-OpenBot.",
   "error.provider.runtimeSetupFailed": "OpenBot לא הצליח לסיים את ההגדרה. אפשר לנסות שוב.",
   "error.provider.metadataHttp": "הורדת המטא-נתונים של סביבת ההרצה נכשלה עם HTTP {status}.",
   "error.provider.metadataIntegrity": "המטא-נתונים של סביבת ההרצה נכשלו בבדיקת השלמות.",
   "error.provider.diskSpace": "אין מספיק שטח דיסק פנוי בשביל הספק הזה.",
+  "error.provider.storageLimit": "OpenBot הגיע למגבלת האחסון שלו במחשב הזה. יש לפנות מקום ואז לנסות שוב.",
   "error.provider.unexpectedVersion": "סביבת ההרצה של הספק החזירה גרסה לא צפויה.",
   "error.provider.metadataNoData": "הורדת המטא-נתונים של סביבת ההרצה לא החזירה נתונים.",
   "error.provider.metadataTooLarge": "המטא-נתונים של סביבת ההרצה גדולים מדי.",
@@ -241,6 +249,7 @@ export const messages = {
   "error.provider.cliActivateFailed": "OpenBot לא הצליח להפעיל את ה-CLI המנוהל.",
   "error.provider.noMainlandChinaSignIn": "ל-{provider} אין התחברות עבור סין היבשתית.",
   "error.provider.cliNewVersionNotStarted": "הגרסה החדשה לא התחילה.",
+  "error.provider.cliVersionNotStarted": "גרסה {version} לא מתחילה במחשב הזה. OpenBot ממשיך להשתמש בגרסה שעובדת.",
   "error.provider.cliBusyReconnect": "ה-CLI של {provider} עובד על פעולה. יש להמתין לסיומה ואז להתחבר מחדש.",
   "error.provider.signOutBusyAgents":
     "הסוכנים האלה עדיין משתמשים ב-{provider}: {agents}. יש לעצור את העבודה שלהם או להמתין לסיומה ואז להתנתק. סוכן לא יכול לנתק את הספק שהוא משתמש בו.",
@@ -287,6 +296,8 @@ export const messages = {
     "OpenCode לא השתמש במפתח ששמרת ב-OpenBot. הוא השתמש במפתח OpenCode Go אחר ש-OpenCode שומר בעצמו, ו-OpenCode Go דחה את המפתח הזה. כדי להסיר את המפתח הזה, הרץ את `opencode auth logout opencode-go` בטרמינל במחשב שמריץ את הסוכן, ובחר את המפתח. לאחר מכן נסה שוב.",
   "error.provider.opencodeGoRequestRefused":
     "OpenCode Go דחה את הבקשה. מפתח API חדש לא יפתור את זה. ייתכן שהתוכנית שלך ב-OpenCode Go לא פעילה, או ש-OpenCode Go חוסם את הרשת שלך: חלק מהשירותים חוסמים VPN, שרתי Proxy או מדינות מסוימות. ודא ב-OpenCode Console שהתוכנית פעילה, או כבה את ה-VPN, ואז נסה שוב. אפשר גם לבחור מודל אחר.",
+  "error.provider.opencodeGoRefusalReason":
+    "OpenCode Go דחה את הבקשה. יש לבדוק את התוכנית ואת מפתח ה-API ב-OpenCode Console, או לבחור מודל אחר.\n{detail}",
   "error.provider.opencodeServiceFailure":
     "OpenCode לא הצליח להשלים את הפעולה הזו כי השירות המקומי שלו נכשל. יש לנסות שוב. אם השגיאה נמשכת, יש לחבר מחדש את OpenCode בהגדרות.",
   "error.provider.opencodeStorageFailure":
@@ -298,6 +309,10 @@ export const messages = {
     "OpenCode לא מצליח להגיע לשירות המקומי שלו במחשב שבו הוא פועל. חומת אש, אפליקציית אבטחה או אפליקציית פרוקסי או VPN עלולות לחסום אותו. יש לאשר את OpenCode באפליקציה הזו ולנסות שוב.",
   "error.provider.opencodeRateLimited":
     "ספק המודלים דחה את הבקשה בגלל מגבלת הקצב שלו. יש להמתין כמה דקות או לבחור מודל אחר, ואז לנסות שוב.\n{detail}",
+  "error.provider.opencodeRateLimitedMinutes":
+    "ספק המודלים דחה את הבקשה בגלל מגבלת הקצב שלו. הוא יקבל בקשות שוב בעוד כ-{minutes} דק׳. יש להמתין או לבחור מודל אחר, ואז לנסות שוב.\n{detail}",
+  "error.provider.opencodeRateLimitedHours":
+    "ספק המודלים דחה את הבקשה בגלל מגבלת הקצב שלו. הוא יקבל בקשות שוב בעוד כ-{hours} שע׳. יש להמתין או לבחור מודל אחר, ואז לנסות שוב.\n{detail}",
   "error.provider.opencodeBilling":
     "ספק המודלים דחה את הבקשה בגלל החיוב בחשבון. המתנה לא תפתור זאת. יש להוסיף אמצעי תשלום או כספים בחשבון הספק, או לבחור מודל אחר.\n{detail}",
   "error.provider.opencodeInvalidUpload":
@@ -361,11 +376,15 @@ export const messages = {
     "{provider} לא קיבל את סביבת העבודה שבחרת. יש להתחבר שוב ולבחור בחשבון האישי שלך או בסביבת עבודה אחרת.",
   "error.provider.codexThreadInUse":
     "אפליקציית Codex אחרת פתחה את הצ'אט הזה, למשל אפליקציית Codex למחשב, Codex CLI או תוסף IDE. רק אפליקציה אחת בכל פעם יכולה לכתוב לצ'אט של Codex. יש לסגור את הצ'אט באותה אפליקציה ואז לשלוח את ההודעה שוב.",
+  "error.provider.codexHistoryBusy":
+    "Codex היה עסוק בשמירת היסטוריית הצ'אט, ולכן ההודעה הזו לא התחילה. יש להמתין רגע ואז לשלוח את ההודעה שוב. אם זה קורה לעתים קרובות, כדאי להפעיל פחות סוכני Codex בו־זמנית.",
   "error.provider.codexManagedPolicyRefused":
     "מדיניות Codex של הארגון לא מתירה את הגישה שהסוכן הזה משתמש בה. יש לבקש ממנהל המערכת לשנות את המדיניות, או לבחור ספק אחר לסוכן הזה.",
   "error.provider.realtimeLimitZero":
     "Linux עצר את הספק כי ל-OpenBot יש מגבלת מעבד בזמן אמת של 0. המגבלה מגיעה מהמערכת שלך. יש להתקין ולהפעיל את rtkit (`rtkit-daemon`), להריץ `systemctl --user restart xdg-desktop-portal`, ואז להפעיל מחדש את OpenBot. הפעלה מחדש של xdg-desktop-portal בלבד לא תעזור כל עוד rtkit חסר.",
   "error.provider.cpuUnsupported": "המעבד של המחשב הזה לא יכול להריץ את הספק הזה. השתמש בספק אחר.",
+  "error.provider.programNotAllowed":
+    "המחשב הזה לא מאפשר ל-OpenBot להפעיל תוכנות מתיקיית הנתונים שלו. יש לבקש ממי שמנהל את המחשב הזה לאפשר זאת.",
   "error.provider.programRefused": "מערכת ההפעלה של המחשב הזה לא יכולה להפעיל את הספק הזה. השתמש בספק אחר.",
   "error.provider.programRefusedUpdate":
     "מערכת ההפעלה של המחשב הזה לא יכולה להפעיל את הגרסה החדשה של {provider}. OpenBot ממשיך להשתמש בגרסה הנוכחית.",
@@ -684,6 +703,8 @@ export const messages = {
     "Gemini לא יכול לפתוח את קובץ ההגדרות של החשבון הזה, ולכן אינו יכול להתחבר. יש להסיר את החשבון ולהוסיף אותו שוב.",
   "error.provider.geminiSettingsUnreadable":
     "Gemini לא יכול לפתוח את קובץ ההגדרות שלו במחשב הזה, ולכן אינו יכול להתחבר. יש לסגור את האפליקציות האחרות שמשתמשות ב-Gemini, ואז לסגור ולפתוח שוב את OpenBot.",
+  "error.provider.geminiAccountDisabled":
+    "Google השביתה את חשבון Google הזה עבור Gemini. החסימה היא על החשבון, לא על ההודעה שלך. יש לבחור מודל של ספק אחר, או לבקש מ-Google להפעיל שוב את החשבון: {link}",
   "error.provider.geminiVerificationRequired":
     "נדרש אימות של החשבון שלך ב-Google לפני ש-Gemini יוכל לענות. יש לאמת את חשבון Google בדפדפן, ואז לשלוח את ההודעה שוב.",
   "error.provider.geminiSignInVerifyAccount":
@@ -796,6 +817,8 @@ export const messages = {
   "error.provider.poolLeftOutOrLimited":
     "שאר החשבונות מחוץ למאגר או הגיעו למגבלת השימוש. יש להתחבר מחדש או להחזיר חשבון למאגר בהגדרות השרת > ספקים.",
   "error.provider.poolNoneReady": "אין חשבון אחר מוכן במאגר. יש להתחבר מחדש או לבדוק את החשבונות בהגדרות השרת > ספקים.",
+  "error.provider.workflowChatClaudeKey":
+    "ההתחברות שלך אל Claude פגה. יש להתחבר שוב, או להשתמש במפתח ה-API: בהגדרות השרת > ספקים, יש לבחור „ניתוק” בחשבון Claude המנותק. לאחר מכן כל הסוכנים בחשבון הזה ישתמשו במפתח.",
   "error.provider.sessionSettingUnavailable": "ההגדרה הזו אינה זמינה בסשן הנוכחי של הספק.",
   "error.provider.sessionSettingInvalid": "הערך הזה אינו זמין עבור ההגדרה.",
   "error.provider.sessionSettingsBusy": "יש להמתין לסיום הפעולה הנוכחית לפני שינוי הגדרת סשן.",
@@ -841,7 +864,6 @@ export const messages = {
   "error.provider.museUnexpectedProvider": "Muse Code החזיר ספק מודלים לא צפוי.",
   "error.provider.museNoActiveTurn": "ל-Muse Code אין פעולה פעילה להכוונה.",
   "error.provider.museInvalidProtocol": "Muse Code החזיר תשובת פרוטוקול לא תקינה.",
-  "error.provider.museNotStarted": "Muse Code לא התחיל.",
   "error.provider.museNativeWindows": "Muse Code דורש קובץ הרצה מקורי ב-Windows.",
   "error.provider.museStartTimeout": "זמן האתחול של Muse Code אזל.",
   "error.provider.museStartStopped": "Muse Code נעצר במהלך האתחול.",

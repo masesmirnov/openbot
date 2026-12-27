@@ -72,7 +72,7 @@ export const messages = {
   "mobile.channel.chat.waitLimitReset": "Oczekiwanie – {name} osiągnął limit użycia do {reset}",
   "mobile.channel.chat.waitWork": "Oczekiwanie – {name} zacznie, gdy skończy bieżącą pracę",
   "mobile.channel.chat.waitStart": "Oczekiwanie – {name} jeszcze nie zaczyna pracy",
-  "mobile.channel.chat.waitRestart": "Oczekiwanie – {name} zacznie po ponownym uruchomieniu",
+  "mobile.channel.chat.waitRestart": "Oczekiwanie – {name} uruchomi się ponownie po zakończeniu bieżących zadań",
   "mobile.channel.chat.waitServerBusy":
     "Oczekiwanie – {name} zacznie, gdy ten komputer będzie mógł uruchomić kolejny wątek",
   "mobile.channel.chat.waitOneTurn": "Oczekiwanie – dostawca agenta {name} wykonuje jedną turę naraz",
@@ -85,7 +85,7 @@ export const messages = {
   "mobile.channel.chat.waitReasonBrowser": "Najpierw {holder} używa przeglądarki",
   "mobile.channel.chat.waitReasonWork": "Zacznie, gdy skończy bieżącą pracę",
   "mobile.channel.chat.waitReasonStart": "Jeszcze nie zaczyna pracy",
-  "mobile.channel.chat.waitReasonRestart": "Zacznie po ponownym uruchomieniu",
+  "mobile.channel.chat.waitReasonRestart": "Uruchomi się ponownie po zakończeniu bieżących zadań",
   "mobile.channel.chat.waitReasonServerBusy": "Zacznie, gdy ten komputer będzie mógł uruchomić kolejny wątek",
   "mobile.channel.chat.waitReasonOneTurn": "Jego dostawca wykonuje jedną turę naraz",
   "mobile.channel.chat.waitReasonLimit": "Osiągnął limit użycia",
@@ -166,7 +166,7 @@ export const messages = {
     "Wiadomości znikają, a członkowie o nich zapominają. Konfiguracja kanału zostaje.",
   "mobile.channel.deleteHistory.confirmTitle": "Usunąć historię kanału {name}?",
   "mobile.channel.deleteHistory.confirmBody":
-    "Wszystkie wiadomości i pliki tego kanału znikną z OpenBot, a członkowie o nich zapomną. Nie można tego cofnąć. Członkowie, instrukcje, wspomnienia, rutyny i zadania się nie zmienią.",
+    "Wszystkie wiadomości i pliki tego kanału znikną z OpenBot, a członkowie o nich zapomną. Nie można tego cofnąć. Członkowie, instrukcje, wspomnienia, rutyny i zadania się nie zmienią. OpenBot usuwa też historię przechowywaną przez dostawcę CLI. Część może zostać: Codex tylko archiwizuje swoje czaty, niektórzy dostawcy nie mogą usunąć swojej historii, a serwer ze starszą wersją ją zachowuje.",
   "mobile.channel.deleteHistory.confirm": "Usuń historię",
   "mobile.channel.deleteHistory.failed": "Nie udało się usunąć historii",
   "mobile.channel.deleteHistory.failedBody": "Host nie mógł usunąć historii.",

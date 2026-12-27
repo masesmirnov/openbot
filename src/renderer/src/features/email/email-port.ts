@@ -47,6 +47,7 @@ import type {
 } from "@openbot/contracts/ipc";
 import type { EmailPdfPreview } from "@openbot/ui/features/email/email-model";
 import { appPort } from "../../app-port";
+import { onServerReconnect } from "../../server-reconnect";
 import { releaseFilePreviewPage } from "../conversation/conversation-port";
 
 export type EmailChangeCause = "change" | "templates" | "resync";
@@ -152,12 +153,7 @@ export function desktopEmailHost(serverId: string): EmailHost {
         if (scoped.event.type === "email-changed") listener("change");
         else if (scoped.event.type === "email-templates-changed") listener("templates");
       });
-      let online: boolean | undefined;
-      const reconnect = window.openbot.servers.onEvent((servers) => {
-        const now = servers.some((server) => server.id === serverId && server.state === "online");
-        if (now && online === false) listener("resync");
-        online = now;
-      });
+      const reconnect = onServerReconnect(serverId, () => listener("resync"));
       return () => {
         events();
         reconnect();

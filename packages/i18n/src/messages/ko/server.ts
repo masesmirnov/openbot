@@ -2,6 +2,10 @@ import type { PartialTranslation } from "../../message";
 import type { messages as source } from "../en/server";
 
 export const messages = {
+  "server.mcp.place": "앱이 실행되는 위치",
+  "server.mcp.placeLocal": "이 서버의 컴퓨터",
+  "server.mcp.placeLocalHint": "로컬 주소를 사용합니다. 다른 컴퓨터는 연결할 수 없습니다.",
+  "server.mcp.placeRemote": "다른 컴퓨터 또는 클라우드",
   "server.mcp.relayHint": "요청과 응답은 OpenBot을 거칩니다. OpenBot은 이를 저장하지 않습니다.",
   "server.connection.planEnded": "{name}의 요금제가 종료되었어요",
   "server.connection.wakeFailed": "{name}을(를) 시작하지 못했어요",
@@ -850,6 +854,7 @@ export const messages = {
   "server.update.reason.fileTransfer": "파일 전송",
   "server.update.reason.browserControl": "에이전트의 브라우저 제어",
   "server.update.reason.updateOperation": "다른 업데이트 단계",
+  "server.update.reason.temporarySpace": "서버의 임시 파일을 위한 여유 공간",
   "server.update.reason.initialization": "OpenBot 시작",
   "server.update.reason.openQuestion": "에이전트 질문에 대한 답변",
   "server.update.reason.other": "기타 작업",

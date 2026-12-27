@@ -1,4 +1,5 @@
 import {
+  HIDDEN_DECRYPT_FAILURE,
   isJidBroadcast,
   isJidGroup,
   isJidNewsletter,
@@ -10,6 +11,7 @@ import {
   normalizeMessageContent,
   proto,
   type WAMessage,
+  WITHHELD_MESSAGE_TYPES,
 } from "@openbot/whatsapp/baileys";
 import { withMentionNames } from "../messaging-mentions";
 import {
@@ -19,9 +21,9 @@ import {
   type InboundMessage,
   type MessageTarget,
 } from "../messaging-types";
-import { WHATSAPP_HISTORY_KEEP_MS } from "./whatsapp-archive";
+import { PHONE_ONLY_TEXT, UNREADABLE_TEXT, WHATSAPP_HISTORY_KEEP_MS } from "./whatsapp-archive";
 import type { WhatsAppChatState } from "./whatsapp-chats";
-import { isFailureNoticeId, isOtherOpenBotPost, isWhatsAppGroupFailure } from "./whatsapp-loop-guard";
+import { isFailureNoticeId, isGroupPostId, isOtherOpenBotPost, isWhatsAppGroupFailure } from "./whatsapp-loop-guard";
 import { whatsAppText } from "./whatsapp-render";
 import {
   answersEveryMessage,
@@ -41,7 +43,7 @@ const CONTACT_LIMIT = 20;
 const CONTACT_PHONE_LIMIT = 5;
 const CONTACT_FIELD_LIMIT = 128;
 const WRAPPER_DEPTH = 5;
-const UNREADABLE_TEXT = "[A WhatsApp message that OpenBot cannot read]";
+const NO_CONTENT: proto.IMessage = { placeholderMessage: {} };
 const SILENT_KINDS: ReadonlySet<string> = new Set([
   "messageContextInfo",
   "senderKeyDistributionMessage",
@@ -67,7 +69,6 @@ export interface WhatsAppIdentity {
 
 export interface WhatsAppInboundContext {
   me: WhatsAppIdentity;
-  openedAt: number;
   now: number;
   rules: WhatsAppSenderRules;
   chats: WhatsAppChatState;
@@ -105,6 +106,14 @@ export function whatsAppDedupKey(message: WAMessage): string | null {
   return chat && id ? `${jidNormalizedUser(chat)}:${id}` : null;
 }
 
+export function arrivedWithoutContent(message: WAMessage): boolean {
+  return message.messageStubType === proto.WebMessageInfo.StubType.CIPHERTEXT;
+}
+
+function hiddenFromTheUser(message: WAMessage): boolean {
+  return message.category === "peer" || Boolean(message.messageStubParameters?.includes(HIDDEN_DECRYPT_FAILURE));
+}
+
 export async function whatsAppInbound(
   message: WAMessage,
   context: WhatsAppInboundContext,
@@ -112,13 +121,16 @@ export async function whatsAppInbound(
   const key = message.key;
   const rawChat = key.remoteJid;
   const id = key.id;
-  if (!rawChat || !id || !message.message) return null;
-  if (message.messageStubType === proto.WebMessageInfo.StubType.CIPHERTEXT) return null;
+  const withoutContent = arrivedWithoutContent(message);
+  const received = withoutContent ? NO_CONTENT : message.message;
+  if (!rawChat || !id || !received) return null;
+  if (withoutContent && hiddenFromTheUser(message)) return null;
+  if (!withoutContent) context.chats.forgetNoContentLabel(id);
   if (isJidStatusBroadcast(rawChat) || isJidNewsletter(rawChat) || isJidBroadcast(rawChat)) return null;
   if ((key.fromMe && context.isOwnPost(id)) || isFailureNoticeId(id)) return null;
   const age = context.now - sentAt(message);
   if (age > WHATSAPP_HISTORY_KEEP_MS) return null;
-  const content = openedContent(message.message);
+  const content = openedContent(received);
   if (!content || content.reactionMessage) return null;
   const protocol = content.protocolMessage;
   if (protocol && !savedChange(protocol)) return null;
@@ -148,13 +160,14 @@ export async function whatsAppInbound(
     fromMe: Boolean(key.fromMe),
   });
   if (decision.type === "ignore") return null;
-  const historyOnly = decision.type === "save" || context.historyOnly === true || age > MESSAGE_MAX_AGE_MS;
+  const historyOnly =
+    withoutContent || decision.type === "save" || context.historyOnly === true || age > MESSAGE_MAX_AGE_MS;
   const authorId = authorNumber ?? userOf(authorJid) ?? context.me.number;
   if (protocol) {
     await applyChange(protocol, chatJid, authorId, context);
     return null;
   }
-  const firstCopy = firstCopyId(message.message);
+  const firstCopy = firstCopyId(received);
   if (firstCopy && context.chats.keyOf(firstCopy)) return null;
   const name = message.pushName?.trim() || authorNumber || "WhatsApp";
   if (decision.type === "pair")
@@ -187,13 +200,14 @@ export async function whatsAppInbound(
   if (isSelfChat && isOtherOpenBotPost(text)) return historyOnly ? null : { type: "otherOpenBot", chatJid };
   const unreadable = !text && files.length === 0;
   if (unreadable && contentKinds(content).length === 0) return null;
-  context.chats.rememberKey(id, {
-    chatJid,
-    fromMe: Boolean(key.fromMe),
-    participant: key.participant ?? null,
-    text,
-    media: files.length > 0,
-  });
+  if (!withoutContent)
+    context.chats.rememberKey(id, {
+      chatJid,
+      fromMe: Boolean(key.fromMe),
+      participant: key.participant ?? null,
+      text,
+      media: files.length > 0,
+    });
   if (files[0])
     context.chats.rememberMedia(
       files[0].id,
@@ -202,6 +216,12 @@ export async function whatsAppInbound(
 
   const quotedThread = quotedId ? context.threadOf(quotedId) : null;
   const everyMessage = isGroup && answersEveryMessage(context.rules, chatJid);
+  const quotedAuthor = jidNormalizedUser(contextInfo?.participant ?? "");
+  const repliesToOwnRequest = quotedThread !== null && (await ownMentions([quotedAuthor], context)).size > 0;
+  const addressesAgent = everyMessage || namesMe || repliesToPost || repliesToOwnRequest;
+  const fromOtherOpenBot = isGroupPostId(id, chatJid) || isOtherOpenBotPost(text);
+  const ownGroupChatter = isGroup && Boolean(key.fromMe) && (fromOtherOpenBot || !addressesAgent);
+  const savedOnly = historyOnly || ownGroupChatter;
   const threadKey = !isGroup ? WHATSAPP_DIRECT_THREAD : (quotedThread ?? (everyMessage ? WHATSAPP_DIRECT_THREAD : id));
   const target: MessageTarget = {
     platformChannelId: chatJid,
@@ -209,7 +229,7 @@ export async function whatsAppInbound(
   };
 
   const approve = APPROVE_TEXT.test(text.trim());
-  if (!historyOnly && (approve || DECLINE_TEXT.test(text.trim())) && files.length === 0) {
+  if (!savedOnly && (approve || DECLINE_TEXT.test(text.trim())) && files.length === 0) {
     const menu =
       (quotedId ? ((m) => (m ? { messageId: quotedId, menu: m } : null))(context.chats.menu(quotedId)) : null) ??
       (everyMessage ? null : context.chats.latestMenu(chatJid, threadKey));
@@ -238,12 +258,12 @@ export async function whatsAppInbound(
     text:
       (await historyText(text, mentioned, chatJid, context)) ||
       files.map((file) => file.name).join(", ") ||
-      UNREADABLE_TEXT,
+      (WITHHELD_MESSAGE_TYPES.has(message.messageStubParameters?.[1]) ? PHONE_ONLY_TEXT : UNREADABLE_TEXT),
     sentAt: isoTime(message),
     ...(files.length ? { files } : {}),
   };
   const groupNotice = isGroup && !namesMe && files.length === 0 && (isWhatsAppGroupFailure(text) || customStatus);
-  if (historyOnly || unreadable || groupNotice || (isGroup && !addressed && !quotedThread)) {
+  if (savedOnly || unreadable || groupNotice || (isGroup && !addressed && !quotedThread)) {
     context.chats.rememberMessage(remembered);
     return null;
   }
@@ -594,10 +614,23 @@ function withMentions(text: string, mentioned: string[], mentionsOfMe: ReadonlyS
   let result = text;
   for (const jid of mentioned) {
     const user = userOf(jid);
-    if (!user) continue;
-    result = result.replaceAll(`@${user}`, mentionsOfMe.has(jid) ? "" : `@${user}`);
+    if (user && mentionsOfMe.has(jid)) result = withoutMention(result, `@${user}`);
   }
-  return result.replace(/\s{2,}/gu, " ").trim();
+  return result.trim();
+}
+
+function withoutMention(text: string, mention: string): string {
+  return text
+    .split("\n")
+    .map((line) => {
+      const [first = "", ...rest] = line.split(mention);
+      return rest.reduce((before, after) => {
+        const start = before.trimEnd();
+        const end = after.trimStart();
+        return start && end && (start !== before || end !== after) ? `${start} ${end}` : `${start}${end}`;
+      }, first);
+    })
+    .join("\n");
 }
 
 function mentionedIn(contextInfo: proto.IContextInfo | null): string[] {

@@ -42,9 +42,17 @@ export const messages = {
   "status.agent.routineSkippedUsageLimit": "Non exécutée : limite d’utilisation atteinte",
   "status.agent.routineSkippedNotRunning": "Non exécutée : OpenBot n’était pas en cours d’exécution",
   "status.agent.modelSwitchedForError": "Erreur du fournisseur. Passage à {model}.",
+  "status.agent.modelSwitchedForErrorReason": "Passage à {model} après une erreur du fournisseur : {reason}",
+  "status.agent.modelSwitchCauseOutputLimit": "La réponse du modèle a dépassé sa limite de sortie trois fois.",
+  "status.agent.modelSwitchCauseContextFull":
+    "Cette conversation a rempli la fenêtre de contexte du modèle, il n'avait donc plus de place pour répondre.",
+  "status.agent.modelSwitchCauseStalled": "{provider} ne répondait plus.",
+  "status.agent.modelSwitchCauseConnectionLost": "{provider} a perdu sa connexion.",
   "status.agent.modelSwitchedForNoAnswer": "{previous} a terminé le tour sans réponse. Passage à {model}.",
   "status.agent.modelSwitchedForSpentBalance":
     "{previous} n’a plus de crédits. Passage à {model}. Pour l’utiliser à nouveau, ajoutez des crédits, puis sélectionnez-le.",
+  "status.agent.modelSwitchedForDisabledAccount":
+    "Google a désactivé ce compte Google pour Gemini. Passage à {model}. Pour demander à Google de réactiver le compte : {link}",
   "status.agent.modelSwitchedForNoLicense":
     "Google indique que votre compte ne peut pas utiliser {previous}. Passage à {model}. Pour réessayer, sélectionnez-le.",
   "status.agent.modelReturnedAfterError": "Retour à {model} après l’erreur du fournisseur.",
@@ -170,6 +178,8 @@ export const messages = {
   "status.agent.browserActing": "Utilisation de la page web…",
   "status.agent.browserPaying": "Envoi du paiement…",
   "status.agent.browserReviewing": "Analyse de la page web…",
+  "status.agent.sharedComputerWaiting":
+    "En attente de {computer}. Si une demande s’y affiche, autorisez l’action là-bas.",
   "status.agent.memoriesSearching": "Recherche dans ses souvenirs…",
   "status.agent.chatsSearching": "Recherche dans ses anciennes discussions…",
   "status.agent.memoriesSearched": {
@@ -197,7 +207,12 @@ export const messages = {
   "status.agent.agentCoordinating": "Je me coordonne avec un autre agent…",
   "status.agent.agentResponseReviewing": "J’examine la réponse de l’autre agent…",
   "status.agent.commandRunningUnnamed": "Exécution d’une commande…",
+  "status.agent.stepsRunning": { one: "Exécution de {count} étape…", other: "Exécution de {count} étapes…" },
   "status.agent.toolStepWorking": "Je passe à l’étape suivante avec l’aide d’un outil…",
+  "status.agent.toolsFinding": "Recherche de l’outil adapté…",
+  "status.agent.toolsReading": "Lecture du mode d’emploi des outils…",
+  "status.agent.toolUsing": "Utilisation de l’outil « {tool} »…",
+  "status.agent.appToolUsing": "Utilisation de « {tool} » dans {app}…",
   "status.agent.webSearching": "Recherche sur le web de « {query} »…",
   "status.agent.urlFetching": "Ouverture de {host}…",
   "status.agent.fileReading": "Lecture de {name}…",
@@ -218,6 +233,7 @@ export const messages = {
   "status.agent.teammateAnswered": "{name} a répondu à cette question.",
   "status.agent.uiBlockClosedByMessage": "Fermé par un nouveau message",
   "status.agent.emailClosedByMessage": "L'e-mail n'a pas été envoyé. Fermé par un nouveau message.",
+  "status.agent.vaultPasswordNotSaved": "Mot de passe non enregistré dans le Vault : {name}",
   "status.agent.apiKeyScope.label": "Enregistrer pour",
   "status.agent.apiKeyScope.vault": "Tous les agents (Vault)",
   "status.agent.apiKeyScope.agent": "Cet agent seulement",
@@ -236,6 +252,17 @@ export const messages = {
   "status.agent.planStopped":
     "L’agent s’est arrêté avec des étapes en cours dans son plan. Envoyez un message pour continuer.",
   "status.agent.turnStopped": "L’agent s’est arrêté.",
+  "status.agent.turnStoppedVideo":
+    "L’agent s’est arrêté, mais la vidéo qu’il a lancée ne s’arrête pas. Elle coûte {credits} crédits et s’affichera dans ce chat quand elle sera prête.",
+  "status.agent.turnStoppedImage":
+    "L’agent s’est arrêté, mais l’image qu’il a lancée ne s’arrête pas. Elle coûte {credits} crédits et s’affichera dans ce chat quand elle sera prête.",
+  "status.agent.turnStoppedMedia":
+    "L’agent s’est arrêté, mais les {files} vidéos et images qu’il a lancées ne s’arrêtent pas. Elles coûtent {credits} crédits et s’afficheront dans ce chat quand elles seront prêtes.",
+  "status.agent.turnStoppedMediaNotMade":
+    "L’agent s’est arrêté. Une vidéo ou une image qu’il a lancée n’a pas été créée et n’a coûté aucun crédit.",
+  "status.agent.turnStoppedMediaMissing":
+    "L’agent s’est arrêté. OpenBot n’a pas pu récupérer une vidéo ou une image qu’il a lancée. {reason}",
+  "status.agent.turnStoppedMediaPart": "{detail} OpenBot n’a pas reçu une autre vidéo ou image qu’il a lancée.",
   "status.agent.restartStopped":
     "OpenBot a redémarré avant que l’agent ait terminé. Envoyez un message pour continuer.",
   "status.agent.restartContinues": "OpenBot a redémarré avant que l’agent ait terminé. L’agent continue.",

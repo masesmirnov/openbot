@@ -2,21 +2,22 @@ import assert from "node:assert/strict";
 import { once } from "node:events";
 import { createServer, type ServerResponse } from "node:http";
 import { join } from "node:path";
-import { redactText } from "@openbot/logging";
 import { Effect } from "effect";
 import { app, type BrowserWindow, type WebContents, webContents } from "electron";
 import { z } from "zod";
 import { BrowserHost } from "../src/backend/browser-host";
 import { runCauseEffect } from "../src/backend/effect-boundary";
-import type { DynamicToolCallParams, DynamicToolResult } from "../src/backend/protocol";
+import type { DynamicToolCallParams } from "../src/backend/protocol";
 import {
   argument,
-  destroyFixture,
+  browserToolParams,
+  closeFixture,
   fixturePaths,
   fixtureProgress,
   hiddenFixtureWindow,
   launchFixture,
   listenOnLoopback,
+  toolText,
   writeFixtureReport,
 } from "./browser-electron-fixture";
 import { parseBrowserToolText } from "./browser-snapshot-text";
@@ -81,6 +82,24 @@ const STORE_PAGE = `<!doctype html><meta charset="utf-8"><title>tick 0</title>
   }, 50);
 </script>`;
 
+const SIGN_IN_PAGE = `<!doctype html><meta charset="utf-8"><title>sign-in</title>
+<main><p>Sign-in page</p></main>
+<script>
+  const query = new URLSearchParams(location.search);
+  if (query.has("seed") && localStorage.seeded !== "yes") {
+    localStorage.seeded = "yes";
+    localStorage.token = "signed-in";
+  }
+  const token = localStorage.getItem("token");
+  localStorage.removeItem("token");
+  document.title = token === null ? "signed out" : "signed in";
+  addEventListener("beforeunload", (event) => {
+    if (event.isTrusted && token !== null) localStorage.token = token;
+    if (query.has("guard")) event.preventDefault();
+    if (query.has("hang")) for (;;);
+  });
+</script>`;
+
 const LAUNCH_PAGE = `<!doctype html><meta charset="utf-8"><title>launcher</title>
 <a id="independent" href="/timer?independent" target="_blank">independent</a>
 <a id="linked" href="/timer?linked" target="_blank" rel="opener">linked</a>`;
@@ -94,7 +113,7 @@ const scriptSchema = z.object({
   }),
 });
 
-const { cases, phase, recordCases, currentPhase } = fixtureProgress(runId);
+const { phase, recordCases, passedReport, reportFailure } = fixtureProgress(runId);
 const measurements: Record<string, number | string | boolean> = {};
 const uploads: ServerResponse[] = [];
 const server = createServer((request, response) => {
@@ -104,7 +123,8 @@ const server = createServer((request, response) => {
     return;
   }
   response.setHeader("Content-Type", "text/html; charset=utf-8");
-  response.end(request.url === "/launch" ? LAUNCH_PAGE : TIMER_PAGE);
+  if (request.url?.startsWith("/sign-in")) response.end(SIGN_IN_PAGE);
+  else response.end(request.url === "/launch" ? LAUNCH_PAGE : TIMER_PAGE);
 });
 
 const heldFrames: (() => void)[] = [];
@@ -116,7 +136,7 @@ const storeServer = createServer(async (request, response) => {
 
 let browser: BrowserHost | undefined;
 let window: BrowserWindow | undefined;
-let sequence = 0;
+const toolParams = browserToolParams("idle-freeze");
 
 void launchFixture(fixtureRoot, main);
 
@@ -139,17 +159,25 @@ async function main(): Promise<void> {
     };
     browser = new BrowserHost(window, join(fixtureRoot, "downloads"), statePath, hostOptions);
     const host = browser;
-    const params = (tool: string, args: DynamicToolCallParams["arguments"]): DynamicToolCallParams => ({
-      namespace: "openbot_browser",
-      tool,
-      arguments: args,
-      ownerAgentId: "fixture-agent",
-      threadId: "fixture-thread",
-      turnId: "fixture-turn",
-      callId: `idle-freeze-${++sequence}`,
-    });
     const call = (target: BrowserHost, tool: string, args: DynamicToolCallParams["arguments"]) =>
-      runCauseEffect(target.handleDynamicTool(params(tool, args)));
+      runCauseEffect(target.handleDynamicTool(toolParams(tool, args)));
+    const ticksDuringCall = async (target: BrowserHost, tabId: string) =>
+      scriptSchema.parse(
+        parseBrowserToolText(
+          toolText(
+            await call(target, "run_script", {
+              tabId,
+              script: `
+              const before = await evaluate("readTicks()");
+              await waitFor(async () => (await evaluate("readTicks()")) > before);
+              const after = await evaluate("readTicks()");
+              const lifecycle = await evaluate("window.lifecycle");
+              return { before, after, lifecycle };
+            `,
+            }),
+          ),
+        ),
+      );
 
     phase("idle-selected-tab-freezes");
     const tab = await runCauseEffect(host.open(timerUrl, "fixture-thread", "fixture-agent"));
@@ -164,22 +192,7 @@ async function main(): Promise<void> {
     recordCases("idle-unseen-selected-tab-freezes", "freeze-outlives-debugger-detach");
 
     phase("agent-call-thaws");
-    const result = scriptSchema.parse(
-      parseBrowserToolText(
-        text(
-          await call(host, "run_script", {
-            tabId: tab.id,
-            script: `
-              const before = await evaluate("readTicks()");
-              await waitFor(async () => (await evaluate("readTicks()")) > before);
-              const after = await evaluate("readTicks()");
-              const lifecycle = await evaluate("window.lifecycle");
-              return { before, after, lifecycle };
-            `,
-          }),
-        ),
-      ),
-    );
+    const result = await ticksDuringCall(host, tab.id);
     measurements.ticksDuringCall = result.value.after - result.value.before;
     measurements.lifecycle = result.value.lifecycle.join(",");
     assert(result.value.after > result.value.before, "The page timer did not run during the agent call.");
@@ -244,7 +257,9 @@ async function main(): Promise<void> {
     await waitForTicks(shown, (value) => value > shownFrom, "The restored shown tab did not run.");
     recordCases("restored-tab-loads-when-shown");
     await runCauseEffect(restored.setVisible({ visible: false }));
-    const snapshot = parseBrowserToolText(text(await call(restored, "snapshot", { tabId: tab.id, image: "never" })));
+    const snapshot = parseBrowserToolText(
+      toolText(await call(restored, "snapshot", { tabId: tab.id, image: "never" })),
+    );
     assert(
       z.object({ url: z.literal(timerUrl) }).safeParse(snapshot).success,
       "The agent snapshot of the restored tab failed.",
@@ -272,22 +287,7 @@ async function main(): Promise<void> {
       "The idle tab that a page opened was not frozen.",
     );
     recordCases("idle-page-opened-tab-freezes");
-    const thawed = scriptSchema.parse(
-      parseBrowserToolText(
-        text(
-          await call(restored, "run_script", {
-            tabId: independent.tabId,
-            script: `
-              const before = await evaluate("readTicks()");
-              await waitFor(async () => (await evaluate("readTicks()")) > before);
-              const after = await evaluate("readTicks()");
-              const lifecycle = await evaluate("window.lifecycle");
-              return { before, after, lifecycle };
-            `,
-          }),
-        ),
-      ),
-    );
+    const thawed = await ticksDuringCall(restored, independent.tabId);
     assert(thawed.value.after > thawed.value.before, "The page-opened tab did not run during the agent call.");
     recordCases("agent-call-thaws-page-opened-tab");
 
@@ -438,39 +438,94 @@ async function main(): Promise<void> {
     recordCases("turn-end-freezes-all-tabs-of-same-site");
     await runCauseEffect(turnHost.close(turnTab.id));
 
-    const report = {
-      status: "passed",
-      runId,
-      sourceSha: argument("source-sha"),
-      harnessRuntime: argument("harness-runtime"),
-      bunVersion: argument("bun-version"),
-      electron: process.versions.electron,
-      platform: process.platform,
-      cases,
-      measurements,
-      scope:
-        "Owned hidden native process, temporary profile, and loopback timer and IndexedDB pages. BrowserHost idle sweep with a short freeze delay, run_script, screenshot, setVisible, restore, tabs that a page opened with and without an opener link, and a frozen tab of another agent that holds the site storage. No provider calls.",
+    phase("leaving-page-saves-sign-in");
+    await runCauseEffect(turnHost.destroy());
+    browser = undefined;
+    const signInHost = () =>
+      new BrowserHost(fixtureWindow, join(fixtureRoot, "downloads"), join(fixtureRoot, "sign-in-tabs.json"), {
+        idleMemoryLow: Effect.sync(() => lowMemory),
+        tabSleep: { sweepMs: 100, awakeGraceMs: 10 * 60_000, freezeMs: 500, lowMemoryMs: 0 },
+        browserProfile: (agentId) => (agentId === "own-session-agent" ? { kind: "agent" } : { kind: "shared" }),
+      });
+    const openSignIn = async (host: BrowserHost, url: string) => {
+      const opened = await runCauseEffect(host.open(url, "fixture-thread", "fixture-agent"));
+      return { tabId: opened.id, contents: await waitForContents(url, "The sign-in page did not load.") };
     };
-    await writeFixtureReport(reportPath, report);
+    const expectSignedIn = (contents: WebContents, message: string) =>
+      assert.equal(contents.getTitle(), "signed in", message);
+    let signIn = signInHost();
+    browser = signIn;
+    for (const query of ["seed", "seed&guard", "seed&hang"]) {
+      const url = `${origin}/sign-in?${query}`;
+      const sleeper = await openSignIn(signIn, url);
+      expectSignedIn(sleeper.contents, "The sign-in page did not start signed in.");
+      lowMemory = true;
+      if (!sleeper.contents.isDestroyed())
+        await once(sleeper.contents, "destroyed", { signal: AbortSignal.timeout(STATE_DEADLINE_MS) });
+      lowMemory = false;
+      await runCauseEffect(signIn.screenshot(sleeper.tabId));
+      expectSignedIn(
+        await waitForContents(url, "The page did not wake."),
+        `A page (${query}) lost its sign-in asleep.`,
+      );
+      await runCauseEffect(signIn.close(sleeper.tabId));
+      assert(!liveContents().some((item) => item.getURL() === url), "The closed page still ran after the close.");
+    }
+    recordCases("sleeping-page-saves-sign-in", "leave-guard-does-not-stop-sleep", "endless-leave-does-not-stop-sleep");
+    const signInUrl = `${origin}/sign-in?seed`;
+    expectSignedIn((await openSignIn(signIn, signInUrl)).contents, "The closed page lost its sign-in.");
+    recordCases("closed-page-saves-sign-in");
+    await runCauseEffect(signIn.destroy());
+    assert(
+      !liveContents().some((item) => item.getURL() === signInUrl),
+      "The page still ran after the browser stopped.",
+    );
+    signIn = signInHost();
+    browser = signIn;
+    expectSignedIn(
+      (await openSignIn(signIn, signInUrl)).contents,
+      "The page lost its sign-in when the browser stopped.",
+    );
+    recordCases("stopped-browser-saves-sign-in");
+    const openOwnSignIn = async (url: string) => {
+      const opened = await runCauseEffect(signIn.open(url, "own-session-thread", "own-session-agent"));
+      return { tabId: opened.id, contents: await waitForContents(url, "The page of the own session did not load.") };
+    };
+    const busy = await openOwnSignIn(`${origin}/sign-in?seed&own`);
+    expectSignedIn(busy.contents, "The page of the own session did not start signed in.");
+    const busyCall = runCauseEffect(
+      signIn.handleDynamicTool({
+        ...toolParams("evaluate", {
+          tabId: busy.tabId,
+          expression: "window.busy = true, new Promise((resolve) => setTimeout(resolve, 2000, 1))",
+        }),
+        ownerAgentId: "own-session-agent",
+        threadId: "own-session-thread",
+      }),
+    );
+    while (!(await busy.contents.executeJavaScript("window.busy === true")))
+      await new Promise<void>((resolve) => setTimeout(resolve, 20));
+    const closing = runCauseEffect(signIn.close(busy.tabId));
+    await runCauseEffect(signIn.clearAgentSession("own-session-agent"));
+    await Promise.all([closing, busyCall]);
+    const cleared = await openOwnSignIn(`${origin}/sign-in?own`);
+    assert.equal(cleared.contents.getTitle(), "signed out", "A closing page wrote its sign-in back after the clear.");
+    recordCases("closing-page-does-not-undo-session-clear");
+
+    await writeFixtureReport(
+      reportPath,
+      passedReport({
+        platform: process.platform,
+        measurements,
+        scope:
+          "Owned hidden native process, temporary profile, and loopback timer and IndexedDB pages. BrowserHost idle sweep with a short freeze delay, run_script, screenshot, setVisible, restore, tabs that a page opened with and without an opener link, and a frozen tab of another agent that holds the site storage. No provider calls.",
+      }),
+    );
   } catch (error) {
-    await writeFixtureReport(reportPath, {
-      status: "failed",
-      runId,
-      sourceSha: argument("source-sha"),
-      phase: currentPhase(),
-      cases,
-      measurements,
-      reason: redactText(String(error)),
-    });
-    process.exitCode = 1;
+    await reportFailure(reportPath, error, { measurements });
   } finally {
     phase("native-cleanup");
-    await destroyFixture(browser, window);
-    for (const fixtureServer of [server, storeServer]) {
-      fixtureServer.closeAllConnections();
-      await new Promise<void>((resolve) => fixtureServer.close(() => resolve()));
-    }
-    app.exit(Number(process.exitCode ?? 0));
+    await closeFixture(browser, window, server, storeServer);
   }
 }
 
@@ -560,10 +615,4 @@ async function upgradeStore(
   message: string,
 ): Promise<string> {
   return z.string().parse(await before(contents.executeJavaScript(`window.upgradeStore(${version})`, true), message));
-}
-
-function text(result: DynamicToolResult): string {
-  const item = result.contentItems.find((content) => content.type === "inputText");
-  assert(item?.type === "inputText", "Missing fixture tool text.");
-  return item.text;
 }

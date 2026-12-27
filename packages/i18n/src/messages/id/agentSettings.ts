@@ -168,7 +168,7 @@ export const messages = {
   "agentSettings.runtime.fullAccessNote":
     "Agen berjalan dengan akses penuh ke komputer dari ruang kerjanya dan folder bersama.",
   "agentSettings.runtime.askNote":
-    "Agen meminta izin sebelum menggunakan alat OpenBot atau menerbitkan situs, serta saat penyedianya meminta persetujuan.",
+    "Agen meminta izin sebelum tindakan sensitif, seperti menerbitkan situs, serta saat penyedianya meminta persetujuan.",
   "agentSettings.runtime.fullNote":
     "Agen bertindak tanpa meminta izin, kecuali jika perlu mengajukan pertanyaan kepada Anda.",
   "agentSettings.access.workspace": "Hanya ruang kerja",
@@ -202,7 +202,7 @@ export const messages = {
   "agentSettings.deleteHistory.button": "Hapus",
   "agentSettings.deleteHistory.confirmTitle": "Hapus riwayat obrolan dengan {name}?",
   "agentSettings.deleteHistory.confirmDescription":
-    "Semua pesan dan file obrolan ini dihapus dari OpenBot dan agen melupakannya. Tindakan ini tidak dapat diurungkan. Utas samping, instruksi, model, alat, memori, ruang kerja, dan browser tidak berubah.",
+    "Semua pesan dan file obrolan ini dihapus dari OpenBot dan agen melupakannya. Tindakan ini tidak dapat diurungkan. Utas samping, instruksi, model, alat, memori, ruang kerja, dan browser tidak berubah. OpenBot juga menghapus riwayat yang disimpan oleh penyedia CLI. Sebagian bisa tetap ada: Codex hanya mengarsipkan obrolannya, beberapa penyedia tidak dapat menghapus riwayatnya, dan server dengan versi lama tetap menyimpannya.",
   "agentSettings.deleteHistory.confirm": "Hapus riwayat",
   "agentSettings.deleteHistory.failed": "Gagal menghapus riwayat.",
   "agentSettings.deleteAgent.title": "Hapus agen",

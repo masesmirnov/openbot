@@ -4,6 +4,7 @@ import {
   WHISPER_LANGUAGES,
   type WhisperLanguage,
 } from "@openbot/contracts/ipc";
+import { LANGUAGE_NAMES } from "@openbot/i18n";
 import {
   Item,
   ItemActions,
@@ -18,7 +19,6 @@ import {
 } from "@openbot/ui";
 import { useText } from "@openbot/ui/text";
 import { createMemo, Show } from "solid-js";
-import { VOICE_LANGUAGE_NAME } from "./voice-model-catalog";
 
 interface VoiceLanguageRowProps {
   value: VoiceLanguage | null;
@@ -31,18 +31,16 @@ interface VoiceLanguageRowProps {
 
 function flagFor(language: VoiceLanguage): string {
   if (language === AUTOMATIC_VOICE_LANGUAGE) return "🌐";
-  try {
-    const region = new Intl.Locale(language === "jw" ? "jv" : language).maximize().region;
-    if (region && /^[A-Z]{2}$/u.test(region))
-      return String.fromCodePoint(...[...region].map((letter) => 0x1f1e6 + letter.charCodeAt(0) - 65));
-  } catch {}
+  const region = new Intl.Locale(language === "jw" ? "jv" : language).maximize().region;
+  if (region && /^[A-Z]{2}$/u.test(region))
+    return String.fromCodePoint(...[...region].map((letter) => 0x1f1e6 + letter.charCodeAt(0) - 65));
   return "🌐";
 }
 
 export function VoiceLanguageRow(props: VoiceLanguageRowProps) {
   const { t, format } = useText();
   const languageName = (language: VoiceLanguage) =>
-    language === AUTOMATIC_VOICE_LANGUAGE ? t("settings.voice.language.automatic") : t(VOICE_LANGUAGE_NAME[language]);
+    language === AUTOMATIC_VOICE_LANGUAGE ? t("settings.voice.language.automatic") : t(LANGUAGE_NAMES[language]);
   const languageOptions = createMemo((): VoiceLanguage[] => {
     const collator = new Intl.Collator(format.locale);
     const own = props.languages;

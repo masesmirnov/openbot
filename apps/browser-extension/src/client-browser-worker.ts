@@ -26,6 +26,7 @@ import {
   BROWSER_ANSWER_MESSAGE,
   BROWSER_CHANGED_MESSAGE,
   BROWSER_HOLD_MESSAGE,
+  BROWSER_LATE_ANSWERS_MESSAGE,
   BROWSER_PRESENCE_MESSAGE,
   BROWSER_RUN_MESSAGE,
   type BrowserAsk,
@@ -34,6 +35,7 @@ import {
   decodeSharingEnabled,
   decodeSharingGroupId,
   decodeSites,
+  OFFSCREEN_PAGE,
   OPENBOT_GROUP_TITLE,
   SHARING_ENABLED_KEY,
   SHARING_KEY,
@@ -87,6 +89,12 @@ async function savedBeforeAnswer(item: chrome.downloads.DownloadItem, denied: bo
     : `The person denied the download of ${name}, but Chrome had already saved the file, and OpenBot could not delete it. Tell the person to look for it in the downloads folder.`;
 }
 
+interface LateAnswer {
+  owner: string;
+  answer: ClientBrowserAnswer;
+  until: number;
+}
+
 interface Options {
   panelOpen: () => boolean;
   panelWindows: () => number[];
@@ -95,6 +103,7 @@ interface Options {
 }
 
 export interface ClientBrowserWorker {
+  offscreenClosing: () => void;
   panelClosed: () => void;
   busy: () => boolean;
 }
@@ -172,16 +181,15 @@ async function presence(): Promise<ClientBrowserPresence> {
   return buildBrowserPresence(await pagesOfSites(await chrome.tabs.query({})), current?.id);
 }
 
-async function addToGroup(tabId: number): Promise<number | null> {
+async function addToGroup(tabId: number): Promise<void> {
   const tab = await chrome.tabs.get(tabId);
-  if (tab.groupId !== chrome.tabGroups.TAB_GROUP_ID_NONE) return null;
+  if (tab.groupId !== chrome.tabGroups.TAB_GROUP_ID_NONE) return;
   const [inWindow] = await chrome.tabGroups.query({ title: OPENBOT_GROUP_TITLE, windowId: tab.windowId });
   const next = inWindow
     ? await chrome.tabs.group({ tabIds: [tabId], groupId: inWindow.id })
     : await chrome.tabs.group({ tabIds: [tabId], createProperties: { windowId: tab.windowId } });
   await chrome.tabGroups.update(next, { title: OPENBOT_GROUP_TITLE, color: GROUP_COLOR });
   await writeSharingGroupId(next);
-  return next;
 }
 
 async function approvedSites(): Promise<string[]> {
@@ -210,6 +218,9 @@ export function startClientBrowser(options: Options): ClientBrowserWorker {
   let changeTimer: ReturnType<typeof setTimeout> | undefined;
   const downloadGuards = new Map<string, DownloadGuard>();
   const deadlines = new Map<string, number>();
+  const offscreenRuns = new Set<string>();
+  const runsWithoutPage = new Set<string>();
+  let lateAnswers: LateAnswer[] = [];
   let listeningForDownloads = false;
   let downloadDecisions = 0;
   let downloadListenerTimer: ReturnType<typeof setTimeout> | undefined;
@@ -432,9 +443,7 @@ export function startClientBrowser(options: Options): ClientBrowserWorker {
       const result = await runCommand(event.command, {
         groupId: await sharedGroupId(),
         allow: (kind, url, detail) => allow(event, labels, kind, url, detail),
-        addToGroup: async (tabId) => {
-          await addToGroup(tabId);
-        },
+        addToGroup,
         watchDownloads: (url, allowed, action) => watchDownloads(event, labels, url, allowed, action),
         labels,
       });
@@ -467,13 +476,41 @@ export function startClientBrowser(options: Options): ClientBrowserWorker {
       .finally(() => deadlines.delete(event.id));
   }
 
+  function takeLateAnswers(owner: unknown): ClientBrowserAnswer[] {
+    const now = Date.now();
+    const fresh = lateAnswers.filter((late) => late.until > now);
+    lateAnswers = fresh.filter((late) => late.owner !== owner);
+    return fresh.flatMap((late) => (late.owner === owner ? [late.answer] : []));
+  }
+
+  function keepLateAnswer(owner: string | null, answer: ClientBrowserAnswer): void {
+    if (owner === null) return;
+    lateAnswers.push({ owner, answer, until: Date.now() + CLIENT_BROWSER_COMMAND_TIMEOUT_MS });
+    void chrome.runtime.sendMessage({ kind: BROWSER_CHANGED_MESSAGE }).catch(() => undefined);
+  }
+
   chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     if (!isDynamicRecord(message) || !fromExtensionPage(sender)) return undefined;
     if (message.kind === BROWSER_RUN_MESSAGE) {
       const request = decodeRunRequest(message);
       if (!request) return undefined;
-      void run(request.event, request.labels).then(sendResponse, () => sendResponse({}));
+      const { id } = request.event;
+      if (sender.url === chrome.runtime.getURL(OFFSCREEN_PAGE)) offscreenRuns.add(id);
+      void run(request.event, request.labels)
+        .then((answer) => {
+          if (runsWithoutPage.has(id)) keepLateAnswer(request.owner, answer);
+          else sendResponse(answer);
+        })
+        .catch(() => sendResponse({}))
+        .finally(() => {
+          offscreenRuns.delete(id);
+          runsWithoutPage.delete(id);
+        });
       return true;
+    }
+    if (message.kind === BROWSER_LATE_ANSWERS_MESSAGE) {
+      sendResponse({ answers: takeLateAnswers(message.owner) });
+      return undefined;
     }
     if (message.kind === BROWSER_PRESENCE_MESSAGE) {
       void presence().then(
@@ -561,6 +598,10 @@ export function startClientBrowser(options: Options): ClientBrowserWorker {
   setTimeout(() => void hold().catch(() => undefined), 2_000);
 
   return {
+    offscreenClosing: () => {
+      for (const id of offscreenRuns) runsWithoutPage.add(id);
+      offscreenRuns.clear();
+    },
     panelClosed: () => {
       setTimeout(() => void hold().catch(() => undefined), 1_000);
     },

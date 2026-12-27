@@ -126,8 +126,12 @@ export const messages = {
   "composer.voice.limitSoon": "Kayıt {seconds} saniye içinde duracak.",
   "composer.voice.limitReached": "Kayıt 10 dakika sınırında durdu. Söyledikleriniz mesajda.",
   "composer.voice.microphoneStopped": "Mikrofon durdu. O ana kadar söyledikleriniz mesajda.",
+  "composer.voice.leftChat": "Dikte ettiğiniz mesajdan ayrıldığınız için kayıt durdu. Söyledikleriniz o mesajda.",
+  "composer.voice.stopped.limit": "Kayıt 10 dakika sınırında durdu.",
+  "composer.voice.stopped.microphone": "Mikrofon durdu.",
+  "composer.voice.stopped.left": "Dikte ettiğiniz mesajdan ayrıldığınız için kayıt durdu.",
   "composer.voice.languageNotice":
-    "Dikte, İngilizce gibi 25 Avrupa dilinde dili kendisi bulur. Başka bir dil için ya da sözleriniz yanlış dilde çıkarsa daha büyük bir model ({size}) kullanın. Metin o zaman durduktan sonra görünür.",
+    "Dikte, İngilizce gibi 25 Avrupa dilinde dili kendisi bulur. Başka bir dil için ya da sözleriniz yanlış dilde çıkarsa dilinizi seçin. Dikte o zaman daha büyük bir model ({size}) kullanır ve metin durduktan sonra görünür.",
   "composer.voice.languageNotice.action": "Başka bir dil konuşuyorum",
   "composer.send.saveQueued": "Sıradaki mesajı kaydet",
   "composer.send.voice": "Sesli mesajı gönder",
@@ -171,6 +175,7 @@ export const messages = {
   "composer.voice.silentMicrophoneHelp.windows": "Ayarlar → Sistem → Ses’i açın ve Giriş altında mikrofonunuzu seçin.",
   "composer.voice.silentMicrophoneHelp.linux":
     "Bilgisayarın ses ayarlarını açın ve mikrofonunuzu giriş aygıtı olarak seçin.",
+  "composer.voice.dictationFailed": "Dikte başlatılamadı.",
   "composer.voice.readFailed": "Yanıt sesli okunamadı.",
   "composer.voice.languageUnsupported": "Yanıt sesli okunamadı. Bu dil henüz desteklenmiyor.",
   "composer.error.saveEditTryAgain": "Bu düzenleme bu bilgisayara kaydedilemedi. Tekrar deneyin.",

@@ -27,9 +27,18 @@ export const messages = {
   "routine.summary.weeklySentence": "Le {weekday} à {time}",
   "routine.summary.monthly": "le {day} de chaque mois à {time}",
   "routine.summary.monthlySentence": "Le {day} de chaque mois à {time}",
-  "routine.summary.intervalMinutes": "Toutes les {amount} minutes",
-  "routine.summary.intervalHours": "Toutes les {amount} heures",
-  "routine.summary.intervalDays": "Tous les {amount} jours",
+  "routine.summary.intervalMinutes": {
+    one: "Toutes les minutes",
+    other: "Toutes les {count} minutes",
+  },
+  "routine.summary.intervalHours": {
+    one: "Toutes les heures",
+    other: "Toutes les {count} heures",
+  },
+  "routine.summary.intervalDays": {
+    one: "Tous les jours",
+    other: "Tous les {count} jours",
+  },
   "routine.summary.advanced": "Planification avancée",
   "routine.summary.cron": "Cron {expression}",
 
@@ -129,6 +138,13 @@ export const messages = {
   "routine.history.nothingNew": "Rien de nouveau",
   "routine.history.linkedFailed": "Échec de {name} : {reason}",
   "routine.history.linkedUnfinished": "{name} n’a pas terminé.",
+  "routine.history.linkedNotStarted": "{name} n’a pas démarré",
+  "routine.history.linkedNotStartedMore": {
+    one: "{name} et {count} autre n’ont pas démarré",
+    other: "{name} et {count} autres n’ont pas démarré",
+  },
+  "routine.history.notStarted.noReport": "l’agent précédent a terminé sans rapport",
+  "routine.history.notStarted.notFinished": "l’agent précédent n’a pas terminé",
   "routine.history.range": "{from} – {until}",
   "routine.history.activityFailed": "Impossible de charger les requêtes du webhook.",
 
@@ -170,7 +186,6 @@ export const messages = {
   "routine.card.timeZone": "heure de {city}",
   "routine.card.saved": "Enregistrée",
   "routine.card.saveFailed": "Impossible d’enregistrer la planification.",
-  "routine.card.deleted": "Cette routine a été supprimée.",
   "routine.card.created": "Routine créée",
   "routine.card.updated": "Routine mise à jour",
   "routine.card.open": "Ouvrir la routine {name}",

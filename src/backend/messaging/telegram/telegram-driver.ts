@@ -8,7 +8,6 @@ import {
   type TelegramCallResult,
   type TelegramInlineKeyboard,
 } from "@openbot/contracts/signal-protocol/telegram-route";
-import { sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger } from "@openbot/logging";
 import { Effect, Result } from "effect";
 import type { MessagingHistoryStore } from "../messaging-history-store";
@@ -36,7 +35,7 @@ import {
 import type { SavedMessagingFiles } from "../saved-files";
 import { type TelegramChatState, TelegramChats } from "./telegram-chats";
 import { TelegramFileCopies } from "./telegram-file-copies";
-import { escapeHtml, hasTelegramMention, telegramChunks, telegramHtml, telegramPlainText } from "./telegram-render";
+import { escapeHtml, hasTelegramMention, inertMentions, telegramChunks, telegramHtml } from "./telegram-render";
 import { TelegramTransport } from "./telegram-transport";
 import {
   TELEGRAM_CALLBACK_PREFIXES,
@@ -359,10 +358,13 @@ class TelegramAdapter implements MessagingAdapter {
   }
 
   #statusHtml(text: string): string {
-    return telegramHtml(text).replace(/@⁠?([0-9]+)/gu, (_match, userId: string) => {
-      const name = this.#state.name(userId) ?? userId;
-      return `<a href="tg://user?id=${userId}">${escapeHtml(name)}</a>`;
-    });
+    return withLiveBotHandle(telegramHtml(text), this.#state.botUsername).replace(
+      /@⁠?([0-9]+)/gu,
+      (_match, userId: string) => {
+        const name = this.#state.name(userId) ?? userId;
+        return `<a href="tg://user?id=${userId}">${escapeHtml(name)}</a>`;
+      },
+    );
   }
 
   #content(body: MessageBody): {
@@ -395,7 +397,7 @@ class TelegramAdapter implements MessagingAdapter {
     send: (text: { text: string; html: boolean }) => Effect.Effect<A, MessagingAdapterError>,
   ): Effect.Effect<A, MessagingAdapterError> {
     const html = telegramHtml(markdown, (userId) => this.#state.name(userId) ?? userId);
-    const plain = () => send({ text: telegramPlainText(markdown), html: false });
+    const plain = () => send({ text: inertMentions(markdown), html: false });
     if (new TextEncoder().encode(html).byteLength > TELEGRAM_TEXT_LIMIT) return plain();
     return send({ text: html, html: true }).pipe(
       Effect.catch((failure) => (unparsable(failure) ? plain() : Effect.fail(failure))),
@@ -467,6 +469,19 @@ class TelegramAdapter implements MessagingAdapter {
   }
 }
 
+const TELEGRAM_BOT_USERNAME = /^[A-Za-z][A-Za-z0-9_]{4,31}$/u;
+const WORD_JOINER = String.fromCodePoint(0x2060);
+const HTML_TAGS = "(?:<[^>]*>)*";
+const VERBATIM_HTML = String.raw`<pre>[\s\S]*?</pre>|<code>[\s\S]*?</code>|<a [^>]*>[\s\S]*?</a>`;
+
+function withLiveBotHandle(html: string, botUsername: string): string {
+  if (!TELEGRAM_BOT_USERNAME.test(botUsername)) return html;
+  const inertHandle = `(?<![A-Za-z0-9_@]${HTML_TAGS})@${WORD_JOINER}(${botUsername})(?!${HTML_TAGS}[A-Za-z0-9_])`;
+  return html.replace(new RegExp(`${VERBATIM_HTML}|${inertHandle}`, "giu"), (match, handle: string | undefined) =>
+    handle ? `@${handle}` : match,
+  );
+}
+
 function uploadSkip(cause: unknown): MessagingUploadSkip {
   if (cause instanceof TelegramCallError) {
     if (cause.errorCode === 413 || cause.message.endsWith("file is too big")) return TOO_LARGE;
@@ -522,12 +537,12 @@ function unparsable(failure: MessagingAdapterError): boolean {
 }
 
 export interface TelegramDriverOptions {
-  ingress?: MessagingIngress;
+  ingress: MessagingIngress;
   history?: MessagingHistoryStore;
   files?: SavedMessagingFiles;
 }
 
-export function telegramDriver(options: TelegramDriverOptions = {}): MessagingDriver {
+export function telegramDriver(options: TelegramDriverOptions): MessagingDriver {
   const chats = new TelegramChats();
   const state = (credentials: Record<string, string>) => {
     const values = telegramCredentials(credentials);
@@ -537,7 +552,6 @@ export function telegramDriver(options: TelegramDriverOptions = {}): MessagingDr
     platform: "telegram",
     requiredCredential: "botId",
     createAdapter(credentials, driverOptions) {
-      if (!options.ingress) throw new Error(sourceText("error.messaging.telegramUnsupported"));
       const chat = state(credentials);
       const archive = options.history && {
         connectionId: driverOptions.connectionId,
@@ -549,7 +563,6 @@ export function telegramDriver(options: TelegramDriverOptions = {}): MessagingDr
       return new TelegramAdapter(options.ingress, chat.values, chat.state, copies, driverOptions);
     },
     createTransport(credentials, identity) {
-      if (!options.ingress) throw new Error(sourceText("error.messaging.telegramUnsupported"));
       const chat = state(credentials);
       return new TelegramTransport({
         identity,

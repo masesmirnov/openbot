@@ -1,4 +1,5 @@
-import { X_AGENT_LISTING_ID, X_EXTENSION_URL } from "@openbot/contracts/browser-extension-x";
+import { CHROME_EXTENSION_URL } from "@openbot/contracts/browser-extension";
+import { X_AGENT_LISTING_ID } from "@openbot/contracts/browser-extension-x";
 import type {
   AddedAgent,
   ClientAgentSummary,
@@ -38,6 +39,7 @@ import {
   mcpAccountUrl,
   sameSignInAddress,
   withOwnMcpAccount,
+  withoutMcpAccountFragment,
 } from "@openbot/contracts/mcp-accounts";
 import { type McpConnectFlow, mcpFlowFields, savedKeyFlow } from "@openbot/contracts/mcp-connect-flows";
 import { createPluginShareUrl } from "@openbot/contracts/plugin-links";
@@ -69,7 +71,6 @@ import type { T3CodeFound } from "@openbot/ui/features/marketplace/T3CodeConnect
 import type { McpConnectSubject } from "@openbot/ui/features/settings/McpConnectShell";
 import {
   currentPluginAppConfig,
-  isPluginAppConfig,
   type MarketplacePluginApp,
   type MarketplacePluginDetail,
   type MarketplacePluginPrompt,
@@ -79,11 +80,11 @@ import { currentText, useText } from "@openbot/ui/text";
 import { errorReference } from "@openbot/user-errors";
 import { createEffect, createMemo, createSignal, createStore, onCleanup, untrack } from "solid-js";
 import { actionToast } from "../../action-toast";
-import { desktopAnalytics } from "../../analytics";
+import { type DesktopAnalyticsScope, desktopAnalytics } from "../../analytics";
 import { writeClipboardText } from "../../clipboard";
 import { type AgentSkillCalls, readSkillLimit } from "../../skills-port";
 import type { ConnectorRegistry } from "../connectors/connector-registry";
-import type { McpServerSignIn, McpServerTools } from "../servers/mcp-server-tools";
+import { createMcpSignInChecks, type McpServerSignIn, type McpServerTools } from "../servers/mcp-server-tools";
 import { mcpSignInRecord } from "../servers/mcp-servers";
 import { desktopMarketplaceCalls, type MarketplaceCalls, type MarketplaceSignInRelay } from "./marketplace-calls";
 import { createPluginAppConfig } from "./marketplace-plugin-catalog";
@@ -99,7 +100,7 @@ import {
   removalHeld,
   removalWaits,
 } from "./marketplace-skill-removals";
-import { isT3CodeRow, T3_CODE_SLUG, t3CodePlugin } from "./t3-code-app";
+import { isMarketplaceAppRow, isT3CodeRow, T3_CODE_SLUG, t3CodeAccountId, t3CodePlugin } from "./t3-code-app";
 
 export type MarketplaceAgentRow = Pick<
   ClientAgentSummary,
@@ -161,6 +162,7 @@ export interface T3CodeConnectState {
   finding: boolean;
   steps: readonly string[];
   agentsBusy: boolean;
+  connectedUrls: readonly string[];
 }
 
 export interface PendingSkillConfirm {
@@ -242,6 +244,21 @@ interface AddedRecord {
 
 const skillSlug = (id: string) => (isGithubSkillId(id) ? "github" : id);
 
+function trackSkill(
+  analytics: DesktopAnalyticsScope,
+  skillId: string,
+  action: "install" | "uninstall" | "update" | "enable" | "disable",
+  succeeded: boolean,
+): void {
+  analytics.track("marketplace_action", {
+    entity: "skill",
+    action,
+    listing_slug: skillSlug(skillId),
+    result: succeeded ? "succeeded" : "failed",
+    ...(succeeded ? {} : { failure_code: `${action}_failed` }),
+  });
+}
+
 export function createMarketplaceController(
   props: MarketplaceControllerProps,
   serverSlots?: (tools: McpServerTools) => MarketplaceServerSlots,
@@ -280,13 +297,14 @@ export function createMarketplaceController(
   }
 
   const [added, setAdded] = createStore<Record<string, AddedRecord>>({});
+  const addedKey = (listingId: string) => [props.hostServerId ?? "", props.agentServerId ?? "", listingId].join("\n");
   function installation(listing: MarketplaceAgentSummary) {
     const copies = agents().filter((agent) => agent.marketplaceSource?.listingId === listing.id);
     return copies.find((agent) => (agent.marketplaceSource?.version ?? 0) < listing.version) ?? copies[0];
   }
   const canUpdate = () => !props.hostServerId || props.agentUpdateServerId === props.hostServerId;
   function agentState(listing: MarketplaceAgentSummary): AgentListingState {
-    if (added[listing.id]) return "added";
+    if (added[addedKey(listing.id)]) return "added";
     const copy = installation(listing);
     if (!copy) return "add";
     return canUpdate() && (copy.marketplaceSource?.version ?? 0) < listing.version ? "update" : "added";
@@ -322,6 +340,7 @@ export function createMarketplaceController(
     if (copy && "versionId" in listing && copy.marketplaceSource?.versionId === listing.versionId) return true;
     const key = `agent:${listing.id}`;
     if (busy[key]) return false;
+    const recordKey = addedKey(listing.id);
     const serverId = copy ? (props.hostServerId ? props.agentUpdateServerId : undefined) : props.agentServerId;
     const analytics = desktopAnalytics.scope();
     mark(key, true);
@@ -365,14 +384,14 @@ export function createMarketplaceController(
     mark(key, false);
     if (!agent) return false;
     setAdded((draft) => {
-      draft[listing.id] = { agent, serverId };
+      draft[recordKey] = { agent, serverId };
     });
     setNotice(t(copy ? "marketplace.notice.agentUpdated" : "marketplace.notice.agentAdded", { name: agent.name }));
     return true;
   }
 
   function openChat(listingId: string) {
-    const record = added[listingId];
+    const record = added[addedKey(listingId)];
     const copy = agents().find((agent) => agent.marketplaceSource?.listingId === listingId);
     const target: AddedRecord | undefined =
       record ?? (copy ? { agent: { id: copy.id, name: copy.name }, serverId: props.hostServerId } : undefined);
@@ -703,23 +722,12 @@ export function createMarketplaceController(
       try {
         await hostCalls.install({ agentId, skillId: skill.id, replaceModified: false });
         added.push(agentId);
-        analytics.track("marketplace_action", {
-          entity: "skill",
-          action: "install",
-          listing_slug: skillSlug(skill.id),
-          result: "succeeded",
-        });
+        trackSkill(analytics, skill.id, "install", true);
       } catch (cause) {
         failed.push(nameOf(agentId));
         reasons.add(marketplaceErrorMessage(cause));
         lastCause = cause;
-        analytics.track("marketplace_action", {
-          entity: "skill",
-          action: "install",
-          listing_slug: skillSlug(skill.id),
-          result: "failed",
-          failure_code: "install_failed",
-        });
+        trackSkill(analytics, skill.id, "install", false);
       }
     }
     if (alive && host === skillHost) {
@@ -748,10 +756,7 @@ export function createMarketplaceController(
       queueMicrotask(() => toast.dismiss(toastId));
       return true;
     };
-    async function removeFrom(
-      entries: readonly { agentId: string; modified: boolean }[],
-      afterEach: (agentId: string, removed: boolean) => void,
-    ) {
+    async function removeFrom(entries: readonly { agentId: string; modified: boolean; removal?: HeldRemoval }[]) {
       const failed: string[] = [];
       const reasons = new Set<string>();
       let lastCause: unknown;
@@ -767,26 +772,15 @@ export function createMarketplaceController(
             ...(entry.modified ? { removeModified: true } : {}),
           });
           removed = true;
-          analytics.track("marketplace_action", {
-            entity: "skill",
-            action: "uninstall",
-            listing_slug: skillSlug(skill.id),
-            result: "succeeded",
-          });
+          trackSkill(analytics, skill.id, "uninstall", true);
         } catch (cause) {
           failed.push(nameOf(entry.agentId));
           reasons.add(marketplaceErrorMessage(cause));
           lastCause = cause;
-          analytics.track("marketplace_action", {
-            entity: "skill",
-            action: "uninstall",
-            listing_slug: skillSlug(skill.id),
-            result: "failed",
-            failure_code: "uninstall_failed",
-          });
+          trackSkill(analytics, skill.id, "uninstall", false);
         }
         heldChangeSettled({ host, agentId: entry.agentId, skillId: skill.id, removed });
-        afterEach(entry.agentId, removed);
+        if (entry.removal) releaseRemoval(entry.removal);
       }
       if (counted) countSettling(skill.id, -1);
       if (failed.length > 0) reportSkillFailure(skillFailure(skill.name, failed, reasons, entries.length), lastCause);
@@ -794,19 +788,12 @@ export function createMarketplaceController(
     }
     async function commit() {
       if (!end()) return;
-      const waiting = held.filter((entry) => removalWaits(entry.removal));
-      await removeFrom(waiting, (agentId) => {
-        const entry = waiting.find((item) => item.agentId === agentId);
-        if (entry) releaseRemoval(entry.removal);
-      });
+      await removeFrom(held.filter((entry) => removalWaits(entry.removal)));
     }
     async function undo() {
       if (!end()) return;
       for (const entry of held) releaseRemoval(entry.removal);
-      const done = await removeFrom(
-        added.map((agentId) => ({ agentId, modified: false })),
-        () => undefined,
-      );
+      const done = await removeFrom(added.map((agentId) => ({ agentId, modified: false })));
       if (done && alive) setNotice(currentText().t("skill.marketplace.undone", { name: skill.name }));
     }
     const text = currentText();
@@ -841,23 +828,12 @@ export function createMarketplaceController(
       const analytics = desktopAnalytics.scope();
       try {
         await skillCalls().install({ agentId, skillId: skill.id, replaceModified });
-        analytics.track("marketplace_action", {
-          entity: "skill",
-          action: "update",
-          listing_slug: skillSlug(skill.id),
-          result: "succeeded",
-        });
+        trackSkill(analytics, skill.id, "update", true);
       } catch (cause) {
         failed.push(agentName(agentId));
         reasons.add(marketplaceErrorMessage(cause));
         lastCause = cause;
-        analytics.track("marketplace_action", {
-          entity: "skill",
-          action: "update",
-          listing_slug: skillSlug(skill.id),
-          result: "failed",
-          failure_code: "update_failed",
-        });
+        trackSkill(analytics, skill.id, "update", false);
       }
       await readInstalled(agentId);
     }
@@ -881,21 +857,10 @@ export function createMarketplaceController(
         const list = draft.installed[agentId];
         if (list) draft.installed[agentId] = list.map((item) => (item.skillId === skillId ? next : item));
       });
-      analytics.track("marketplace_action", {
-        entity: "skill",
-        action,
-        listing_slug: skillSlug(skillId),
-        result: "succeeded",
-      });
+      trackSkill(analytics, skillId, action, true);
     } catch (cause) {
       setError(marketplaceErrorMessage(cause), cause);
-      analytics.track("marketplace_action", {
-        entity: "skill",
-        action,
-        listing_slug: skillSlug(skillId),
-        result: "failed",
-        failure_code: `${action}_failed`,
-      });
+      trackSkill(analytics, skillId, action, false);
     }
     mark(key, false);
   }
@@ -934,7 +899,7 @@ export function createMarketplaceController(
 
   const [servers, setServers] = createSignal<readonly McpServerConfig[]>([]);
   const heldApps = (app: MarketplacePluginApp) => {
-    const rows = servers().filter((held) => isPluginAppConfig(held, app));
+    const rows = servers().filter((held) => isMarketplaceAppRow(held, app));
     return [
       ...rows.filter((row) => mcpAccountFragment(row.url) === null),
       ...rows.filter((row) => mcpAccountFragment(row.url) !== null),
@@ -1016,7 +981,7 @@ export function createMarketplaceController(
   });
 
   const isCatalogServer = (server: McpServerConfig) =>
-    translatedPlugins().some((plugin) => plugin.apps.some((app) => isPluginAppConfig(server, app)));
+    translatedPlugins().some((plugin) => plugin.apps.some((app) => isMarketplaceAppRow(server, app)));
 
   const apps = createMemo((): MarketplaceApp[] => {
     const plugins = translatedPlugins();
@@ -1044,7 +1009,7 @@ export function createMarketplaceController(
               category: "productivity",
               status: xAgent() ? "connected" : "idle",
               agent: xAgent(),
-              extensionUrl: X_EXTENSION_URL,
+              extensionUrl: CHROME_EXTENSION_URL,
             } satisfies MarketplaceApp,
           ]
         : []),
@@ -1425,10 +1390,13 @@ export function createMarketplaceController(
     return next;
   }
 
-  async function changeSignInApp(change: (serverId: string) => Promise<McpSignInAppState>) {
+  async function changeSignInApp(id: string, change: (serverId: string) => Promise<McpSignInAppState>) {
     const serverId = mcpServerId();
     const state = await change(serverId);
-    await readSignIns(serverId);
+    if (props.pluginServerId === serverId) {
+      mcpTools.signInChecks.clear(id);
+      await readSignIns(serverId);
+    }
     return state;
   }
 
@@ -1436,6 +1404,7 @@ export function createMarketplaceController(
     servers,
     isCatalogServer,
     signIns,
+    signInChecks: createMcpSignInChecks(() => props.pluginServerId, servers, signIns),
     save: async (config) => {
       const next = await changeMcpServers("mcp_server_saved", "mcp_server_save_failed", (serverId) =>
         calls().mcp.saveMcpServer({ config }, serverId),
@@ -1483,6 +1452,7 @@ export function createMarketplaceController(
       const serverId = mcpServerId();
       const states = await calls().mcp.signOutMcpServer({ mcpServerId: id }, serverId);
       if (props.pluginServerId === serverId) {
+        mcpTools.signInChecks.clear(id);
         signInsRead += 1;
         setSignIns(mcpSignInRecord(states));
       }
@@ -1526,9 +1496,9 @@ export function createMarketplaceController(
       return {
         load: (id: string) => mcp.mcpSignInApp({ mcpServerId: id }, serverId),
         save: (input: SaveMcpSignInAppInput) =>
-          changeSignInApp((serverId) => calls().mcp.saveMcpSignInApp(input, serverId)),
+          changeSignInApp(input.mcpServerId, (serverId) => calls().mcp.saveMcpSignInApp(input, serverId)),
         remove: (id: string) =>
-          changeSignInApp((serverId) => calls().mcp.removeMcpSignInApp({ mcpServerId: id }, serverId)),
+          changeSignInApp(id, (serverId) => calls().mcp.removeMcpSignInApp({ mcpServerId: id }, serverId)),
       };
     },
   };
@@ -1685,9 +1655,18 @@ export function createMarketplaceController(
     finding: false,
     steps: [],
     agentsBusy: false,
+    connectedUrls: [],
   });
   let t3Read = 0;
   let t3Settle: ((connected: boolean) => void) | null = null;
+  let t3Adding = false;
+  let t3AccessUrl: string | null = null;
+  const t3CodeRowAt = (app: MarketplacePluginApp, url: string) =>
+    heldApps(app).find((row) => sameSignInAddress(withoutMcpAccountFragment(row.url), url));
+  const t3CodeAddresses = () =>
+    t3CodePlugin(t3CodeUrl())
+      .apps.flatMap(heldApps)
+      .map((row) => withoutMcpAccountFragment(row.url));
 
   function endT3Connect(connected: boolean) {
     t3Read += 1;
@@ -1701,13 +1680,14 @@ export function createMarketplaceController(
     settle?.(connected);
   }
 
-  function connectT3Code(): Promise<boolean> {
+  function connectT3Code(adding: boolean): Promise<boolean> {
     const serverId = props.pluginServerId;
     if (!serverId) {
       setError(t("marketplace.error.installNoServer"));
       return Promise.resolve(false);
     }
     t3Settle?.(false);
+    t3Adding = adding;
     const find = props.t3CodeFind ? calls().t3Code?.find : undefined;
     const read = ++t3Read;
     const steps = [
@@ -1720,6 +1700,7 @@ export function createMarketplaceController(
       draft.found = null;
       draft.finding = Boolean(find);
       draft.steps = steps;
+      draft.connectedUrls = adding ? t3CodeAddresses() : [];
     });
     if (find)
       void find(serverId)
@@ -1742,8 +1723,16 @@ export function createMarketplaceController(
       draft.step = null;
       draft.finding = false;
     });
-    const installed = await installPlugin(localizedPlugin(t3CodePlugin(url), t), t3Connect.steps);
+    const plugin = localizedPlugin(t3CodePlugin(url), t);
+    const [app] = plugin.apps;
+    const atNewAddress = app !== undefined && heldApp(app) !== undefined && !t3CodeRowAt(app, url);
+    const accountId = t3Adding || atNewAddress ? t3CodeAccountId() : null;
+    const installed =
+      app && accountId
+        ? await addPluginAccount(plugin, app, { id: accountId, steps: t3Connect.steps })
+        : await installPlugin(plugin, t3Connect.steps);
     if (read !== t3Read) return;
+    t3AccessUrl = accountId ? mcpAccountUrl(url, accountId) : app ? (t3CodeRowAt(app, url)?.url ?? null) : null;
     const serverId = props.pluginServerId;
     if (!installed || !serverId || t3Connect.steps.length < 3 || agents().length === 0) return endT3Connect(installed);
     await readAccess(serverId, true);
@@ -1754,7 +1743,7 @@ export function createMarketplaceController(
   }
 
   async function finishT3CodeAgents(agentIds: readonly string[] | null) {
-    const row = servers().find(isT3CodeRow);
+    const row = servers().find((held) => held.url === t3AccessUrl);
     if (row) {
       setT3Connect((draft) => {
         draft.agentsBusy = true;
@@ -1850,20 +1839,29 @@ export function createMarketplaceController(
     return saved === true;
   }
 
-  async function addPluginAccount(plugin: MarketplacePluginDetail, app: MarketplacePluginApp): Promise<boolean> {
+  async function addPluginAccount(
+    plugin: MarketplacePluginDetail,
+    app: MarketplacePluginApp,
+    account?: { id: string; steps: readonly string[] },
+  ): Promise<boolean> {
     const serverId = props.pluginServerId;
     if (!serverId) {
       setError(t("marketplace.error.connectNoServer"));
       return false;
     }
-    if (!heldApp(app) || !accountsOffered(app) || !canConnectHere(plugin, [app])) return false;
+    if (!account && (!heldApp(app) || !accountsOffered(app))) return false;
+    if (!canConnectHere(plugin, [app])) return false;
     const key = `app:${plugin.slug}`;
     if (busy[key]) return false;
     mark(key, true);
     const base = createPluginAppConfig(app);
-    const config = { ...base, name: newAccountName(app), url: mcpAccountUrl(base.url, crypto.randomUUID()) };
+    const config = {
+      ...base,
+      name: newAccountName(app),
+      url: mcpAccountUrl(base.url, account?.id ?? crypto.randomUUID()),
+    };
     const saved = await run(async () => {
-      const connected = await connectStep(app, config);
+      const connected = await connectStep(app, config, config, account?.steps);
       if (!connected) return false;
       await writeServers(serverId, () => calls().mcp.saveMcpServer({ config: connected }, serverId));
       return true;
@@ -2113,9 +2111,10 @@ export function createMarketplaceController(
     canConnectApps: () => Boolean(props.pluginServerId),
     appsBlocked: () => props.pluginsBlocked,
     appBusy: (id) => Boolean(busy[`app:${id}`]) || connector(id)?.busy() === true,
-    connectApp: (app) => (app.id === T3_CODE_SLUG ? connectT3Code() : installPlugin(app.plugin)),
+    connectApp: (app) => (app.id === T3_CODE_SLUG ? connectT3Code(false) : installPlugin(app.plugin)),
     reconnectApp: (app, appId, accountId) => reconnectPluginApp(app.plugin, appId, accountId),
     addAccount: (app, appId) => {
+      if (app.id === T3_CODE_SLUG) return connectT3Code(true);
       const entry = app.plugin.apps.find((candidate) => candidate.id === appId);
       return entry ? addPluginAccount(app.plugin, entry) : Promise.resolve(false);
     },

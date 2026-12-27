@@ -74,7 +74,7 @@ export const messages = {
   "mobile.channel.chat.waitLimitReset": "Ожидание — {name} достиг лимита использования до {reset}",
   "mobile.channel.chat.waitWork": "Ожидание — {name} начнёт, когда закончит текущую работу",
   "mobile.channel.chat.waitStart": "Ожидание — {name}: работа ещё не началась",
-  "mobile.channel.chat.waitRestart": "Ожидание — {name} начнёт после перезапуска",
+  "mobile.channel.chat.waitRestart": "Ожидание — {name} перезапустится после завершения текущих задач",
   "mobile.channel.chat.waitServerBusy":
     "Ожидание — {name} начнёт, когда этот компьютер сможет запустить ещё одну ветку",
   "mobile.channel.chat.waitOneTurn": "Ожидание — провайдер агента {name} выполняет один ход за раз",
@@ -87,7 +87,7 @@ export const messages = {
   "mobile.channel.chat.waitReasonBrowser": "Сначала браузер использует {holder}",
   "mobile.channel.chat.waitReasonWork": "Начнёт, когда закончит текущую работу",
   "mobile.channel.chat.waitReasonStart": "Работа ещё не началась",
-  "mobile.channel.chat.waitReasonRestart": "Начнёт после перезапуска",
+  "mobile.channel.chat.waitReasonRestart": "Перезапустится после завершения текущих задач",
   "mobile.channel.chat.waitReasonServerBusy": "Начнёт, когда компьютер сможет запустить ещё одну ветку",
   "mobile.channel.chat.waitReasonOneTurn": "Провайдер выполняет один ход за раз",
   "mobile.channel.chat.waitReasonLimit": "Достиг лимита использования",
@@ -167,7 +167,7 @@ export const messages = {
   "mobile.channel.deleteHistory.footer": "Сообщения удаляются, и участники их забывают. Настройки канала остаются.",
   "mobile.channel.deleteHistory.confirmTitle": "Удалить историю канала {name}?",
   "mobile.channel.deleteHistory.confirmBody":
-    "Все сообщения и файлы этого канала будут удалены из OpenBot, и участники их забудут. Это нельзя отменить. Участники, инструкции, воспоминания, рутины и задачи не изменятся.",
+    "Все сообщения и файлы этого канала будут удалены из OpenBot, и участники их забудут. Это нельзя отменить. Участники, инструкции, воспоминания, рутины и задачи не изменятся. OpenBot также удаляет историю, которую хранит CLI-провайдер. Часть может остаться: Codex только архивирует свои чаты, некоторые провайдеры не могут удалить свою историю, а сервер со старой версией её сохраняет.",
   "mobile.channel.deleteHistory.confirm": "Удалить историю",
   "mobile.channel.deleteHistory.failed": "Не удалось удалить историю",
   "mobile.channel.deleteHistory.failedBody": "Хосту не удалось удалить историю.",

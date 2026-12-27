@@ -30,7 +30,6 @@ import { useNavigation } from "../../navigation";
 import { usePlatform } from "../../platform";
 import { useProviders } from "../../providers";
 import { withoutSideThreadTurns } from "../../queue-reconciliation";
-import { quitShortcutHintShown } from "../../quit-shortcut-hint";
 import { createScopeGuard } from "../../scope-lifetime";
 import { useTurns } from "../../turns";
 import { turnsPort } from "../../turns-port";
@@ -46,7 +45,7 @@ import { agentTakeoverTabIds, agentThreadAttention } from "../agents/agent-threa
 import { useAgents } from "../agents/agents-context";
 import { agentsPort } from "../agents/agents-port";
 import { withHostAccountUsage } from "../agents/host-provider-accounts";
-import { createRemoteAgentAdmin, updateRemoteAgent } from "../agents/remote-agent-admin";
+import { agentWithAdminSettings, createRemoteAgentAdmin, updateRemoteAgent } from "../agents/remote-agent-admin";
 import { useBrowserTabs } from "../browser/browser-context";
 import { useChannels } from "../channels/channels-context";
 import { useDesktopChatLinks } from "../chat-links/desktop-chat-links";
@@ -62,18 +61,12 @@ import { specialistRole } from "../onboarding/first-run-specialists";
 import { useSetup } from "../onboarding/onboarding-context";
 import { useRemoteDesktop } from "../remote-desktop/remote-desktop-context";
 import { useServerActions } from "../servers/server-actions";
-import {
-  remoteMcpSignIn,
-  serverCanAdminister,
-  serverRoleCanAdminister,
-  serverSupportsCapability,
-} from "../servers/server-capabilities";
+import { serverCanAdminister, serverRoleCanAdminister, serverSupportsCapability } from "../servers/server-capabilities";
 import { createServerResponseStyle } from "../servers/server-personality";
 import { useServerScope } from "../servers/server-scope";
 import { useServerSettings } from "../servers/server-settings";
 import { useServers } from "../servers/servers-context";
 import { serversPort } from "../servers/servers-port";
-import { appSettingRowOpener } from "../settings/setting-link-targets";
 import { useSettings } from "../settings/settings-context";
 import { isReaderAuthor } from "../team/reader-identity";
 import { usePresence } from "../team/team-context";
@@ -81,6 +74,7 @@ import { useUsage } from "../usage/usage-context";
 import { useWindowPage } from "../window/window-page-context";
 import { backgroundWorkKey } from "./background-work-key";
 import { Conversation } from "./Conversation";
+import { useConversationAppLinks } from "./conversation-app-links";
 import { useConversation } from "./conversation-context";
 import { useConversationController } from "./conversation-controller-context";
 import type { ConversationThreads } from "./conversation-types";
@@ -94,23 +88,18 @@ export function WorkspaceConversation(props: { account: () => CentralAuthUser })
   const serverScope = useServerScope();
   const platform = usePlatform();
   const connectors = useConnectors();
-  const { servers, serversLoaded, activeServer, activeServerSupportsCapability, hostStatus, joinServerOpen } =
-    useServers();
+  const { servers, serversLoaded, activeServer, activeServerSupportsCapability, hostStatus } = useServers();
+  const appLinks = useConversationAppLinks();
   const chatLinks = useDesktopChatLinks();
   const { select: selectServer } = useServerActions();
-  const { serverSettingsOpen, openServerSettings } = useServerSettings();
+  const { openServerSettings } = useServerSettings();
   const {
-    appSettingsOpen,
     skillsMarketplaceOpen,
     setSkillsMarketplaceOpen,
-    setPendingMcpSignIn,
-    mcpSignIns,
-    refreshMcpSignIns,
     openMarketplaceApp,
     agentAutoApproves,
     generalSettings,
     openNotificationLevels,
-    openAppSettingRow,
   } = useSettings();
   const {
     providerRuntimeStatuses,
@@ -167,6 +156,7 @@ export function WorkspaceConversation(props: { account: () => CentralAuthUser })
     failedModels,
     agentFailedModels,
     agentsWithPoolRoom,
+    agentsWaitingForBackup,
     queues,
     workingAgentIds,
   } = useTurns();
@@ -228,7 +218,7 @@ export function WorkspaceConversation(props: { account: () => CentralAuthUser })
   const mediaApproval = useDesktopMediaApproval();
   const auth = useAuth();
   const { teamPresence, readerMemberId } = usePresence();
-  const { selectAgent, openAgentMessage, messageFocusRequest, globalSearchOpen } = useNavigation();
+  const { selectAgent, openAgentMessage, messageFocusRequest } = useNavigation();
   const channels = useChannels();
   const conversationController = useConversationController();
   const sendToChannel = () => {
@@ -324,32 +314,7 @@ export function WorkspaceConversation(props: { account: () => CentralAuthUser })
 
   const conversationAgent = createMemo(() => {
     const agent = activeAgent();
-    const settings = remoteAgentSettings();
-    const automation = remoteAgentAdmin.automation();
-    const busyMessageMode = remoteAgentAdmin.busyMessageMode();
-    const backupModels = remoteAgentAdmin.backupModels();
-    const usageLimitReturn = remoteAgentAdmin.usageLimitReturn();
-    const quickAcknowledgement = remoteAgentAdmin.quickAcknowledgement();
-    const memory = remoteAgentAdmin.memory();
-    const fastMode = remoteAgentAdmin.fastMode();
-    const ultrafast = remoteAgentAdmin.ultrafast();
-    const computerUse = remoteAgentAdmin.computerUse();
-    const allowNewChat = remoteAgentAdmin.allowNewChat();
-    return agent
-      ? {
-          ...agent,
-          ...(settings ? { access: settings.access } : {}),
-          ...(activeServer()?.kind === "remote" && automation !== undefined ? { allowAutomation: automation } : {}),
-          ...(activeServer()?.kind === "remote" && busyMessageMode ? { busyMessageMode } : {}),
-          ...(activeServer()?.kind === "remote" && backupModels ? { backupModels } : {}),
-          ...(activeServer()?.kind === "remote" && usageLimitReturn ? { usageLimitReturn } : {}),
-          ...(activeServer()?.kind === "remote" && quickAcknowledgement !== undefined ? { quickAcknowledgement } : {}),
-          ...(activeServer()?.kind === "remote" && memory !== undefined ? { memory } : {}),
-          ...(activeServer()?.kind === "remote" && typeof fastMode === "boolean" ? { fastMode, ultrafast } : {}),
-          ...(activeServer()?.kind === "remote" && computerUse !== undefined ? { computerUse } : {}),
-          ...(activeServer()?.kind === "remote" && allowNewChat !== undefined ? { allowNewChat } : {}),
-        }
-      : agent;
+    return agent && agentWithAdminSettings(agent, remoteAgentAdmin);
   });
   const permissionsEditable = () => activeServer()?.kind === "local" || remoteAgentSettings() !== null;
 
@@ -588,6 +553,7 @@ export function WorkspaceConversation(props: { account: () => CentralAuthUser })
     modelOptions: agents.modelOptions,
     providers: () => agentStatus().providers,
     limited: usageLimited,
+    startsOnBackup: (agentId) => agentsWaitingForBackup().includes(agentId),
     update: updateConversationAgent,
   });
   const usageLimitAsk = createMemo((): UsageLimitAskCardProps | undefined => {
@@ -610,32 +576,14 @@ export function WorkspaceConversation(props: { account: () => CentralAuthUser })
         meetEnabled={platform.appInfo()?.meetEnabled}
         platform={platform.appInfo()?.platform}
         onOpenMarketplace={() => setSkillsMarketplaceOpen(true)}
-        onOpenTable={platform.secondaryWindow ? undefined : (name) => windowPage.openTables(null, name)}
+        onOpenTable={platform.secondaryWindow ? undefined : windowPage.openTables}
         connectors={connectors.active}
         onOpenMarketplaceApp={openMarketplaceApp}
-        appSettingOpener={appSettingRowOpener(
-          () => ({
-            platform: platform.appInfo()?.platform,
-            chatWindow: platform.secondaryWindow,
-            proactivity: activeServerSupportsCapability("follow-ups-v1"),
-          }),
-          openAppSettingRow,
-        )}
+        appSettingOpener={appLinks.appSettingOpener}
         onOpenDashboardPage={dashboardPageOpener()}
-        onOpenMcpSignIn={(() => {
-          const server = activeServer();
-          if (!server || (server.kind === "remote" && !remoteMcpSignIn(server))) return undefined;
-          return (mcpServerId: string) => {
-            setPendingMcpSignIn(mcpServerId);
-            setSkillsMarketplaceOpen(true);
-          };
-        })()}
-        mcpSignedIn={(mcpServerId) => {
-          const known = mcpSignIns();
-          if (!known || known.serverId !== activeServer()?.id) return undefined;
-          return known.states[mcpServerId]?.signedIn === true;
-        }}
-        refreshMcpSignIns={() => refreshMcpSignIns(activeServer()?.id)}
+        onOpenMcpSignIn={appLinks.openMcpSignIn()}
+        mcpSignedIn={appLinks.mcpSignedIn}
+        refreshMcpSignIns={appLinks.refreshMcpSignIns}
         serverInstall={{
           get servers() {
             return servers();
@@ -697,7 +645,6 @@ export function WorkspaceConversation(props: { account: () => CentralAuthUser })
         server={activeServer()}
         responseStyle={responseStyle()}
         presence={teamPresence()}
-        currentUserEmail={props.account().email}
         currentUserChatColor={props.account().chatColor}
         isOwnSender={isOwnSender}
         browserEnabled={
@@ -732,15 +679,7 @@ export function WorkspaceConversation(props: { account: () => CentralAuthUser })
         onStopBackgroundWork={stopActiveBackgroundWork()}
         turnStepLines={turnStepLines()}
         skillsMarketplaceOpen={skillsMarketplaceOpen()}
-        mcpSettingsOpen={skillsMarketplaceOpen()}
-        globalOverlayOpen={
-          globalSearchOpen() ||
-          joinServerOpen() ||
-          serverSettingsOpen() ||
-          appSettingsOpen() ||
-          skillsMarketplaceOpen() ||
-          quitShortcutHintShown()
-        }
+        globalOverlayOpen={appLinks.overlayOpen()}
         settingsRequest={agents.settingsRequest()}
         messageFocusRequest={messageFocusRequest()}
         onSelectAgent={selectAgent}

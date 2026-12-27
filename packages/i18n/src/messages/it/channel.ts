@@ -58,7 +58,7 @@ export const messages = {
   "channel.conversation.askSomeoneElse": "Chiedi a un altro",
   "channel.conversation.waitWork": "In attesa - {name} inizia quando termina il lavoro in corso",
   "channel.conversation.waitStart": "In attesa - {name} non ha ancora iniziato",
-  "channel.conversation.waitRestart": "In attesa - {name} inizia dopo il riavvio",
+  "channel.conversation.waitRestart": "In attesa - {name} si riavvia quando le attività in corso sono finite",
   "channel.conversation.waitServerBusy":
     "In attesa - {name} inizia quando questo computer può eseguire un altro thread",
   "channel.conversation.waitOneTurn": "In attesa - il provider di {name} esegue un turno alla volta",
@@ -75,7 +75,7 @@ export const messages = {
   "channel.conversation.waitReasonBrowser": "{holder} usa prima il browser",
   "channel.conversation.waitReasonWork": "Inizia quando termina il lavoro in corso",
   "channel.conversation.waitReasonStart": "Non ha ancora iniziato",
-  "channel.conversation.waitReasonRestart": "Inizia dopo il riavvio",
+  "channel.conversation.waitReasonRestart": "Si riavvia quando le attività in corso sono finite",
   "channel.conversation.waitReasonServerBusy": "Inizia quando questo computer può eseguire un altro thread",
   "channel.conversation.waitReasonOneTurn": "Il suo provider esegue un turno alla volta",
   "channel.conversation.waitReasonLimit": "Ha raggiunto il limite di utilizzo",
@@ -126,7 +126,7 @@ export const messages = {
   "channel.settings.deleteHistory.button": "Elimina",
   "channel.settings.deleteHistory.confirmTitle": "Eliminare la cronologia di {name}?",
   "channel.settings.deleteHistory.confirmDescription":
-    "Tutti i messaggi e i file di questo canale vengono eliminati da OpenBot e i membri li dimenticano. Non puoi annullare. Membri, istruzioni, memorie, routine e attività non cambiano.",
+    "Tutti i messaggi e i file di questo canale vengono eliminati da OpenBot e i membri li dimenticano. Non puoi annullare. Membri, istruzioni, memorie, routine e attività non cambiano. OpenBot elimina anche la cronologia salvata dal provider CLI. Una parte può restare: Codex archivia soltanto le sue chat, alcuni provider non possono eliminare la propria e un server con una versione precedente la conserva.",
   "channel.settings.deleteHistory.confirm": "Elimina cronologia",
   "channel.settings.deleteHistory.failed": "Impossibile eliminare la cronologia.",
   "channel.settings.routines": "Routine",

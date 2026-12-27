@@ -1,5 +1,6 @@
+import { setTimeout as setTimeoutAsync } from "node:timers/promises";
 import type { SessionUpdate } from "@agentclientprotocol/sdk";
-import { type AcpParams, type AcpPeer, type AcpRequest, logEntry, serveFakeAcpAgent } from "../acp-agent";
+import { type AcpPeer, type AcpRequest, logEntry, promptText, serveFakeAcpAgent } from "../acp-agent";
 
 interface HeldPrompt {
   request: AcpRequest;
@@ -48,19 +49,38 @@ function openStep(
   title: string,
   kind: "execute" | "other",
   status: "pending" | "in_progress" = "in_progress",
-  rawInput: Readonly<Record<string, string>> = {},
+  rawInput: Readonly<Record<string, string | boolean>> = {},
 ): SessionUpdate {
   return { sessionUpdate: "tool_call", toolCallId, title, kind, status, rawInput };
 }
 
 const OPEN_STEPS: Readonly<Record<string, SessionUpdate>> = {
   command: openStep("open-command", "backup.sh", "execute"),
+  daemon: openStep("open-daemon", "dev-server.sh", "execute", "in_progress", { IsDaemon: true }),
   "unstarted-command": openStep("open-unstarted", "shell", "execute", "pending", { command: "backup.sh" }),
   "code-app": openStep("open-code-app", "execute", "other", "in_progress", {
     code: 'return await tools.figma.get_file({ key: "design" })',
   }),
   app: openStep("open-app", "Read design file", "other"),
 };
+
+async function failSameStep(
+  request: AcpRequest,
+  peer: AcpPeer,
+  sessionId: string,
+  { rawInput, replies, calls }: { rawInput: Readonly<Record<string, string>>; replies: number; calls: number },
+): Promise<void> {
+  for (let reply = 0; reply < replies; reply += 1) {
+    const ids = Array.from({ length: calls }, (_, call) => `same-step-${++count}-${call}`);
+    for (const id of ids) peer.update(sessionId, openStep(id, "read", "other", "pending", rawInput));
+    for (const toolCallId of ids)
+      peer.update(sessionId, { sessionUpdate: "tool_call_update", toolCallId, status: "failed", rawInput });
+  }
+  peer.say(sessionId, "Recovered");
+  await setTimeoutAsync(chunkGapMs);
+  peer.say(sessionId, " answer");
+  peer.reply(request, { stopReason: "end_turn" });
+}
 
 function retryNotice(
   peer: AcpPeer,
@@ -109,11 +129,6 @@ function listSessions(request: AcpRequest, peer: AcpPeer): void {
 
 if (listAnswer === "noisy") setInterval(() => process.stderr.write("working\n"), 100);
 
-function promptText(params: AcpParams): string {
-  const text = (params.prompt ?? []).map((block) => block.text ?? "").join("");
-  return text.replace(/^[\s\S]*<\/openbot-developer-instructions>/u, "");
-}
-
 serveFakeAcpAgent(
   {
     initialize: (request, peer) =>
@@ -139,7 +154,7 @@ serveFakeAcpAgent(
       peer.reply(request, { configOptions: setup(request.params.sessionId ?? "").configOptions }),
     "session/prompt": (request, peer) => {
       const sessionId = request.params.sessionId ?? "";
-      const text = promptText(request.params).trim();
+      const text = promptText(request);
       logEntry({ event: "prompt", sessionId, text });
       if (text === "hang") return;
       if (text === "answer-then-hang") {
@@ -260,6 +275,15 @@ serveFakeAcpAgent(
           title: "Read design file",
           kind: "other",
           status: "in_progress",
+        });
+        return;
+      }
+      const sameStep = /^same-step:(empty|input):(\d+)x(\d+)$/u.exec(text);
+      if (sameStep) {
+        void failSameStep(request, peer, sessionId, {
+          rawInput: sameStep[1] === "input" ? { path: "missing.txt" } : {},
+          replies: Number(sameStep[2]),
+          calls: Number(sameStep[3]),
         });
         return;
       }

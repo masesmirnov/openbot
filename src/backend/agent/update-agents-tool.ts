@@ -17,6 +17,7 @@ import {
   requestedToolModel,
   requireRunnableChange,
 } from "./model-tools";
+import { type OpenBotToolResponse, openBotToolResult } from "./openbot-tool-result";
 import type { OpenBotToolRouterHooks } from "./openbot-tool-router";
 import {
   profileToolErrorMessage,
@@ -24,7 +25,6 @@ import {
   updateAgentsToolSchema,
   widensAgentSettings,
 } from "./profile-tools";
-import { type OpenBotToolResponse, openBotToolResult } from "./routine-tools";
 import { ToolOperationFailed, toolStep } from "./tool-operation";
 import { unknownAgentMessage } from "./unknown-agent";
 
@@ -68,7 +68,7 @@ export const handleUpdateAgentsTool = Effect.fn("UpdateAgentsTool.handle")(
     const { agentIds, provider, model, reasoningEffort, access, computerUse, notifications } =
       updateAgentsToolSchema.parse(params.arguments, { reportInput: true });
     const runtimeRequest = { provider, model, reasoningEffort };
-    const hiddenModels: HiddenModels = (id) => hooks.hiddenModels?.(id);
+    const hiddenModels: HiddenModels = (id) => hooks.hiddenModels(id);
     if ([provider, model, reasoningEffort, access, computerUse, notifications].every((value) => value === undefined)) {
       throw new Error("At least one setting is required.");
     }

@@ -9,7 +9,12 @@ import {
   latestTurnAnswer,
   type QueueDelivery,
 } from "@openbot/contracts/ipc";
-import { GOODBYE_LIMIT_MS, type VoiceCallEnding, voiceCallEnding } from "@openbot/contracts/voice-call-ending";
+import {
+  comparableWords,
+  GOODBYE_LIMIT_MS,
+  type VoiceCallEnding,
+  voiceCallEnding,
+} from "@openbot/contracts/voice-call-ending";
 import { activateKeepAwakeAsync, deactivateKeepAwake } from "expo-keep-awake";
 import { useEffect, useId, useRef, useState } from "react";
 import { BackHandler } from "react-native";
@@ -56,23 +61,16 @@ const INTERRUPTION_MIN_LETTERS = 3;
 const SHORT_LISTEN_MS = 2_000;
 const SHORT_LISTEN_LIMIT = 3;
 
-function letters(text: string): string {
-  return text
-    .toLocaleLowerCase()
-    .replace(/[^\p{L}\p{N}]+/gu, " ")
-    .trim();
-}
-
 const UNSPACED_SCRIPT = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}]/u;
 
 function echoesReply(said: string, reply: string): boolean {
-  const spoken = letters(reply);
+  const spoken = comparableWords(reply);
   if (UNSPACED_SCRIPT.test(said)) return spoken.includes(said);
   return ` ${spoken} `.includes(` ${said} `);
 }
 
 function interruptsReply(heard: string, reply: string): boolean {
-  const said = letters(heard);
+  const said = comparableWords(heard);
   return said.replace(/ /g, "").length >= INTERRUPTION_MIN_LETTERS && !echoesReply(said, reply);
 }
 
@@ -239,7 +237,7 @@ export function useLiveConversation(input: LiveConversationInput): LiveConversat
   useEffect(() => {
     const module = speechNative;
     if (!converses || !module || !conversationAudioSupported) return;
-    module.setConversation?.(true, voiceProcessing);
+    module.setConversation(true, voiceProcessing);
     const subscriptions = [
       module.addListener("onCaptureLevel", ({ speaking }) => controller.voice(speaking)),
       module.addListener("onInterruption", controller.interrupted),
@@ -249,7 +247,7 @@ export function useLiveConversation(input: LiveConversationInput): LiveConversat
     ];
     return () => {
       for (const subscription of subscriptions) subscription.remove();
-      module.setConversation?.(false, false);
+      module.setConversation(false, false);
     };
   }, [controller, converses, voiceProcessing]);
 
@@ -376,7 +374,7 @@ function createController({
   function stopWatching(): void {
     if (!watching) return;
     watching = false;
-    speechNative?.cancelCapture?.();
+    speechNative?.cancelCapture();
   }
 
   function watchForInterruption(): void {
@@ -384,8 +382,7 @@ function createController({
     if (watching || muted || !open || exiting || phase !== "speaking" || interruption || goodbyeTimer) return;
     if (!conversationAudioSupported || !useVoiceSettings.getState().interruptions) return;
     const current = dictation();
-    if (!native?.startCapture || current?.phase !== "idle" || !current.liveText || !native.conversationDuplex?.())
-      return;
+    if (!native || current?.phase !== "idle" || !current.liveText || !native.conversationDuplex()) return;
     watching = true;
     native.startCapture("monitor").catch(() => {
       watching = false;
@@ -411,7 +408,7 @@ function createController({
   }
 
   function continuePlayback(): void {
-    speechNative?.resumePlayback?.();
+    speechNative?.resumePlayback();
     if (!betweenUpdates) speakingPulse(speechLevel);
     watchForInterruption();
   }
@@ -424,7 +421,7 @@ function createController({
     stopWatching();
     cancelAnimation(speechLevel);
     speechLevel.set(0);
-    speechNative?.pausePlayback?.();
+    speechNative?.pausePlayback();
     setHeld(true);
   }
 
@@ -863,7 +860,7 @@ function createController({
     },
     interrupted(): void {
       if (!open || exiting || phase !== "speaking" || !watching || interruption) {
-        if (!held) speechNative?.resumePlayback?.();
+        if (!held) speechNative?.resumePlayback();
         return;
       }
       watching = false;
@@ -871,7 +868,7 @@ function createController({
       speechLevel.set(0);
       void haptics.impact("light");
       interruption = { reply: replyText(), timer: setTimeout(resumeReply, INTERRUPTION_CONFIRM_MS) };
-      if (!dictation()?.capture) speechNative?.cancelCapture?.();
+      if (!dictation()?.capture) speechNative?.cancelCapture();
       if (!dictation()?.start("")) resumeReply();
     },
     followReply,

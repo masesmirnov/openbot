@@ -2,6 +2,10 @@ import type { PartialTranslation } from "../../message";
 import type { messages as source } from "../en/server";
 
 export const messages = {
+  "server.mcp.place": "Dove viene eseguita l'app",
+  "server.mcp.placeLocal": "Sul computer di questo server",
+  "server.mcp.placeLocalHint": "Usa un indirizzo locale. Gli altri computer non possono connettersi.",
+  "server.mcp.placeRemote": "Su un altro computer o nel cloud",
   "server.mcp.relayHint": "Le richieste e le risposte passano da OpenBot. OpenBot non le memorizza.",
   "server.connection.planEnded": "Il piano di {name} è scaduto",
   "server.connection.wakeFailed": "Non è stato possibile avviare {name}",
@@ -849,6 +853,7 @@ export const messages = {
   "server.update.reason.fileTransfer": "un trasferimento di file in corso",
   "server.update.reason.browserControl": "un agente che controlla il browser",
   "server.update.reason.updateOperation": "un altro passaggio dell’aggiornamento",
+  "server.update.reason.temporarySpace": "spazio libero per i file temporanei sul server",
   "server.update.reason.initialization": "l’avvio di OpenBot",
   "server.update.reason.openQuestion": "una risposta alla domanda di un agente",
   "server.update.reason.other": "altre attività",

@@ -325,9 +325,9 @@ actions and resources that each app or peer can use. The agents can be any agent
 also agents with Full access, Computer Use or added folders. Such an agent can act on this computer
 for the app as it does for you. The listener runs on loopback. If you
 configure [remote access](docs/openbot-mcp-remote.md), the HTTPS proxy can see requests,
-credentials, responses and files. Only use a proxy that you trust. On an OpenBot Cloud server, a key
-can use a public HTTPS address of OpenBot instead. This is off until the owner or an admin selects it for
-a key. The requests, the key, the replies and the files then pass through OpenBot Signal, which can read
+credentials, responses and files. Only use a proxy that you trust. On a server that is
+signed in to OpenBot, also this computer, a key can use a public HTTPS address of OpenBot instead. This
+is off until the owner or an admin selects it for a key. The requests, the key, the replies and the files then pass through OpenBot Signal, which can read
 them in transit. Signal does not store or log them. The account service stores only the random ID of the
 address and its server. When you accept an invitation,
 the host contacts the address in the link and saves a disabled MCP connection with a bearer token.
@@ -954,6 +954,9 @@ server is deleted, its record stays so that the service never loses track of a s
 stores the ID and receive time of each boat webhook delivery for 7 days. The account service does
 not receive the server's conversations, files or commands, and its boat key cannot read them.
 
+A hosted server sends its OpenBot version to Signal when it connects. Signal keeps it in memory only while
+the server is connected, so that the operators can see how many servers use each version.
+
 The account service gives each sandbox a name in boat, so that an operator can find a server in the
 boat dashboard: `openbot-`, the plan, your account email with each other character as `-`, and the
 first 8 characters of the server ID, such as `openbot-starter-ada-example-com-1a2b3c4d`. boat keeps
@@ -1458,6 +1461,8 @@ It can check the sender address against an earlier recipient in Sent. The model 
 redacted excerpts of both the message and the plan. A second request can include a longer excerpt
 of that plan if a fact is missing. The review has no tools. The server does not send another
 request to announce a result.
+If the model does not finish a review of your chat messages, the server can try again two times.
+That request can include redacted excerpts of up to 40 messages that you sent later in the same chat.
 
 Suggestions start in your private list. You can turn on messages from the primary agent.
 There is no daily message limit. The server uses alert hours, event times, recent suggestions,
@@ -1568,9 +1573,11 @@ go to Settings > Proactivity > Sources and select Edit next to the server. On a 
 Settings > Proactivity > Proactivity data.
 A Proactivity alert has no source text or draft.
 Other members do not get your list. A person with access to the server's database can read its data.
-OpenBot removes completed and dismissed items after 30 days. It can remove them earlier when the list
-is full. When you clear the list, the server keeps the cleared items for one day so that you can
-restore them. Pinned open items stay until you unpin or close them or remove their source. Other open
+OpenBot removes completed and dismissed items after 30 days. It removes the oldest ones earlier when it
+has more than 160 of them. When the list is full, a new item moves the oldest open items that have no
+date, or that are more than a day past their date, to History, where you can reopen them. History shows
+the items that fit, and older ones show after you close other items. When you clear the list, the server
+keeps the cleared items for one day so that you can restore them. Pinned open items stay until you unpin or close them or remove their source. Other open
 items expire 30 days after the latest change, deadline or snooze time. When you hide an agent or
 lose access to it, the server keeps that agent's items out of your list until the agent is
 available again. They still expire on their dates, and deletion of the agent removes them. Delete
@@ -1579,15 +1586,17 @@ It leaves your chats and personal account settings in place.
 
 Saved agent memories, their inclusion settings, and their full-text search index stay in the local
 SQLite database. Essential memories enter the agent's provider instructions within a fixed size
-limit. Other saved memories reach the provider only when the agent retrieves them with a memory
-tool. Search runs locally and does not use an external search or embedding service. Memory content
-is not included in analytics; provider output uses the application's secret redaction. After every
-20 turns of an agent's chat or side thread, after 15 minutes with no new turn, when the user clears
-the chat, and when the user closes a side thread, OpenBot sends the agent's profile, its essential
-memories, the saved memories that relate most to the conversation, and the new part of the
-conversation, with secrets redacted, to the agent's own provider, on the agent's model or on the
-provider's lower-priced default model, which proposes memory changes. Nothing else receives them.
-Server settings > General > Memory review sets the number of turns (10, 20 or 40) for the agents of
+limit. Other saved memories reach the provider when the agent retrieves them with a memory tool, and
+when you ask a side question: it sends the essential memories and the newest others, up to 48 KiB,
+with secrets redacted, to the agent's own provider. Search runs locally and does not use an external
+search or embedding service. Memory content is not included in analytics; provider output uses the
+application's secret redaction. After every 20 turns of an agent's chat or side thread, after 15
+minutes with no new turn, when the user clears the chat, and when the user closes a side thread,
+OpenBot sends the agent's profile, its essential memories, the saved memories that relate most to
+the conversation, and the new part of the conversation, with secrets redacted, to the agent's own
+provider, on the agent's model or on the provider's lower-priced default model, which proposes
+memory changes. Nothing else receives them. Server settings > General > Memory review sets the
+number of turns (10, 20 or 40) for the agents of
 the server, or turns these reviews off; off, no review sends anything. An owner or admin of a joined
 server can change it.
 
@@ -1654,6 +1663,9 @@ no review reads are deleted after 30 days. Turning the setting off deletes all r
   It deletes only the sessions that it recorded for that agent. Codex chats stay archived in Codex,
   and a session that a provider cannot delete at that time stays. When you delete the agent from an
   older app that is connected to a server, the server keeps this history, as that app says.
+- "Delete history" of an agent chat or a channel deletes the same provider history, only for that chat
+  or for the members' sessions in that channel. Side threads and tasks keep theirs. From an older app
+  that is connected to a server, the server keeps this history.
 - The MCP sign-ins are kept in `~/Library/Application Support/OpenBot`, encrypted by the operating
   system's secret storage in the same way as provider API keys. One record per server address holds
   the client registration and the access and refresh tokens. Removing the server in settings, or
@@ -1843,6 +1855,8 @@ no review reads are deleted after 30 days. Turning the setting off deletes all r
   elapsed times, command and request counts, input token counts, cost and cost source when available.
   They contain no command text, output, messages or agent, chat or turn IDs. OpenBot keeps two
   log files of about 1 MB each on the host. It does not send these measurement lines to analytics.
+  The same file holds the redacted reason when a Codex live voice call cannot start, stops with an error
+  or cannot say an answer.
 - OpenBot keeps crash dumps of its own processes in the `Crashpad` folder of its user data
   (`%APPDATA%\OpenBot\Crashpad` on Windows). A dump holds part of the memory of the process that
   crashed, which can include conversation text, tokens or other secrets, and cannot be redacted.
@@ -2131,9 +2145,9 @@ Network traffic can also occur when:
   of the computer, because only Signal holds the app's client secret. Signal passes the grant, the
   PKCE verifier or the refresh token to Google, and returns Google's answer with the new tokens to the
   computer. It does not store or log them. With each of these requests the computer also sends, for
-  the daily OpenBot limit of that Google app, a hash of the app and the account (not the email address),
+  the daily OpenBot limit of that Google app, a hash of the app and the sign-in (not the email address),
   the day and the number of calls on that day. Signal keeps the highest number for each computer and
-  account in memory until the end of the day, Pacific time. For Gmail, Google Calendar and Google
+  sign-in in memory until the end of the day, Pacific time. For Gmail, Google Calendar and Google
   Drive, the computer also sends the month, the number of calls of the server in that month and a
   receipt that the account service signed with the credits that the server paid this month. Signal
   uses them only to answer that request and does not keep them. The tokens stay on the computer, and the emails, files and
@@ -2173,7 +2187,9 @@ Network traffic can also occur when:
 - the user dictates or starts a voice conversation for the first time, or presses Download in **Settings →
   Voice**. OpenBot downloads the speech model that it pins, Parakeet TDT, Parakeet Unified EN,
   Underdog Bark 3.0 Plus, Whisper turbo, Cohere Transcribe or Lomasub-open, from `huggingface.co`, checks its size and SHA-256, and keeps it in `runtimes` in
-  the application data folder. The request carries no user data. Dictation audio from these models
+  the application data folder. When a new version of OpenBot pins newer files of Parakeet TDT, OpenBot
+  downloads them in the background the next time it recognizes speech, and uses the files that it has
+  until then. The request carries no user data. Dictation audio from these models
   stays on the computer, and the chosen model and language are saved in `voice-preference.json` in
   the same folder;
 - the user selects ElevenLabs Scribe v2 Realtime in **Settings → Voice** and dictates or talks in
@@ -2820,8 +2836,10 @@ restrict or block a number that it sees as automated.
   senders.
 - **Read from WhatsApp.** WhatsApp gives a linked device every message of the account. OpenBot reads
   only the owner's own "Message yourself" chat, direct messages of the contacts the owner allowed, and
-  the groups the owner allowed, where a request starts only from a mention of the number or a reply in
-  a conversation that an agent answers. Every other chat is dropped when it arrives and is not stored.
+  the groups the owner allowed. In a group, a request starts only from a mention of the number or a
+  reply in a conversation that an agent answers. In a group set to “Every message”, each message is a
+  request. This includes the messages that the owner sends in the group from the linked number. The
+  agent and its provider get each request. Every other chat is dropped when it arrives and is not stored.
   When a device links, WhatsApp sends it a first part of the account's history; OpenBot keeps from it
   only contact names and the phone forms of contacts, in memory, and drops the messages. It does not
   ask WhatsApp for the full or recent history.
@@ -3114,7 +3132,9 @@ computer, Sign in saves a Gemini API key instead: OpenBot encrypts it in its exi
 credential store, gives it to the server as `GEMINI_API_KEY`, and redacts it from logs. The server
 sends the key to Google. The server keeps its login and session files in `~/.gemini/openbot-acp`, a folder that other tools do not
 use, or in `antigravity-acp` in `$GEMINI_HOME`. Once, when only the shared folder `~/.gemini/antigravity-acp` exists,
-OpenBot copies it there, without its logs and crash reports; the shared folder stays as it was. OpenBot tells
+OpenBot copies it there, without its logs and crash reports; the shared folder stays as it was. When
+the copy is slow or fails, a partial copy stays in `~/.gemini` until a later start of OpenBot finishes it. OpenBot leaves the
+Google token out of a partial copy, but the token can be in it when OpenBot ends while it copies the last files. OpenBot tells
 the server to keep the Google token in a file there, not in the macOS Keychain. Each Gemini
 account that you add after the first keeps them in a folder of its own in OpenBot's data folder, and gets no saved API key;
 Remove deletes that folder. Once, when an account still has the token file of the earlier Antigravity server

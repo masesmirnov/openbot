@@ -85,7 +85,7 @@ function MarketplaceHeader(props: { scope: MarketplaceScope }) {
   );
 }
 
-function MarketplaceWindow(props: MarketplaceProps) {
+function MarketplaceWindow(props: Omit<MarketplaceProps, "open" | "onOpenChange">) {
   const { t } = useText();
   const nav = props.nav;
   const scope: MarketplaceScope = {
@@ -239,10 +239,10 @@ function MarketplaceWindow(props: MarketplaceProps) {
           )}
         </Show>
       </div>
-      <p class="marketplace-visually-hidden" role="status" data-live-announcer="">
+      <p class="sr-only" role="status" data-live-announcer="">
         {props.model.notice()}
       </p>
-      <p class="marketplace-visually-hidden" role="alert" data-live-announcer="">
+      <p class="sr-only" role="alert" data-live-announcer="">
         {props.model.error()}
       </p>
     </>
@@ -298,13 +298,7 @@ function MarketplacePage(props: MarketplaceProps) {
   });
   return (
     <section ref={root} class="skills-marketplace skills-marketplace-page" aria-label={t("marketplace.title")}>
-      <MarketplaceWindow
-        model={props.model}
-        nav={nav}
-        open={props.open}
-        onOpenChange={props.onOpenChange}
-        onBack={props.onBack}
-      />
+      <MarketplaceWindow model={props.model} nav={nav} onBack={props.onBack} />
     </section>
   );
 }

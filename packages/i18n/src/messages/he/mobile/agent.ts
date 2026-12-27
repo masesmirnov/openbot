@@ -286,9 +286,21 @@ export const messages = {
   "mobile.agent.record.lateMonthDay": "חודשים שאין בהם יום {day} מדולגים.",
   "mobile.agent.record.cronHint":
     "חמישה שדות: דקה, שעה, יום בחודש, חודש ויום בשבוע. לדוגמה, 0 9 * * 1-5 רץ בשעה 9:00 בימי חול.",
-  "mobile.agent.record.intervalMinutes": "כל {amount} דקות",
-  "mobile.agent.record.intervalHours": "כל {amount} שעות",
-  "mobile.agent.record.intervalDays": "כל {amount} ימים",
+  "mobile.agent.record.intervalMinutes": {
+    one: "כל דקה",
+    two: "כל שתי דקות",
+    other: "כל {count} דקות",
+  },
+  "mobile.agent.record.intervalHours": {
+    one: "כל שעה",
+    two: "כל שעתיים",
+    other: "כל {count} שעות",
+  },
+  "mobile.agent.record.intervalDays": {
+    one: "כל יום",
+    two: "כל יומיים",
+    other: "כל {count} ימים",
+  },
   "mobile.agent.record.intervalFirstRun": "הריצה הראשונה: {start}",
   "mobile.agent.record.intervalStarted": "התחלה: {start}",
   "mobile.agent.record.problem.invalidDate": "בחודש הזה אין את היום הזה.",
@@ -387,8 +399,7 @@ export const messages = {
   "mobile.agent.access.full": "גישה מלאה",
   "mobile.agent.access.autoApproveLocked": "מצב טורבו פעיל במארח הזה, ולכן כל סוכן מאשר אוטומטית.",
   "mobile.agent.access.workspaceNote": "הסוכן עובד בסביבת העבודה שלו ובתיקייה המשותפת במארח.",
-  "mobile.agent.access.askNote":
-    "הסוכן שואל אותך לפני שהוא משתמש בכלי של OpenBot או מפרסם אתר, וכשהספק שלו מבקש אישור.",
+  "mobile.agent.access.askNote": "הסוכן שואל אותך לפני פעולות רגישות, כמו פרסום אתר, וכשהספק שלו מבקש אישור.",
   "mobile.agent.access.fullNote": "הסוכן פועל בלי לשאול, מלבד שאלות שהוא מפנה אליך.",
   "mobile.agent.access.fullTitle": "לתת לסוכן הזה גישה מלאה?",
   "mobile.agent.access.askTitle": "לאפשר לסוכן הזה לעבוד מחוץ לסביבת העבודה שלו?",
@@ -597,7 +608,11 @@ export const messages = {
   "mobile.agent.usage.tokenCount": "{tokens} טוקנים",
   "mobile.agent.usage.noDailyCost": "אין הערכות עלות יומיות זמינות בטווח הזה.",
   "mobile.agent.usage.noDailyTokens": "לא נרשם שימוש יומי בטוקנים בטווח הזה.",
-  "mobile.agent.usage.selectedDay": "{date} · {tokens} טוקנים · {cost} · {sessions} סשנים",
+  "mobile.agent.usage.selectedDay": {
+    one: "{date} · {tokens} טוקנים · {cost} · סשן אחד",
+    two: "{date} · {tokens} טוקנים · {cost} · שני סשנים",
+    other: "{date} · {tokens} טוקנים · {cost} · {sessions} סשנים",
+  },
   "mobile.agent.usage.selectDay": "יש לבחור יום כדי לראות את הסיכומים שלו.",
   "mobile.agent.usage.tryOtherRange": "יש לנסות טווח תאריכים אחר כדי לראות פעילות מוקדמת יותר.",
   "mobile.agent.usage.activity": "פעילות",
@@ -847,7 +862,7 @@ export const messages = {
   "mobile.agent.deleteHistory.footer": "ההודעות בצ'אט הזה נמחקות והסוכן שוכח אותן. ההגדרות שלו נשארות.",
   "mobile.agent.deleteHistory.confirmTitle": "למחוק את היסטוריית הצ'אט עם {name}?",
   "mobile.agent.deleteHistory.confirmBody":
-    "כל ההודעות והקבצים של הצ'אט הזה יימחקו מ-OpenBot, והסוכן ישכח אותם. אי אפשר לבטל את הפעולה. שרשורים צדדיים, הוראות, מודל, כלים, זיכרונות, סביבת עבודה ודפדפן לא משתנים.",
+    "כל ההודעות והקבצים של הצ'אט הזה יימחקו מ-OpenBot, והסוכן ישכח אותם. אי אפשר לבטל את הפעולה. שרשורים צדדיים, הוראות, מודל, כלים, זיכרונות, סביבת עבודה ודפדפן לא משתנים. OpenBot מוחק גם את ההיסטוריה שספק ה-CLI שומר. חלק ממנה עשוי להישאר: Codex רק מעביר את הצ'אטים שלו לארכיון, חלק מהספקים לא יכולים למחוק את ההיסטוריה שלהם, ושרת עם גרסה ישנה יותר שומר אותה.",
   "mobile.agent.deleteHistory.confirm": "מחיקת היסטוריה",
   "mobile.agent.deleteHistory.failed": "לא ניתן למחוק את ההיסטוריה",
   "mobile.agent.deleteHistory.failedBody": "המארח לא הצליח למחוק את ההיסטוריה.",

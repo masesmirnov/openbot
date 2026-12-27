@@ -8,7 +8,7 @@ import { DatabaseSync } from "node:sqlite";
 import { redactPostText } from "@openbot/logging";
 import { Effect } from "effect";
 import { AgentStore } from "../src/backend/agent-store";
-import { claudeHistoryReader } from "../src/backend/claude-history";
+import { claudeHistoryReader, claudeTaskTurnId, claudeWakeTurnId } from "../src/backend/claude-history";
 import { runCauseEffect } from "../src/backend/effect-boundary";
 import { OpenBotDatabase } from "../src/backend/openbot-database";
 import type { ProviderHistoryFragment } from "../src/backend/provider-history";
@@ -34,7 +34,7 @@ const report: { turns: number; starts: Start[]; savedIndexCases: string[]; passe
 };
 
 interface TranscriptRecord {
-  type: "user" | "assistant" | "system";
+  type: "user" | "assistant" | "system" | "attachment";
   uuid: string;
   message?: { role: "user" | "assistant"; content: unknown; [field: string]: unknown };
   [field: string]: unknown;
@@ -181,6 +181,68 @@ async function run(): Promise<void> {
     const rewritten = await start("rewritten transcript");
     assert.equal(rewritten.sentTurns, 3, "a rewritten transcript sends all of its turns");
     assert.ok(answers().includes("Answer rewritten2"), "the rewritten turns import");
+
+    const header = "[SYSTEM NOTIFICATION - NOT USER INPUT]";
+    const notice = "<task-notification><task-id>job</task-id><result>Done</result></task-notification>";
+    const question = `${header} ${notice}\nWhat does this mean?`;
+    const output = "Read the output file to retrieve the result: job.txt";
+    const transcriptLink = "Full transcript available at: /tmp/tasks/job.output";
+    const example = notice.replace("Done", "The log contains </task-notification> here.");
+    const batch = `${header}\n${notice}\n${output}\n${header}\n${example}\n${output}`;
+    const records = [
+      { type: "system", subtype: "compact_boundary" },
+      {
+        type: "user",
+        message: { content: "This session is being continued from a previous conversation that ran out of context." },
+      },
+      { type: "user", message: { content: `${header} ${notice}` } },
+      { type: "assistant", message: { id: "wake", content: "The first task finished." } },
+      { type: "user", origin: { kind: "task-notification", runId: "run" }, message: { content: notice } },
+      { type: "assistant", message: { id: "task", content: "The second task finished." } },
+      { type: "user", origin: { kind: "task-notification" }, message: { content: "Task completed." } },
+      { type: "assistant", message: { id: "no-run", content: "The third task finished." } },
+      { type: "user", message: { content: batch } },
+      { type: "assistant", message: { id: "batch", content: "The batch finished." } },
+      { type: "user", message: { content: `${notice}\n${transcriptLink}` } },
+      { type: "assistant", message: { id: "transcript", content: "The agent finished." } },
+      { type: "user", message: { content: question } },
+      { type: "assistant", message: { id: "reply", content: "All tasks finished." } },
+    ];
+    for (const [index, record] of records.entries()) {
+      const uuid = `after-compact-${index}`;
+      clock += 1000;
+      const row = {
+        ...record,
+        uuid,
+        parentUuid: parent,
+        sessionId: SESSION,
+        timestamp: new Date(clock).toISOString(),
+      };
+      appendFileSync(transcript, `${JSON.stringify(row)}\n`);
+      parent = uuid;
+    }
+    for (const label of ["task notices after compaction", "resume after task notices"]) {
+      await start(label);
+      const messages = database.readConversation(agent.id, threadId).messages;
+      const imported = messages.filter((row) => row.id.startsWith("after-compact-"));
+      assert.deepEqual(
+        imported.map((row) => row.text),
+        [
+          "The first task finished.",
+          "The second task finished.",
+          "The third task finished.",
+          "The batch finished.",
+          "The agent finished.",
+          question,
+          "All tasks finished.",
+        ],
+      );
+      assert.equal(imported[0]?.turnId, claudeWakeTurnId(SESSION, "wake"));
+      assert.equal(imported[1]?.turnId, claudeTaskTurnId(SESSION, "job", "run"));
+      assert.equal(imported[2]?.turnId, claudeWakeTurnId(SESSION, "no-run"));
+      assert.equal(imported[3]?.turnId, claudeWakeTurnId(SESSION, "batch"));
+      assert.equal(imported[4]?.turnId, claudeWakeTurnId(SESSION, "transcript"));
+    }
   } finally {
     database.close();
     await rm(root, { recursive: true, force: true });
@@ -289,6 +351,35 @@ async function checkSavedIndex(): Promise<void> {
       })}\n${turns("compacted", 2)}`,
     );
     await matchesFreshIndex("compaction");
+
+    const quietTurn: TranscriptRecord[] = [
+      { type: "user", uuid: "u-quiet", message: { role: "user", content: "Prompt quiet" } },
+      {
+        type: "assistant",
+        uuid: "a-quiet",
+        message: {
+          role: "assistant",
+          content: [{ type: "tool_use", id: "toolu_quiet", name: "mcp__openbot__routine_no_update", input: {} }],
+          stop_reason: "tool_use",
+        },
+      },
+      {
+        type: "user",
+        uuid: "r-quiet",
+        message: { role: "user", content: [{ type: "tool_result", tool_use_id: "toolu_quiet", content: "quiet" }] },
+      },
+      { type: "attachment", uuid: "note-quiet", attachment: { type: "hook_additional_context", content: ["Note."] } },
+      { type: "attachment", uuid: "tokens-quiet", attachment: { type: "total_tokens_reminder" } },
+    ];
+    const compacted = (await readFresh("full")).map((fragment) => fragment.turnId);
+    appendFileSync(transcript, quietTurn.map((record) => `${transcriptLine(record)}\n`).join(""));
+    const afterQuietTurn = (await readFresh("full")).map((fragment) => fragment.turnId);
+    assert.deepEqual(
+      new Set(afterQuietTurn),
+      new Set([...compacted, "u-quiet"]),
+      "a quiet turn that ends on hook notes keeps the turns after a compaction",
+    );
+    await matchesFreshIndex("quiet turn that ends on hook notes");
 
     const metadataOnly = await readFresh("none");
     for (let steps = 0; steps < 60; steps += 3) {

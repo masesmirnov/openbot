@@ -28,9 +28,15 @@ export const messages = {
   "routine.summary.weeklySentence": "매주 {weekday} {time}에",
   "routine.summary.monthly": "매월 {day}일 {time}",
   "routine.summary.monthlySentence": "매월 {day}일 {time}에",
-  "routine.summary.intervalMinutes": "{amount}분마다",
-  "routine.summary.intervalHours": "{amount}시간마다",
-  "routine.summary.intervalDays": "{amount}일마다",
+  "routine.summary.intervalMinutes": {
+    other: "{count}분마다",
+  },
+  "routine.summary.intervalHours": {
+    other: "{count}시간마다",
+  },
+  "routine.summary.intervalDays": {
+    other: "{count}일마다",
+  },
   "routine.summary.advanced": "고급 일정",
   "routine.summary.cron": "Cron {expression}",
 
@@ -124,6 +130,12 @@ export const messages = {
   "routine.history.nothingNew": "새 소식 없음",
   "routine.history.linkedFailed": "{name} 실패: {reason}",
   "routine.history.linkedUnfinished": "{name}이(가) 완료하지 못했습니다.",
+  "routine.history.linkedNotStarted": "{name} 에이전트가 시작하지 않았어요",
+  "routine.history.linkedNotStartedMore": {
+    other: "{name} 외 에이전트 {count}개가 시작하지 않았어요",
+  },
+  "routine.history.notStarted.noReport": "앞의 에이전트가 보고 없이 끝났어요",
+  "routine.history.notStarted.notFinished": "앞의 에이전트가 작업을 끝내지 못했어요",
   "routine.history.range": "{from} – {until}",
   "routine.history.activityFailed": "웹훅 요청을 불러올 수 없어요.",
 
@@ -162,7 +174,6 @@ export const messages = {
   "routine.card.timeZone": "{city} 시간",
   "routine.card.saved": "저장됨",
   "routine.card.saveFailed": "일정을 저장할 수 없어요.",
-  "routine.card.deleted": "이 루틴은 삭제됐어요.",
   "routine.card.created": "루틴을 만들었어요",
   "routine.card.updated": "루틴을 업데이트했어요",
   "routine.card.open": "루틴 {name} 열기",

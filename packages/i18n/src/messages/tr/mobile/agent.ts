@@ -303,9 +303,18 @@ export const messages = {
   "mobile.agent.record.lateMonthDay": "{day}. günü olmayan aylar atlanır.",
   "mobile.agent.record.cronHint":
     "Beş alan: dakika, saat, ayın günü, ay ve haftanın günü. Örneğin 0 9 * * 1-5 hafta içi 9:00'da çalışır.",
-  "mobile.agent.record.intervalMinutes": "{amount} dakikada bir",
-  "mobile.agent.record.intervalHours": "{amount} saatte bir",
-  "mobile.agent.record.intervalDays": "{amount} günde bir",
+  "mobile.agent.record.intervalMinutes": {
+    one: "Dakikada bir",
+    other: "{count} dakikada bir",
+  },
+  "mobile.agent.record.intervalHours": {
+    one: "Saat başı",
+    other: "{count} saatte bir",
+  },
+  "mobile.agent.record.intervalDays": {
+    one: "Günde bir",
+    other: "{count} günde bir",
+  },
   "mobile.agent.record.intervalFirstRun": "İlk çalıştırma: {start}",
   "mobile.agent.record.intervalStarted": "Başlangıç: {start}",
   "mobile.agent.record.problem.invalidDate": "Bu ayda bu gün yok.",
@@ -406,7 +415,7 @@ export const messages = {
   "mobile.agent.access.autoApproveLocked": "Bu ana makinede Turbo modu açık, bu yüzden her ajan otomatik onaylar.",
   "mobile.agent.access.workspaceNote": "Ajan, ana makinedeki çalışma alanında ve paylaşılan klasörde çalışır.",
   "mobile.agent.access.askNote":
-    "Ajan bir OpenBot aracı kullanmadan veya bir site yayımlamadan önce ve sağlayıcısı onay istediğinde size sorar.",
+    "Ajan, site yayımlamak gibi hassas işlemlerden önce ve sağlayıcısı onay istediğinde size sorar.",
   "mobile.agent.access.fullNote": "Ajan, size sorduğu sorular hariç, sormadan hareket eder.",
   "mobile.agent.access.fullTitle": "Bu ajana sınırsız erişim vermek istiyor musunuz?",
   "mobile.agent.access.askTitle": "Bu ajan çalışma alanının dışında çalışabilsin mi?",
@@ -615,7 +624,9 @@ export const messages = {
   "mobile.agent.usage.tokenCount": "{tokens} adet token",
   "mobile.agent.usage.noDailyCost": "Bu aralıkta günlük maliyet tahmini yok.",
   "mobile.agent.usage.noDailyTokens": "Bu aralıkta günlük token kullanımı kaydedilmedi.",
-  "mobile.agent.usage.selectedDay": "{date} · {tokens} adet token · {cost} · {sessions} adet oturum",
+  "mobile.agent.usage.selectedDay": {
+    other: "{date} · {tokens} adet token · {cost} · {sessions} adet oturum",
+  },
   "mobile.agent.usage.selectDay": "Toplamları görmek için bir gün seçin.",
   "mobile.agent.usage.tryOtherRange": "Daha eski etkinliği görmek için farklı bir tarih aralığı deneyin.",
   "mobile.agent.usage.activity": "Hareketlilik",
@@ -861,7 +872,7 @@ export const messages = {
   "mobile.agent.deleteHistory.footer": "Bu sohbetin mesajları silinir ve ajan onları unutur. Kurulumu kalır.",
   "mobile.agent.deleteHistory.confirmTitle": "{name} ile sohbet geçmişi silinsin mi?",
   "mobile.agent.deleteHistory.confirmBody":
-    "Bu sohbetin tüm mesajları ve dosyaları OpenBot'tan silinir ve ajan onları unutur. Bu işlem geri alınamaz. Yan konular, talimatlar, model, araçlar, anılar, çalışma alanı ve tarayıcı değişmez.",
+    "Bu sohbetin tüm mesajları ve dosyaları OpenBot'tan silinir ve ajan onları unutur. Bu işlem geri alınamaz. Yan konular, talimatlar, model, araçlar, anılar, çalışma alanı ve tarayıcı değişmez. OpenBot, CLI sağlayıcısının sakladığı geçmişi de siler. Bir kısmı kalabilir: Codex sohbetlerini yalnızca arşivler, bazı sağlayıcılar kendi geçmişini silemez ve eski sürümlü bir sunucu bu geçmişi saklar.",
   "mobile.agent.deleteHistory.confirm": "Geçmişi sil",
   "mobile.agent.deleteHistory.failed": "Geçmiş silinemedi",
   "mobile.agent.deleteHistory.failedBody": "Ana makine geçmişi silemedi.",

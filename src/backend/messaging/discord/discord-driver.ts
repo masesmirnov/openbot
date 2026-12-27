@@ -15,8 +15,8 @@ import {
   decodeDiscordName,
   decodeDiscordPermissions,
   decodeDiscordRoles,
+  isDiscordCdnUrl,
 } from "@openbot/contracts/signal-protocol/discord-api";
-import { sourceText } from "@openbot/i18n/source";
 import { Deferred, Effect, Result } from "effect";
 import { causeHelpers } from "../../effect-boundary";
 import { chunkMarkdown } from "../messaging-chunks";
@@ -62,7 +62,6 @@ const RATE_LIMIT_NOTICE_MS = 5_000;
 const RATE_LIMIT_RETRIES = 3;
 const RATE_LIMIT_WAIT_LIMIT_MS = 60_000;
 const REDIRECT_LIMIT = 3;
-const CDN_HOSTS = new Set(["cdn.discordapp.com", "media.discordapp.net"]);
 const POSSIBLY_POSTED_CODES = new Set(["unauthorized", "unreachable", "invalid_answer", "discord_failed"]);
 
 const { io: adapterIo } = causeHelpers(MessagingAdapterError);
@@ -73,8 +72,6 @@ const REACTIONS: Record<StatusReaction, string> = {
   failed: "❌",
   stopped: "⏹️",
 };
-
-const BUTTON_STYLES = { primary: "primary", danger: "danger" } as const;
 
 class DiscordAdapter implements MessagingAdapter {
   readonly platform = "discord" as const;
@@ -571,16 +568,14 @@ class DiscordAdapter implements MessagingAdapter {
   }
 }
 
-export function discordDriver(options: { ingress?: MessagingIngress } = {}): MessagingDriver {
+export function discordDriver(options: { ingress: MessagingIngress }): MessagingDriver {
   return {
     platform: "discord",
     requiredCredential: "guildId",
     createAdapter(credentials, driverOptions) {
-      if (!options.ingress) throw new Error(sourceText("error.messaging.discordUnsupported"));
       return new DiscordAdapter(options.ingress, credentials, driverOptions);
     },
     createTransport(_credentials, identity) {
-      if (!options.ingress) throw new Error(sourceText("error.messaging.discordUnsupported"));
       return new DiscordTransport(options.ingress, identity.workspaceId);
     },
   };
@@ -608,7 +603,7 @@ function buttons(body: MessageBody): DiscordButton[] {
   return (body.buttons ?? []).map((button) => ({
     customId: discordCustomId(button.action, button.token),
     label: button.label,
-    style: button.style ? BUTTON_STYLES[button.style] : "secondary",
+    style: button.style ?? "secondary",
   }));
 }
 
@@ -660,15 +655,6 @@ function refusedBeforePost(cause: unknown): boolean {
   return cause instanceof DiscordApiError && !POSSIBLY_POSTED_CODES.has(cause.code) && !cause.code.startsWith("http_5");
 }
 
-function trustedCdnUrl(value: string): boolean {
-  try {
-    const url = new URL(value);
-    return url.protocol === "https:" && CDN_HOSTS.has(url.hostname);
-  } catch {
-    return false;
-  }
-}
-
 const readAtMost = Effect.fnUntraced(function* (path: string, limit: number) {
   return yield* Effect.acquireUseRelease(
     adapterIo(() => open(path, "r")),
@@ -699,7 +685,7 @@ const withCdnBody = Effect.fnUntraced(function* <A>(
 ) {
   let current = url;
   for (let redirects = 0; ; redirects += 1) {
-    if (!trustedCdnUrl(current))
+    if (!isDiscordCdnUrl(current))
       return yield* new MessagingAdapterError({ cause: new DiscordApiError("download", "untrusted_file_url") });
     const next: CdnStep<A> = yield* Effect.acquireUseRelease(
       Effect.sync(() => new AbortController()),

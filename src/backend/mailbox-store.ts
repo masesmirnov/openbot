@@ -184,6 +184,7 @@ interface StoredMessage {
   attachments: StoredAttachment[];
   voiceRecording?: StoredAttachment;
   replyToMessageId: string | null;
+  requestTurnId?: string;
   expectsReply?: false;
   welcome?: true;
   agentSetup?: true;
@@ -247,6 +248,7 @@ interface StoredDelivery extends UsageLimitState {
   planContinuation?: PlanContinuationMarker;
   turnStarts?: DeliveryTurnStarts;
   waitReminders?: string[];
+  waitClosed?: true;
   planWaits?: true;
   unreadReply?: true | undefined;
   retriedTurn?: RetriedTurn | undefined;
@@ -292,6 +294,12 @@ export interface ReportBriefs {
 function isActiveDelivery(delivery: StoredDelivery): boolean {
   return delivery.status === "queued" || delivery.status === "starting" || delivery.status === "running";
 }
+
+const HANDED_ON_STATUSES: ReadonlySet<string> = new Set(["completed", "failed"]);
+
+type AgentRequest = StoredMessage & { sender: { kind: "agent"; agentId: string } };
+type HandedOnCheck = (delivery: Pick<StoredDelivery, "recipientAgentId" | "messageId">) => boolean;
+type HandedOnResult = { requestId: string; requesterId: string; heldTurnIds: string[] };
 
 interface ConversationIndexEntry {
   message: StoredMessage;
@@ -402,6 +410,7 @@ interface EnqueueInput {
   recipientAgentIds: string[];
   text: string;
   replyToMessageId?: string | null;
+  requestTurnId?: string;
   expectsReply?: boolean | undefined;
   welcome?: boolean;
   agentSetup?: boolean;
@@ -445,6 +454,7 @@ export interface DeliveryContext extends UsageLimitState {
   restartedResult?: true;
   restartedTurnId?: string;
   turnStarts?: DeliveryTurnStarts;
+  waitClosed?: true;
   takeoverAnswer?: true;
   workflowRunReport?: WorkflowRunReport;
 }
@@ -525,6 +535,7 @@ export class MailboxStore {
   readonly #deliveryGate = new MailboxDeliveryGate();
   readonly #stagedGeneratedAttachments = new Map<string, StoredGeneratedAttachment>();
   #state: StoredState = structuredClone(EMPTY_STATE);
+  #replyWaitsForRetry: (deliveryId: string) => boolean = () => false;
   #taskRunsInProvider: (agentId: string, taskId: string) => boolean = () => false;
   #thread: (taskId: string) => MailboxThread | null = () => null;
   #keptConversationIndex: ConversationIndex | undefined;
@@ -571,7 +582,7 @@ export class MailboxStore {
       yield* Effect.all(
         [
           storedIO(() => mkdir(dirname(this.#statePath), { recursive: true, mode: 0o700 })),
-          this.#files.initialize().pipe(Effect.mapError(({ cause }) => new StoredStateFailure({ cause }))),
+          this.#files.initialize().pipe(toStoredStateFailure),
         ],
         { concurrency: "unbounded" },
       );
@@ -611,7 +622,7 @@ export class MailboxStore {
       }
       yield* this.#files
         .resetDrafts([...retainedDrafts.map((draft) => draft.id), ...skippedDraftIds])
-        .pipe(Effect.mapError(({ cause }) => new StoredStateFailure({ cause })));
+        .pipe(toStoredStateFailure);
       yield* this.#drainFileDeletionOutboxEffect();
       this.#initialized = true;
     } catch (cause) {
@@ -623,11 +634,7 @@ export class MailboxStore {
     this: MailboxStore,
     paths: string[],
   ): Effect.fn.Return<DraftAttachment[], StoredStateFailure> {
-    try {
-      return yield* this.prepareImportedAttachments(paths, []);
-    } catch (cause) {
-      return yield* new StoredStateFailure({ cause });
-    }
+    return yield* this.prepareImportedAttachments(paths, []);
   }, Effect.uninterruptible).bind(this);
 
   prepareImportedAttachments = Effect.fn("MailboxStore.prepareImportedAttachments")(function* (
@@ -644,9 +651,7 @@ export class MailboxStore {
       if (this.#state.drafts.length + paths.length + data.length > INPUT_LIMITS.draftAttachments) {
         throw new Error(sourceText("error.backend.draftAttachmentLimit", { limit: INPUT_LIMITS.draftAttachments }));
       }
-      const prepared = yield* this.#files
-        .prepareDrafts(paths, data, options)
-        .pipe(Effect.mapError(({ cause }) => new StoredStateFailure({ cause })));
+      const prepared = yield* this.#files.prepareDrafts(paths, data, options).pipe(toStoredStateFailure);
       if (options.preserveOnRestart) for (const draft of prepared) draft.preserveOnRestart = true;
       this.#state.drafts.push(...prepared);
       for (const draft of prepared) this.#changes.draftIds.add(draft.id);
@@ -656,9 +661,7 @@ export class MailboxStore {
       } catch (error) {
         const preparedIds = new Set(prepared.map((draft) => draft.id));
         this.#state.drafts = this.#state.drafts.filter((draft) => !preparedIds.has(draft.id));
-        yield* this.#files
-          .removeAttachmentDirectories(prepared.map((draft) => draft.path))
-          .pipe(Effect.mapError(({ cause }) => new StoredStateFailure({ cause })));
+        yield* this.#files.removeAttachmentDirectories(prepared.map((draft) => draft.path)).pipe(toStoredStateFailure);
         throw error;
       }
     } catch (cause) {
@@ -674,9 +677,7 @@ export class MailboxStore {
     const draft = this.#state.drafts.find((candidate) => candidate.id === id);
     if (!draft) return "missing";
     if (!types.has(draft.mimeType)) return "type";
-    const source = yield* this.#files
-      .resolveDraft(draft)
-      .pipe(Effect.mapError(({ cause }) => new StoredStateFailure({ cause })));
+    const source = yield* this.#files.resolveDraft(draft).pipe(toStoredStateFailure);
     if (!source) return "missing";
     const kept = yield* this.storeGeneratedAttachment({
       sourcePath: source.path,
@@ -693,9 +694,7 @@ export class MailboxStore {
   ): Effect.fn.Return<{ path: string; name: string; mimeType: string; size: number } | null, StoredStateFailure> {
     const draft = this.#state.drafts.find((candidate) => candidate.id === id);
     if (!draft) return null;
-    const source = yield* this.#files
-      .resolveDraft(draft)
-      .pipe(Effect.mapError(({ cause }) => new StoredStateFailure({ cause })));
+    const source = yield* this.#files.resolveDraft(draft).pipe(toStoredStateFailure);
     return source ? { path: source.path, name: source.name, mimeType: source.mimeType, size: draft.size } : null;
   }).bind(this);
 
@@ -715,9 +714,7 @@ export class MailboxStore {
         this.#state.drafts.splice(index, 0, draft);
         throw error;
       }
-      yield* this.#files
-        .removeAttachmentDirectories([draft.path])
-        .pipe(Effect.mapError(({ cause }) => new StoredStateFailure({ cause })));
+      yield* this.#files.removeAttachmentDirectories([draft.path]).pipe(toStoredStateFailure);
     } catch (cause) {
       return yield* new StoredStateFailure({ cause });
     }
@@ -1063,7 +1060,7 @@ export class MailboxStore {
       const messageId = randomUUID();
       const attachments = yield* this.#files
         .commitMessageTransfer(messageId, input.sender, recipients, messageId, createdAt, sourcePaths)
-        .pipe(Effect.mapError(({ cause }) => new StoredStateFailure({ cause })));
+        .pipe(toStoredStateFailure);
       const voiceTransferId = voiceRecordingTransferId(messageId);
       const removeTransfers = Effect.all(
         [
@@ -1071,13 +1068,13 @@ export class MailboxStore {
           this.#files.remove(this.#files.transferRoot(voiceTransferId)),
         ],
         { discard: true },
-      ).pipe(Effect.mapError(({ cause }) => new StoredStateFailure({ cause })));
+      ).pipe(toStoredStateFailure);
       const voiceRecording = voiceDraft
         ? yield* this.#files
             .commitMessageTransfer(voiceTransferId, input.sender, recipients, messageId, createdAt, [voiceDraft.path])
             .pipe(
               Effect.map(([committed]) => committed && { ...committed, mimeType: voiceDraft.mimeType }),
-              Effect.mapError(({ cause }) => new StoredStateFailure({ cause })),
+              toStoredStateFailure,
               Effect.tapError(() => removeTransfers),
             )
         : undefined;
@@ -1114,6 +1111,7 @@ export class MailboxStore {
         attachments,
         ...(voiceRecording ? { voiceRecording } : {}),
         replyToMessageId: input.replyToMessageId ?? null,
+        ...(input.requestTurnId ? { requestTurnId: input.requestTurnId } : {}),
         ...(input.expectsReply === false ? { expectsReply: false as const } : {}),
         ...(input.welcome ? { welcome: true as const } : {}),
         ...(input.agentSetup ? { agentSetup: true as const } : {}),
@@ -1202,10 +1200,8 @@ export class MailboxStore {
       const createdAt = new Date().toISOString();
       const attachments = yield* this.#files
         .commitMessageTransfer(input.messageId, sender, [], input.messageId, createdAt, sourcePaths)
-        .pipe(Effect.mapError(({ cause }) => new StoredStateFailure({ cause })));
-      const discard = this.#files
-        .remove(this.#files.transferRoot(input.messageId))
-        .pipe(Effect.mapError(({ cause }) => new StoredStateFailure({ cause })));
+        .pipe(toStoredStateFailure);
+      const discard = this.#files.remove(this.#files.transferRoot(input.messageId)).pipe(toStoredStateFailure);
       yield* storedSync(() => input.assertOpen?.()).pipe(Effect.tapError(() => discard));
       const committedByDraftId = new Map(drafts.map((draft, index) => [draft.id, attachments[index]] as const));
       const message: StoredMessage = {
@@ -1598,8 +1594,8 @@ export class MailboxStore {
     return delivery ? this.#laneOf(delivery) : null;
   }
 
-  channelLanes(agentId: string, queuedOnly = false): string[] {
-    return this.#lanesWithWork(agentId, queuedOnly).filter((lane) => laneChannelId(lane) !== null);
+  channelLanes(agentId: string): string[] {
+    return this.#lanesWithWork(agentId, false).filter((lane) => laneChannelId(lane) !== null);
   }
 
   sideLanes(agentId: string, queuedOnly = false): string[] {
@@ -1627,6 +1623,23 @@ export class MailboxStore {
       : new Map<string, number>();
     const messages = this.#messagesById();
     return deliveries.map((delivery) => this.#context(delivery, positions, messages));
+  }
+
+  queuedThreadDeliveryIds(agentId: string): string[] {
+    const messages = this.#messagesById();
+    return this.#queuedFor(agentId)
+      .filter((delivery) => {
+        const message = messages.get(delivery.messageId);
+        return (
+          Boolean(message?.taskId) &&
+          !message?.channelId &&
+          !message?.messaging &&
+          !(message && isHiddenTrigger(message)) &&
+          !waitsForPlanContinuation(delivery) &&
+          !this.#isHeldReply(delivery, messages)
+        );
+      })
+      .map((delivery) => delivery.id);
   }
 
   queuedTaskIds(agentId: string): string[] {
@@ -1664,6 +1677,19 @@ export class MailboxStore {
       const context = this.getDelivery(deliveryId);
       return context?.delivery.sender.kind === "user" && !this.isHiddenTriggerDelivery(deliveryId) ? [context] : [];
     });
+  }
+
+  waitingAgentMessages(agentId: string, taskId: string | null): number {
+    const messages = this.#messagesById();
+    return this.#queuedFor(agentId).filter((delivery) => {
+      const message = messages.get(delivery.messageId);
+      return (
+        message?.sender.kind === "agent" &&
+        !isHiddenTrigger(message) &&
+        !waitsForPlanContinuation(delivery) &&
+        this.#laneOf(delivery, messages) === taskId
+      );
+    }).length;
   }
 
   taskWork(agentId: string): Map<string, TaskWork> {
@@ -1769,15 +1795,12 @@ export class MailboxStore {
 
   taskBusy(agentId: string, taskId: string): boolean {
     const messages = this.#messagesById();
-    return this.#openDeliveriesOf(agentId).some(
-      (delivery) => isActiveDelivery(delivery) && this.#taskIdOf(delivery, messages) === taskId,
-    );
+    return this.#openDeliveriesOf(agentId).some((delivery) => this.#taskIdOf(delivery, messages) === taskId);
   }
 
   taskAwaitsAgent(agentId: string, taskId: string): boolean {
     const messages = this.#messagesById();
     return this.#openDeliveriesOf(agentId).some((delivery) => {
-      if (!isActiveDelivery(delivery)) return false;
       const message = messages.get(delivery.messageId);
       return message?.taskId === taskId && message.sender.kind === "agent";
     });
@@ -1786,20 +1809,22 @@ export class MailboxStore {
   awaitsTeammate(agentId: string, taskId: string | null, turnIds: ReadonlySet<string> | null): boolean {
     const messages = this.#messagesById();
     const sourceTurnIds = this.#sourceTurnIds();
+    const handedOn = this.#handedOnCheck();
     return this.#state.deliveries.some(
       (delivery) =>
-        this.#awaitsTeammateDelivery(agentId, taskId, delivery, messages) &&
+        this.#awaitsTeammateDelivery(agentId, taskId, delivery, messages, handedOn) &&
         (turnIds === null || turnIds.has(sourceTurnIds.get(delivery.messageId) ?? "")),
     );
   }
 
   teammateStillWorks(agentId: string, taskId: string | null): boolean {
     const messages = this.#messagesById();
+    const handedOn = this.#handedOnCheck();
     return this.#state.deliveries.some(
       (delivery) =>
         delivery.status !== "queued" &&
-        this.#awaitsTeammateDelivery(agentId, taskId, delivery, messages) &&
-        !this.hasResultFrom(delivery.recipientAgentId, delivery.messageId),
+        this.#awaitsTeammateDelivery(agentId, taskId, delivery, messages, handedOn) &&
+        (!this.hasResultFrom(delivery.recipientAgentId, delivery.messageId) || handedOn(delivery)),
     );
   }
 
@@ -1808,16 +1833,153 @@ export class MailboxStore {
     taskId: string | null,
     delivery: StoredDelivery,
     messages: ReadonlyMap<string, StoredMessage>,
+    handedOn: HandedOnCheck,
   ): boolean {
-    const held = delivery.status === "completed";
-    if ((!held && !isActiveDelivery(delivery)) || delivery.recipientAgentId === agentId) return false;
+    if (delivery.recipientAgentId === agentId) return false;
     const request = messages.get(delivery.messageId);
     return (
       request?.sender.kind === "agent" &&
       request.sender.agentId === agentId &&
       request.expectsReply !== false &&
       (request.senderTaskId ?? null) === taskId &&
-      (!held || this.heldByTask(delivery.recipientAgentId, request.id))
+      (isActiveDelivery(delivery) ||
+        (delivery.status === "completed" && this.heldByTask(delivery.recipientAgentId, request.id)) ||
+        handedOn(delivery))
+    );
+  }
+
+  #requestsOfTurn(agentId: string, firstTurnId: string | null | undefined): AgentRequest[] {
+    const found = new Map<string, AgentRequest>();
+    const turnIds = new Set(firstTurnId ? [firstTurnId] : []);
+    for (const turnId of turnIds)
+      for (const delivery of this.#deliveriesOfTurn(agentId, turnId)) {
+        const message = this.#messageById(delivery.messageId);
+        if (!message || message.channelId) continue;
+        const behind = this.#turnAsking(agentId, message);
+        if (behind !== null) turnIds.add(behind);
+        else if (
+          isRequestTo(message, agentId) &&
+          HANDED_ON_STATUSES.has(delivery.status) &&
+          this.chainOriginAgentId(message.id) !== agentId
+        )
+          found.set(message.id, message);
+      }
+    return [...found.values()];
+  }
+
+  #turnAsking(agentId: string, reply: StoredMessage): string | null {
+    const request = isTeammateReply(reply) ? this.#answeredRequestOf(agentId, reply) : undefined;
+    return (request && this.#sourceTurnIds().get(request.id)) ?? null;
+  }
+
+  #requestsBehindReply(agentId: string, messageId: string): AgentRequest[] {
+    const reply = this.#messageById(messageId);
+    return reply ? this.#requestsOfTurn(agentId, this.#turnAsking(agentId, reply)) : [];
+  }
+
+  #requestsBehindAnswer(agentId: string, messageId: string): AgentRequest[] {
+    const reply = this.#messageById(messageId);
+    return reply && isAnswer(reply) ? this.#requestsBehindReply(agentId, messageId) : [];
+  }
+
+  wroteTo(agentId: string, turnId: string, recipientAgentId: string): boolean {
+    return this.attemptTurnIds(agentId, turnId).some((id) =>
+      this.hasAgentMessageFromTurnTo(agentId, id, recipientAgentId, new Set()),
+    );
+  }
+
+  #requestsBehindRequest(request: AgentRequest, askedAgentId: string): AgentRequest[] {
+    return this.#requestsOfTurn(request.sender.agentId, this.#sourceTurnIds().get(request.id)).filter(
+      ({ sender }) => sender.agentId !== askedAgentId,
+    );
+  }
+
+  #handedOnKeys(): ReadonlySet<string> {
+    const keys = new Set<string>();
+    const hold = (agentId: string, requests: readonly AgentRequest[]) => {
+      for (const request of requests) {
+        const key = `${agentId}:${request.id}`;
+        if (keys.has(key)) continue;
+        keys.add(key);
+        hold(request.sender.agentId, this.#requestsBehindRequest(request, agentId));
+      }
+    };
+    for (const { messageId, recipientAgentId, turnId } of [
+      ...this.#openDeliveries(),
+      ...this.#heldRequestDeliveries(),
+      ...this.#state.deliveries.filter((delivery) => isUnreadReply(delivery) && this.#replyWaitsForRetry(delivery.id)),
+    ]) {
+      const message = this.#messageById(messageId);
+      if (!message || message.channelId) continue;
+      hold(
+        recipientAgentId,
+        this.#requestsBehindReply(recipientAgentId, messageId).filter(
+          ({ sender }) => turnId === null || !this.wroteTo(recipientAgentId, turnId, sender.agentId),
+        ),
+      );
+      if (isRequestTo(message, recipientAgentId) && !this.hasResultFrom(recipientAgentId, messageId))
+        hold(message.sender.agentId, this.#requestsBehindRequest(message, recipientAgentId));
+    }
+    return keys;
+  }
+
+  #handedOnCheck(): HandedOnCheck {
+    let keys: ReadonlySet<string> | undefined;
+    return ({ recipientAgentId, messageId }) => {
+      keys ??= this.#handedOnKeys();
+      return keys.has(`${recipientAgentId}:${messageId}`);
+    };
+  }
+
+  handedOnResults(agentId: string, messageIds: readonly string[]): HandedOnResult[] {
+    const requests = messageIds.flatMap((id) => this.#requestsBehindAnswer(agentId, id));
+    const earlier = requests.filter(({ id }) => !messageIds.includes(id));
+    return this.#releasedResults(agentId, earlier);
+  }
+
+  heldResultsAfter(deliveryId: string): (HandedOnResult & { agentId: string })[] {
+    const delivery = this.#deliveryById(deliveryId);
+    const message = delivery && this.#messageById(delivery.messageId);
+    if (!message) return [];
+    const { recipientAgentId } = delivery;
+    const asked = isRequestTo(message, recipientAgentId);
+    const agentId = asked ? message.sender.agentId : recipientAgentId;
+    const requests = asked
+      ? this.#requestsBehindRequest(message, recipientAgentId)
+      : this.#requestsBehindAnswer(agentId, message.id);
+    return this.#releasedResults(agentId, requests).map((result) => ({ ...result, agentId }));
+  }
+
+  #releasedResults(agentId: string, requests: readonly AgentRequest[]): HandedOnResult[] {
+    const handedOn = this.#handedOnCheck();
+    return [...new Map(requests.map((request) => [request.id, request])).values()]
+      .filter(({ id }) => !handedOn({ recipientAgentId: agentId, messageId: id }) && !this.heldByTask(agentId, id))
+      .map(({ id, sender }) => ({
+        requestId: id,
+        requesterId: sender.agentId,
+        heldTurnIds: this.#heldAnswerTurnIds(agentId, id, sender.agentId),
+      }));
+  }
+
+  #heldAnswerTurnIds(agentId: string, requestId: string, requesterId: string): string[] {
+    const chain = new Set<string>();
+    const held = new Set<string>();
+    for (const delivery of this.#deliveriesFor(agentId)) {
+      const isRequest = delivery.messageId === requestId;
+      const behind = isRequest || chain.size === 0 ? null : this.#turnBehind(agentId, delivery.messageId, undefined);
+      if (delivery.turnId === null || (!isRequest && (behind === null || !chain.has(behind)))) continue;
+      for (const turnId of this.attemptTurnIds(agentId, delivery.turnId)) chain.add(turnId);
+      if (isRequest || delivery.status !== "completed") continue;
+      if (this.wroteTo(agentId, delivery.turnId, requesterId)) held.clear();
+      else held.add(delivery.turnId);
+    }
+    return [...held];
+  }
+
+  answersHandedOnRequest(deliveryId: string): boolean {
+    const delivery = this.#deliveryById(deliveryId);
+    return (
+      delivery !== undefined && this.#requestsBehindAnswer(delivery.recipientAgentId, delivery.messageId).length > 0
     );
   }
 
@@ -1970,6 +2132,10 @@ export class MailboxStore {
       );
       return this.hasAgentMessageFromTurnTo(agentId, turnId, requesterId, turnRequestIds);
     });
+  }
+
+  useReplyRetries(probe: (deliveryId: string) => boolean): void {
+    this.#replyWaitsForRetry = probe;
   }
 
   useTaskRunsInProvider(probe: (agentId: string, taskId: string) => boolean): void {
@@ -2421,8 +2587,8 @@ export class MailboxStore {
     ]).map((delivery) => ({ delivery, isCurrentFailure: delivery.status === "failed" }));
     if (candidates.length === 0) return [];
     const messages = this.#messagesById();
-    const working: StoredDelivery[] = [];
-    const failed: StoredDelivery[] = [];
+    const working: { delivery: StoredDelivery; message: StoredMessage }[] = [];
+    const failed: { delivery: StoredDelivery; message: StoredMessage }[] = [];
     const workingAgentIds = new Set<string>();
     const failedAgentIds = new Set<string>();
     for (const { delivery, isCurrentFailure } of candidates) {
@@ -2431,15 +2597,13 @@ export class MailboxStore {
       const seenAgentIds = isCurrentFailure ? failedAgentIds : workingAgentIds;
       if (seenAgentIds.has(delivery.recipientAgentId)) continue;
       seenAgentIds.add(delivery.recipientAgentId);
-      (isCurrentFailure ? failed : working).push(delivery);
+      (isCurrentFailure ? failed : working).push({ delivery, message });
     }
     const selected = [
       ...failed.slice(0, AGENT_RUNTIME_ATTENTION_LIMIT),
       ...working.slice(0, AGENT_RUNTIME_WORKING_ITEMS_LIMIT),
     ];
-    return selected.map((delivery) => {
-      const message = messages.get(delivery.messageId);
-      if (!message) throw new Error(`Mailbox message is missing: ${delivery.messageId}`);
+    return selected.map(({ delivery, message }) => {
       if (delivery.status !== "starting" && delivery.status !== "running" && delivery.status !== "failed") {
         throw new Error(`Mailbox runtime delivery has an invalid status: ${delivery.status}`);
       }
@@ -2661,6 +2825,11 @@ export class MailboxStore {
           reactionActorsEqual(reaction.actor, actor),
       )?.emoji ?? null
     );
+  }
+
+  hasConversationActivity(agentId: string): boolean {
+    if (this.#conversationEntries(this.#conversationIndex().structure, agentId).length > 0) return true;
+    return this.#state.reactions.some((reaction) => reaction.agentId === agentId);
   }
 
   reactionsFor(agentId: string): Map<string, ConversationReaction[]> {
@@ -3565,7 +3734,7 @@ export class MailboxStore {
     const request = this.#answeredRequestOf(delivery.recipientAgentId, { replyToMessageId: delivery.replyToMessageId });
     if (!request || request.channelId) return null;
     const turnId = this.#sourceTurnIds().get(request.id);
-    if (!turnId || this.routineDeliveryOfRequest(delivery.recipientAgentId, request.id)) return null;
+    if (!turnId || this.#routineDeliveryOfRequest(delivery.recipientAgentId, request.id)) return null;
     return { createdAt: request.createdAt, turnId };
   }
 
@@ -3699,11 +3868,8 @@ export class MailboxStore {
 
   #continuesAfterAcknowledgement(agentId: string, messageId: string): boolean {
     return (
-      this.#state.deliveries.some(
-        (delivery) =>
-          delivery.messageId === messageId &&
-          delivery.recipientAgentId === agentId &&
-          delivery.planContinuation !== undefined,
+      this.#deliveriesOfMessage(messageId).some(
+        (delivery) => delivery.recipientAgentId === agentId && delivery.planContinuation !== undefined,
       ) && this.onlyAcknowledged(agentId, messageId)
     );
   }
@@ -3767,7 +3933,7 @@ export class MailboxStore {
     const deliveries = this.#deliveriesFor(delivery.recipientAgentId);
     const position = deliveries.indexOf(delivery);
     if (position <= 0) return false;
-    const failedRequestNotes = this.#failedRequestNoteIds();
+    const failedRequestNotes = this.#messageIdsWithKeyPrefix(FAILED_REQUEST_KEY_PREFIX);
     return deliveries.slice(0, position).some((earlier) => {
       if (earlier.status !== "completed" || earlier.turnId === null || earlier.turnId === delivery.turnId) return false;
       const answer = messages.get(earlier.messageId);
@@ -3779,14 +3945,6 @@ export class MailboxStore {
         !isAcknowledgement(answer)
       );
     });
-  }
-
-  #failedRequestNoteIds(): Set<string> {
-    return new Set(
-      Object.entries(this.#state.idempotency)
-        .filter(([key]) => key.startsWith(FAILED_REQUEST_KEY_PREFIX))
-        .map(([, messageId]) => messageId),
-    );
   }
 
   hasSentResultFor(deliveryId: string): boolean {
@@ -3807,9 +3965,10 @@ export class MailboxStore {
     evidence: FailedTurnEvidence | null = null,
     stoppedByUser = false,
     blocked = false,
-  ): Effect.fn.Return<string | null, StoredStateFailure> {
+    handedOnRequestId?: string,
+  ): Effect.fn.Return<string[], StoredStateFailure> {
     const delivery = this.#deliveryById(deliveryId);
-    const request = delivery && this.#messageById(delivery.messageId);
+    const request = delivery && this.#messageById(handedOnRequestId ?? delivery.messageId);
     const steered = delivery?.status === "interrupted" && this.steeredIntoOtherWork(deliveryId);
     const outcome =
       delivery?.status === "failed" ||
@@ -3817,8 +3976,34 @@ export class MailboxStore {
       (delivery?.status === "cancelled" && stoppedByUser)
         ? delivery.status
         : null;
-    if (!delivery || !outcome || request?.sender.kind !== "agent" || request.channelId) return null;
+    if (!delivery || !outcome || request?.sender.kind !== "agent" || request.channelId) return [];
     const teammateId = delivery.recipientAgentId;
+    const { turnId } = delivery;
+    const noteKey = (requestId: string) =>
+      `${FAILED_REQUEST_KEY_PREFIX}${turnId?.replaceAll(":", "-") ?? `start-${teammateId}`}-${requestId}`;
+    if (isAnswer(request)) {
+      const handedOn = this.handedOnResults(teammateId, [request.id]).filter(
+        ({ requestId, requesterId: askingId }) =>
+          this.#state.idempotency[noteKey(requestId)] === undefined &&
+          (turnId === null || !this.wroteTo(teammateId, turnId, askingId)),
+      );
+      const answered: string[] = [];
+      for (const { requestId } of handedOn)
+        answered.push(
+          ...(yield* this.answerFailedRequest(
+            deliveryId,
+            taskOpen,
+            agentExists,
+            recovered,
+            temporary,
+            evidence,
+            stoppedByUser,
+            blocked,
+            requestId,
+          )),
+        );
+      return answered;
+    }
     const requesterId = request.sender.agentId;
     const originAgentId = this.chainOriginAgentId(request.id);
     const failedHandoff = outcome === "failed" && isPlainHandoff(request);
@@ -3828,21 +4013,27 @@ export class MailboxStore {
       !originAgentId ||
       originAgentId === teammateId ||
       (request.expectsReply === false && !failedHandoff) ||
-      this.hasResultFrom(teammateId, request.id)
+      (handedOnRequestId === undefined && this.hasResultFrom(teammateId, request.id))
     )
-      return null;
+      return [];
     const answerTaskId = this.answerTaskId(teammateId, request.id, [requesterId]);
     const taskId = answerTaskId && taskOpen(answerTaskId) ? answerTaskId : undefined;
     const reason = (delivery.error ?? "The provider gave no reason.").slice(0, FAILED_REQUEST_REASON_LIMIT);
     const senderTaskId = this.teammateThreadOfRequest(teammateId, request.id);
+    const answered = handedOnRequestId !== undefined && this.hasReplyFrom(teammateId, handedOnRequestId);
+    const laterTurn =
+      answered &&
+      !stoppedByUser &&
+      !steered &&
+      unfinishedLaterTurnNote(outcome === "failed" ? reason : "OpenBot or its provider restarted.");
     const workEvidence = outcome === "failed" && evidence && evidence.lines.length > 0 ? evidence : null;
     yield* this.enqueue({
       sender: { kind: "agent", agentId: teammateId },
       ...(request.requesterIds ? { requesterIds: request.requesterIds } : {}),
       recipientAgentIds: [requesterId],
       text:
-        failedHandoff && !workEvidence
-          ? failedHandoffNote(reason, temporary, hasStartedTurn(delivery), blocked)
+        laterTurn || (failedHandoff && !workEvidence)
+          ? laterTurn || failedHandoffNote(reason, temporary, hasStartedTurn(delivery), blocked)
           : [
               "Status: blocked",
               workEvidence
@@ -3873,9 +4064,9 @@ export class MailboxStore {
       ...(taskId ? { taskId } : {}),
       ...(senderTaskId ? { senderTaskId } : {}),
       expectsReply: false,
-      idempotencyKey: `${FAILED_REQUEST_KEY_PREFIX}${deliveryId}`,
+      idempotencyKey: handedOnRequestId ? noteKey(handedOnRequestId) : `${FAILED_REQUEST_KEY_PREFIX}${deliveryId}`,
     });
-    return requesterId;
+    return [requesterId];
   }, Effect.uninterruptible).bind(this);
 
   hasAgentMessageFromTurnTo(
@@ -3960,7 +4151,16 @@ export class MailboxStore {
     );
   }
 
-  routineDeliveryOfRequest(agentId: string, requestMessageId: string): DeliveryContext | null {
+  routineDeliveryOfAnswer(delivery: QueueDelivery): DeliveryContext | null {
+    const answer = this.#messageById(delivery.messageId);
+    if (answer?.requestTurnId)
+      return this.routineDeliveryOfTurns(delivery.recipientAgentId, [answer.requestTurnId], answer.taskId);
+    return delivery.replyToMessageId
+      ? this.#routineDeliveryOfRequest(delivery.recipientAgentId, delivery.replyToMessageId)
+      : null;
+  }
+
+  #routineDeliveryOfRequest(agentId: string, requestMessageId: string): DeliveryContext | null {
     const request = this.#messageById(requestMessageId);
     if (request?.sender.kind !== "agent" || request.sender.agentId !== agentId) return null;
     const turnId = this.#sourceTurnIds().get(request.id);
@@ -3989,7 +4189,7 @@ export class MailboxStore {
           root = delivery;
         } else {
           const request = isAnswer(message) && this.#answeredRequestOf(agentId, message);
-          const source = request && sources.get(request.id);
+          const source = message.requestTurnId ?? (request && sources.get(request.id));
           if (!source) return null;
           turns.add(source);
         }
@@ -4119,27 +4319,23 @@ export class MailboxStore {
     turnId: string,
     startedAt?: string,
   ): Effect.fn.Return<void, StoredStateFailure> {
-    try {
-      const stored = this.#deliveryById(deliveryId);
-      const continuation = stored?.resumeAfterUsageLimit;
-      const knownStart = turnStartedAt(stored?.turnStarts, turnId).turnStartedAt;
-      const planContinuation = stored?.planContinuation;
-      yield* this.#updateDeliveryEffect(deliveryId, ["starting", "running"], {
-        status: "running",
-        turnId,
-        error: null,
-        ...(startedAt === undefined || knownStart !== undefined
-          ? {}
-          : { turnStarts: { ...stored?.turnStarts, [turnId]: startedAt } }),
-        ...trackUsageLimitTurn(continuation, turnId),
-        ...(planContinuation
-          ? { planContinuation: { turnIds: [...new Set([...planContinuation.turnIds, turnId])] } }
-          : {}),
-        ...(stored?.retriedTurn ? { retriedTurn: undefined } : {}),
-      });
-    } catch (cause) {
-      return yield* new StoredStateFailure({ cause });
-    }
+    const stored = this.#deliveryById(deliveryId);
+    const continuation = stored?.resumeAfterUsageLimit;
+    const knownStart = turnStartedAt(stored?.turnStarts, turnId).turnStartedAt;
+    const planContinuation = stored?.planContinuation;
+    yield* this.#updateDeliveryEffect(deliveryId, ["starting", "running"], {
+      status: "running",
+      turnId,
+      error: null,
+      ...(startedAt === undefined || knownStart !== undefined
+        ? {}
+        : { turnStarts: { ...stored?.turnStarts, [turnId]: startedAt } }),
+      ...trackUsageLimitTurn(continuation, turnId),
+      ...(planContinuation
+        ? { planContinuation: { turnIds: [...new Set([...planContinuation.turnIds, turnId])] } }
+        : {}),
+      ...(stored?.retriedTurn ? { retriedTurn: undefined } : {}),
+    });
   }, Effect.uninterruptible).bind(this);
 
   markTerminal = Effect.fn("MailboxStore.markTerminal")(function* (
@@ -4256,7 +4452,7 @@ export class MailboxStore {
   }
 
   #answeredBesideFailedNote(requestId: string, teammateId: string): boolean {
-    const failedNotes = this.#failedRequestNoteIds();
+    const failedNotes = this.#messageIdsWithKeyPrefix(FAILED_REQUEST_KEY_PREFIX);
     return this.#state.messages.some(
       (message) =>
         isAnswer(message) &&
@@ -4510,91 +4706,85 @@ export class MailboxStore {
       const draftAttachmentPaths = drafts.map((draft) => draft.path);
       let newAttachmentPaths: string[] = [];
       let releasedOwned: StoredDraft[] = [];
-      {
-        const updated = yield* Effect.result(
-          Effect.gen({ self: this }, function* () {
-            try {
-              const keptAttachments = keepAttachmentIds.flatMap((id) =>
-                message.attachments.filter((attachment) => attachment.id === id),
-              );
-              const committedDrafts = draftAttachmentPaths.length
-                ? yield* this.#files
-                    .commitMessageTransfer(
-                      `${message.id}-edit-${randomUUID()}`,
-                      message.sender,
-                      this.#deliveriesOfMessage(message.id).map((candidate) => candidate.recipientAgentId),
-                      message.id,
-                      new Date().toISOString(),
-                      draftAttachmentPaths,
-                    )
-                    .pipe(Effect.mapError(({ cause }) => new StoredStateFailure({ cause })))
-                : [];
-              const replacementAttachments = [...keptAttachments, ...committedDrafts];
-              const replacementByReferenceId = new Map([
-                ...keptAttachments.map((attachment) => [attachment.id, attachment] as const),
-                ...drafts.map((draft, index) => [draft.id, committedDrafts[index]] as const),
-              ]);
-              newAttachmentPaths = replacementAttachments
-                .filter((attachment) => !message.attachments.some((item) => item.id === attachment.id))
-                .map((attachment) => attachment.path);
-              message.text = rewriteAttachmentReferences(normalizedText, (reference) => {
-                const attachment = replacementByReferenceId.get(reference.attachmentId);
-                return attachment ? { attachmentId: attachment.id, name: attachment.name } : null;
+      const updated = yield* Effect.result(
+        Effect.gen({ self: this }, function* () {
+          try {
+            const keptAttachments = keepAttachmentIds.flatMap((id) =>
+              message.attachments.filter((attachment) => attachment.id === id),
+            );
+            const committedDrafts = draftAttachmentPaths.length
+              ? yield* this.#files
+                  .commitMessageTransfer(
+                    `${message.id}-edit-${randomUUID()}`,
+                    message.sender,
+                    this.#deliveriesOfMessage(message.id).map((candidate) => candidate.recipientAgentId),
+                    message.id,
+                    new Date().toISOString(),
+                    draftAttachmentPaths,
+                  )
+                  .pipe(toStoredStateFailure)
+              : [];
+            const replacementAttachments = [...keptAttachments, ...committedDrafts];
+            const replacementByReferenceId = new Map([
+              ...keptAttachments.map((attachment) => [attachment.id, attachment] as const),
+              ...drafts.map((draft, index) => [draft.id, committedDrafts[index]] as const),
+            ]);
+            newAttachmentPaths = replacementAttachments
+              .filter((attachment) => !message.attachments.some((item) => item.id === attachment.id))
+              .map((attachment) => attachment.path);
+            message.text = rewriteAttachmentReferences(normalizedText, (reference) => {
+              const attachment = replacementByReferenceId.get(reference.attachmentId);
+              return attachment ? { attachmentId: attachment.id, name: attachment.name } : null;
+            });
+            message.attachments = replacementAttachments;
+            this.#keptMessageFiles = undefined;
+            if (message.sender.kind === "user") setSenderMember(message, sender);
+            if (editId) {
+              delete delivery.editId;
+              recordFinishedQueueEdit(delivery, editId, {
+                action: "save",
+                saveHash: queueSaveHash(text, keepAttachmentIds, attachmentDraftIds),
               });
-              message.attachments = replacementAttachments;
-              this.#keptMessageFiles = undefined;
-              if (message.sender.kind === "user") setSenderMember(message, sender);
-              if (editId) {
-                delete delivery.editId;
-                recordFinishedQueueEdit(delivery, editId, {
-                  action: "save",
-                  saveHash: queueSaveHash(text, keepAttachmentIds, attachmentDraftIds),
-                });
-              }
-              this.#state.drafts = this.#state.drafts.filter((draft) => !draftIds.has(draft.id));
-              if (editId) {
-                releasedOwned = this.#state.drafts.filter((draft) => draft.ownerEditId === editId);
-                for (const draft of releasedOwned) delete draft.ownerEditId;
-              }
-              this.#changes.messageIds.add(message.id);
-              this.#changes.deliveryIds.add(delivery.id);
-              for (const id of [...draftIds, ...releasedOwned.map((draft) => draft.id)]) this.#changes.draftIds.add(id);
-              this.#persist(
-                "message.updated",
-                `mailbox:message-updated:${deliveryId}:${randomUUID()}`,
-                oldAttachmentPaths,
-              );
-            } catch (cause) {
-              return yield* new StoredStateFailure({ cause });
             }
-          }),
-        );
-        if (Result.isFailure(updated)) {
-          const error = updated.failure.cause;
-          message.text = previous.text;
-          message.attachments = previous.attachments;
-          this.#keptMessageFiles = undefined;
-          setSenderMember(message, previous.senderMember);
-          if (editId) {
-            delivery.editId = editId;
-            if (previousOutcomes) delivery.finishedEditOutcomes = previousOutcomes;
-            else delete delivery.finishedEditOutcomes;
-            for (const draft of releasedOwned) draft.ownerEditId = editId;
-          }
-          for (const draft of drafts) {
-            if (!this.#state.drafts.some((candidate) => candidate.id === draft.id)) {
-              this.#state.drafts.push(draft);
+            this.#state.drafts = this.#state.drafts.filter((draft) => !draftIds.has(draft.id));
+            if (editId) {
+              releasedOwned = this.#state.drafts.filter((draft) => draft.ownerEditId === editId);
+              for (const draft of releasedOwned) delete draft.ownerEditId;
             }
+            this.#changes.messageIds.add(message.id);
+            this.#changes.deliveryIds.add(delivery.id);
+            for (const id of [...draftIds, ...releasedOwned.map((draft) => draft.id)]) this.#changes.draftIds.add(id);
+            this.#persist(
+              "message.updated",
+              `mailbox:message-updated:${deliveryId}:${randomUUID()}`,
+              oldAttachmentPaths,
+            );
+          } catch (cause) {
+            return yield* new StoredStateFailure({ cause });
           }
-          yield* this.#files
-            .removeAttachmentDirectories(newAttachmentPaths)
-            .pipe(Effect.mapError(({ cause }) => new StoredStateFailure({ cause })));
-          throw error;
+        }),
+      );
+      if (Result.isFailure(updated)) {
+        const error = updated.failure.cause;
+        message.text = previous.text;
+        message.attachments = previous.attachments;
+        this.#keptMessageFiles = undefined;
+        setSenderMember(message, previous.senderMember);
+        if (editId) {
+          delivery.editId = editId;
+          if (previousOutcomes) delivery.finishedEditOutcomes = previousOutcomes;
+          else delete delivery.finishedEditOutcomes;
+          for (const draft of releasedOwned) draft.ownerEditId = editId;
         }
+        for (const draft of drafts) {
+          if (!this.#state.drafts.some((candidate) => candidate.id === draft.id)) {
+            this.#state.drafts.push(draft);
+          }
+        }
+        yield* this.#files.removeAttachmentDirectories(newAttachmentPaths).pipe(toStoredStateFailure);
+        throw error;
       }
-      yield* this.#files
-        .removeAttachmentDirectories(drafts.map((draft) => draft.path))
-        .pipe(Effect.mapError(({ cause }) => new StoredStateFailure({ cause })));
+      yield* this.#files.removeAttachmentDirectories(drafts.map((draft) => draft.path)).pipe(toStoredStateFailure);
       yield* this.#drainFileDeletionOutboxEffect();
     } catch (cause) {
       return yield* new StoredStateFailure({ cause });
@@ -4640,7 +4830,7 @@ export class MailboxStore {
         new Date().toISOString(),
         [...input.sourcePaths],
       )
-      .pipe(Effect.mapError(({ cause }) => new StoredStateFailure({ cause })));
+      .pipe(toStoredStateFailure);
     const previous = { text: message.text, attachments: message.attachments, messaging: message.messaging };
     message.text = text;
     message.attachments = [...message.attachments, ...added];
@@ -4818,15 +5008,11 @@ export class MailboxStore {
     this: MailboxStore,
     deliveryId: string,
   ): Effect.fn.Return<void, StoredStateFailure> {
-    try {
-      yield* this.#updateDeliveryEffect(deliveryId, ["starting"], {
-        status: "queued",
-        turnId: null,
-        error: null,
-      });
-    } catch (cause) {
-      return yield* new StoredStateFailure({ cause });
-    }
+    yield* this.#updateDeliveryEffect(deliveryId, ["starting"], {
+      status: "queued",
+      turnId: null,
+      error: null,
+    });
   }, Effect.uninterruptible).bind(this);
 
   requeueFailed = Effect.fn("MailboxStore.requeueFailed")(function* (
@@ -4843,22 +5029,18 @@ export class MailboxStore {
     finished = false,
     startsTogether = true,
   ): Effect.fn.Return<void, StoredStateFailure> {
-    try {
-      const patch: Partial<StoredDelivery> = { status: "queued", turnId: null, error: null };
-      const delivery = this.#deliveryById(deliveryId);
-      if (delivery?.turnId)
-        patch.retriedTurn = {
-          turnId: delivery.turnId,
-          ...(startsTogether ? {} : { alone: true }),
-          ...(delivery.steeredAt !== undefined && this.steeredIntoOtherWork(deliveryId)
-            ? { steeredAt: delivery.steeredAt }
-            : {}),
-        };
-      if (resumeAfterUsageLimit) patch.resumeAfterUsageLimit = resumeAfterUsageLimit;
-      yield* this.#updateDeliveryEffect(deliveryId, finished ? ["completed"] : ["starting", "running"], patch);
-    } catch (cause) {
-      return yield* new StoredStateFailure({ cause });
-    }
+    const patch: Partial<StoredDelivery> = { status: "queued", turnId: null, error: null };
+    const delivery = this.#deliveryById(deliveryId);
+    if (delivery?.turnId)
+      patch.retriedTurn = {
+        turnId: delivery.turnId,
+        ...(startsTogether ? {} : { alone: true }),
+        ...(delivery.steeredAt !== undefined && this.steeredIntoOtherWork(deliveryId)
+          ? { steeredAt: delivery.steeredAt }
+          : {}),
+      };
+    if (resumeAfterUsageLimit) patch.resumeAfterUsageLimit = resumeAfterUsageLimit;
+    yield* this.#updateDeliveryEffect(deliveryId, finished ? ["completed"] : ["starting", "running"], patch);
   }, Effect.uninterruptible).bind(this);
 
   markContinuationRecapsSent = Effect.fn("MailboxStore.markContinuationRecapsSent")(function* (
@@ -4888,6 +5070,14 @@ export class MailboxStore {
       return yield* new StoredStateFailure({ cause });
     }
   }, Effect.uninterruptible).bind(this);
+
+  noteClosedWait(deliveryId: string): void {
+    const delivery = this.#deliveryById(deliveryId);
+    if (!delivery || delivery.waitClosed) return;
+    delivery.waitClosed = true;
+    this.#changes.deliveryIds.add(delivery.id);
+    this.#persist("delivery.updated");
+  }
 
   saveWaitReminders = Effect.fn("MailboxStore.saveWaitReminders")(function* (
     this: MailboxStore,
@@ -4971,17 +5161,13 @@ export class MailboxStore {
     turnId: string,
     from: QueueDeliveryStatus[] = ["starting", "running"],
   ): Effect.fn.Return<void, StoredStateFailure> {
-    try {
-      const turnIds = this.#deliveryById(deliveryId)?.planContinuation?.turnIds;
-      yield* this.#updateDeliveryEffect(deliveryId, from, {
-        status: "queued",
-        turnId: null,
-        error: null,
-        planContinuation: { turnIds: [...new Set([...(turnIds ?? []), turnId])], queued: true },
-      });
-    } catch (cause) {
-      return yield* new StoredStateFailure({ cause });
-    }
+    const turnIds = this.#deliveryById(deliveryId)?.planContinuation?.turnIds;
+    yield* this.#updateDeliveryEffect(deliveryId, from, {
+      status: "queued",
+      turnId: null,
+      error: null,
+      planContinuation: { turnIds: [...new Set([...(turnIds ?? []), turnId])], queued: true },
+    });
   }, Effect.uninterruptible).bind(this);
 
   settlePlanContinuations = Effect.fn("MailboxStore.settlePlanContinuations")(function* (
@@ -5084,39 +5270,15 @@ export class MailboxStore {
     );
   }
 
-  recoverAsInterrupted = Effect.fn("MailboxStore.recoverAsInterrupted")(function* (
-    this: MailboxStore,
-    deliveryId: string,
-    reason: string,
-  ): Effect.fn.Return<void, StoredStateFailure> {
-    try {
-      yield* this.#updateDeliveryEffect(deliveryId, ["starting", "running"], {
-        status: "interrupted",
-        error: redactText(reason),
-      });
-    } catch (cause) {
-      return yield* new StoredStateFailure({ cause });
-    }
-  }, Effect.uninterruptible).bind(this);
-
   resolveAttachment = Effect.fn("MailboxStore.resolveAttachment")(function* (
     this: MailboxStore,
     id: string,
   ): Effect.fn.Return<{ path: string; mimeType: string; name: string } | null, StoredStateFailure> {
-    try {
-      const draft = this.#state.drafts.find((candidate) => candidate.id === id);
-      if (draft)
-        return yield* this.#files
-          .resolveDraft(draft)
-          .pipe(Effect.mapError(({ cause }) => new StoredStateFailure({ cause })));
-      const attachment = this.#storedFile(id, true)?.attachment;
-      if (!attachment || attachment.deletedAt) return null;
-      return yield* this.#files
-        .resolveTransfer(attachment)
-        .pipe(Effect.mapError(({ cause }) => new StoredStateFailure({ cause })));
-    } catch (cause) {
-      return yield* new StoredStateFailure({ cause });
-    }
+    const draft = this.#state.drafts.find((candidate) => candidate.id === id);
+    if (draft) return yield* this.#files.resolveDraft(draft).pipe(toStoredStateFailure);
+    const attachment = this.#storedFile(id, true)?.attachment;
+    if (!attachment || attachment.deletedAt) return null;
+    return yield* this.#files.resolveTransfer(attachment).pipe(toStoredStateFailure);
   }, Effect.uninterruptible).bind(this);
 
   #storedFile(id: string, includeDeleted = false): IndexedFile | undefined {
@@ -5271,9 +5433,7 @@ export class MailboxStore {
       if (!delivery) throw new Error(`Unknown delivery: ${deliveryId}`);
       const message = this.#requireMessage(delivery.messageId);
       for (const attachment of message.attachments) {
-        const resolved = yield* this.#files
-          .resolveTransfer(attachment)
-          .pipe(Effect.mapError(({ cause }) => new StoredStateFailure({ cause })));
+        const resolved = yield* this.#files.resolveTransfer(attachment).pipe(toStoredStateFailure);
         if (!resolved) throw new Error(sourceText("error.backend.managedAttachmentChanged", { name: attachment.name }));
       }
     } catch (cause) {
@@ -5289,15 +5449,9 @@ export class MailboxStore {
       ownerThreadId?: string | null;
     },
   ): Effect.fn.Return<AttachmentSummary[], StoredStateFailure> {
-    try {
-      const attachments = yield* this.#files
-        .stageGenerated(input)
-        .pipe(Effect.mapError(({ cause }) => new StoredStateFailure({ cause })));
-      for (const attachment of attachments) this.#stagedGeneratedAttachments.set(attachment.id, attachment);
-      return attachments.map(toAttachmentSummary);
-    } catch (cause) {
-      return yield* new StoredStateFailure({ cause });
-    }
+    const attachments = yield* this.#files.stageGenerated(input).pipe(toStoredStateFailure);
+    for (const attachment of attachments) this.#stagedGeneratedAttachments.set(attachment.id, attachment);
+    return attachments.map(toAttachmentSummary);
   }, Effect.uninterruptible).bind(this);
 
   persistGeneratedAttachmentsWithConversation(
@@ -5363,21 +5517,15 @@ export class MailboxStore {
     this: MailboxStore,
     attachmentIds: string[],
   ): Effect.fn.Return<void, StoredStateFailure> {
-    try {
-      const ids = new Set(attachmentIds);
-      const removed = attachmentIds.flatMap((id) => {
-        const attachment = this.#stagedGeneratedAttachments.get(id);
-        return attachment ? [attachment] : [];
-      });
-      if (removed.length === 0) return;
+    const ids = new Set(attachmentIds);
+    const removed = attachmentIds.flatMap((id) => {
+      const attachment = this.#stagedGeneratedAttachments.get(id);
+      return attachment ? [attachment] : [];
+    });
+    if (removed.length === 0) return;
 
-      for (const id of ids) this.#stagedGeneratedAttachments.delete(id);
-      yield* this.#files
-        .discardGenerated(removed)
-        .pipe(Effect.mapError(({ cause }) => new StoredStateFailure({ cause })));
-    } catch (cause) {
-      return yield* new StoredStateFailure({ cause });
-    }
+    for (const id of ids) this.#stagedGeneratedAttachments.delete(id);
+    yield* this.#files.discardGenerated(removed).pipe(toStoredStateFailure);
   }, Effect.uninterruptible).bind(this);
 
   attachmentSha256(attachmentId: string): string | null {
@@ -5432,9 +5580,7 @@ export class MailboxStore {
     },
   ): Effect.fn.Return<AttachmentSummary, StoredStateFailure> {
     try {
-      const attachment = yield* this.#files
-        .storeGenerated(input)
-        .pipe(Effect.mapError(({ cause }) => new StoredStateFailure({ cause })));
+      const attachment = yield* this.#files.storeGenerated(input).pipe(toStoredStateFailure);
       this.#state.generatedAttachments.push(attachment);
       this.#changes.generatedAttachmentIds.add(attachment.id);
       try {
@@ -5444,9 +5590,7 @@ export class MailboxStore {
         this.#state.generatedAttachments = this.#state.generatedAttachments.filter(
           (candidate) => candidate.id !== attachment.id,
         );
-        yield* this.#files
-          .removeAttachmentDirectories([attachment.path])
-          .pipe(Effect.mapError(({ cause }) => new StoredStateFailure({ cause })));
+        yield* this.#files.removeAttachmentDirectories([attachment.path]).pipe(toStoredStateFailure);
         throw error;
       }
     } catch (cause) {
@@ -5454,36 +5598,14 @@ export class MailboxStore {
     }
   }, Effect.uninterruptible).bind(this);
 
-  stageGeneratedBytes = Effect.fn("MailboxStore.stageGeneratedBytes")(function* (
+  stageGenerated = Effect.fn("MailboxStore.stageGenerated")(function* (
     this: MailboxStore,
-    input: {
-      bytes: Uint8Array;
-      name: string;
-      mimeType: string;
-      ownerAgentId?: string;
-      ownerThreadId?: string | null;
-    },
+    input: { name: string; mimeType: string } & (
+      | { bytes: Uint8Array; ownerAgentId?: string; ownerThreadId?: string | null }
+      | { sourcePath: string; ownerAgentId: string; ownerThreadId: string }
+    ),
   ): Effect.fn.Return<AttachmentSummary, StoredStateFailure> {
-    const attachment = yield* this.#files
-      .storeGenerated(input)
-      .pipe(Effect.mapError(({ cause }) => new StoredStateFailure({ cause })));
-    this.#stagedGeneratedAttachments.set(attachment.id, attachment);
-    return toAttachmentSummary(attachment);
-  }, Effect.uninterruptible).bind(this);
-
-  stageGeneratedCopy = Effect.fn("MailboxStore.stageGeneratedCopy")(function* (
-    this: MailboxStore,
-    input: {
-      sourcePath: string;
-      name: string;
-      mimeType: string;
-      ownerAgentId: string;
-      ownerThreadId: string;
-    },
-  ): Effect.fn.Return<AttachmentSummary, StoredStateFailure> {
-    const attachment = yield* this.#files
-      .storeGenerated(input)
-      .pipe(Effect.mapError(({ cause }) => new StoredStateFailure({ cause })));
+    const attachment = yield* this.#files.storeGenerated(input).pipe(toStoredStateFailure);
     this.#stagedGeneratedAttachments.set(attachment.id, attachment);
     return toAttachmentSummary(attachment);
   }, Effect.uninterruptible).bind(this);
@@ -5491,28 +5613,22 @@ export class MailboxStore {
   listExportAttachments = Effect.fn("MailboxStore.listExportAttachments")(function* (
     this: MailboxStore,
   ): Effect.fn.Return<ExportedAttachmentFile[], StoredStateFailure> {
-    try {
-      const files: ExportedAttachmentFile[] = [];
-      for (const [index, message] of this.#state.messages.entries()) {
-        for (const attachment of messageFiles(message)) {
-          if (attachment.deletedAt) continue;
-          const file = yield* this.#files
-            .exportAttachment(attachment, { id: message.id, index })
-            .pipe(Effect.mapError(({ cause }) => new StoredStateFailure({ cause })));
-          if (file) files.push(file);
-        }
-      }
-      for (const attachment of this.#state.generatedAttachments) {
+    const files: ExportedAttachmentFile[] = [];
+    for (const [index, message] of this.#state.messages.entries()) {
+      for (const attachment of messageFiles(message)) {
         if (attachment.deletedAt) continue;
         const file = yield* this.#files
-          .exportAttachment(attachment)
-          .pipe(Effect.mapError(({ cause }) => new StoredStateFailure({ cause })));
+          .exportAttachment(attachment, { id: message.id, index })
+          .pipe(toStoredStateFailure);
         if (file) files.push(file);
       }
-      return files;
-    } catch (cause) {
-      return yield* new StoredStateFailure({ cause });
     }
+    for (const attachment of this.#state.generatedAttachments) {
+      if (attachment.deletedAt) continue;
+      const file = yield* this.#files.exportAttachment(attachment).pipe(toStoredStateFailure);
+      if (file) files.push(file);
+    }
+    return files;
   }, Effect.uninterruptible).bind(this);
 
   #restarted(delivery: StoredDelivery): boolean {
@@ -5551,6 +5667,7 @@ export class MailboxStore {
       ...(restarted ? { restartedResult: true as const } : {}),
       ...(restartedTurnId ? { restartedTurnId } : {}),
       ...(delivery.turnStarts ? { turnStarts: delivery.turnStarts } : {}),
+      ...(delivery.waitClosed ? { waitClosed: true as const } : {}),
       ...(message.takeoverAnswer ? { takeoverAnswer: true as const } : {}),
       ...(message.workflowRunReport ? { workflowRunReport: message.workflowRunReport } : {}),
       managedAttachments: message.attachments.map((attachment) => ({
@@ -5581,6 +5698,7 @@ export class MailboxStore {
       planContinuation: _planContinuation,
       turnStarts: _turnStarts,
       waitReminders: _waitReminders,
+      waitClosed: _waitClosed,
       planWaits: _planWaits,
       unreadReply: _unreadReply,
       retriedTurn: _retriedTurn,
@@ -5693,7 +5811,10 @@ export class MailboxStore {
     messages: ReadonlyMap<string, StoredMessage>,
   ): QueueDelivery[] {
     const message = this.#listedMessage(delivery, messages);
-    return message ? [this.#publicDelivery(delivery, positions, message)] : [];
+    if (!message) return [];
+    const listed = this.#publicDelivery(delivery, positions, message);
+    const servesRequest = isActiveDelivery(delivery) && listed.status !== "queued";
+    return [servesRequest && this.answersHandedOnRequest(delivery.id) ? { ...listed, expectsReply: true } : listed];
   }
 
   #listedMessage(delivery: StoredDelivery, messages: ReadonlyMap<string, StoredMessage>): StoredMessage | undefined {
@@ -5806,7 +5927,7 @@ export class MailboxStore {
     for (const item of pending) {
       const removed = yield* Effect.result(
         Effect.gen({ self: this }, function* () {
-          yield* this.#files.remove(item.path).pipe(Effect.mapError(({ cause }) => new StoredStateFailure({ cause })));
+          yield* this.#files.remove(item.path).pipe(toStoredStateFailure);
           yield* storedSync(() => this.#database.completeFileDeletion(item.id));
         }),
       );
@@ -6254,6 +6375,10 @@ function teammateRequester(request: StoredMessage | undefined, delivery: StoredD
   return request.sender.agentId === delivery.recipientAgentId ? null : request.sender.agentId;
 }
 
+function isRequestTo(message: StoredMessage, agentId: string): message is AgentRequest {
+  return message.sender.kind === "agent" && message.sender.agentId !== agentId && message.expectsReply !== false;
+}
+
 function heldTaskId(message: StoredMessage): string | undefined {
   return message.taskId ?? message.senderTaskId;
 }
@@ -6267,6 +6392,7 @@ function isStoredMessage(value: unknown): value is StoredMessage {
     (value.taskId === undefined || isString(value.taskId)) &&
     (value.senderTaskId === undefined || isString(value.senderTaskId)) &&
     (value.senderChannelId === undefined || isString(value.senderChannelId)) &&
+    (value.requestTurnId === undefined || isString(value.requestTurnId)) &&
     (value.heldRequestIds === undefined ||
       (Array.isArray(value.heldRequestIds) && value.heldRequestIds.every(isString))) &&
     isString(value.id) &&
@@ -6340,6 +6466,7 @@ function isStoredDelivery(value: unknown): value is StoredDelivery {
     (value.steeredAt === undefined || (isString(value.steeredAt) && Number.isFinite(Date.parse(value.steeredAt)))) &&
     (value.waitReminders === undefined ||
       (Array.isArray(value.waitReminders) && value.waitReminders.every(isString))) &&
+    (value.waitClosed === undefined || value.waitClosed === true) &&
     (value.planWaits === undefined || value.planWaits === true) &&
     (value.unreadReply === undefined || value.unreadReply === true) &&
     (value.retriedTurn === undefined || isRetriedTurn(value.retriedTurn)) &&
@@ -6444,6 +6571,15 @@ function isUnreadReply(delivery: StoredDelivery): boolean {
 
 function hasStartedTurn({ turnId, resumeAfterUsageLimit, planContinuation }: StoredDelivery): boolean {
   return turnId !== null || resumeAfterUsageLimit !== undefined || planContinuation !== undefined;
+}
+
+function unfinishedLaterTurnNote(reason: string): string {
+  return [
+    "Status: partial",
+    `Result: OpenBot note, not written by this teammate: the teammate sent you an earlier message for this request. Its later turn for the same request did not finish. ${reason}`,
+    "Evidence: none",
+    "Unblock: If the earlier message does not have the result that you need, ask the teammate for it. Do not send the whole request again.",
+  ].join("\n");
 }
 
 function failedHandoffNote(reason: string, temporary: boolean, started: boolean, blocked: boolean): string {

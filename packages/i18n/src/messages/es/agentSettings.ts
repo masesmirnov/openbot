@@ -177,7 +177,7 @@ export const messages = {
   "agentSettings.runtime.fullAccessNote":
     "El agente se ejecuta con acceso completo al equipo desde su espacio de trabajo y la carpeta compartida.",
   "agentSettings.runtime.askNote":
-    "Te pregunta antes de usar una herramienta de OpenBot o publicar un sitio, y cuando su proveedor pide aprobación.",
+    "Te pregunta antes de acciones delicadas, como publicar un sitio, y cuando su proveedor pide aprobación.",
   "agentSettings.runtime.fullNote": "Actúa sin preguntar, salvo las preguntas que te haga.",
   "agentSettings.access.workspace": "Solo espacio de trabajo",
   "agentSettings.access.ask": "Preguntar antes",
@@ -210,7 +210,7 @@ export const messages = {
   "agentSettings.deleteHistory.button": "Eliminar",
   "agentSettings.deleteHistory.confirmTitle": "¿Eliminar el historial del chat con {name}?",
   "agentSettings.deleteHistory.confirmDescription":
-    "Todos los mensajes y archivos de este chat se eliminan de OpenBot y el agente los olvida. No se puede deshacer. Los hilos secundarios, las instrucciones, el modelo, las herramientas, las memorias, el espacio de trabajo y el navegador no cambian.",
+    "Todos los mensajes y archivos de este chat se eliminan de OpenBot y el agente los olvida. No se puede deshacer. Los hilos secundarios, las instrucciones, el modelo, las herramientas, las memorias, el espacio de trabajo y el navegador no cambian. OpenBot también elimina el historial que guarda el proveedor CLI. Una parte puede quedar: Codex solo archiva sus chats, algunos proveedores no pueden eliminar el suyo y un servidor con una versión anterior lo conserva.",
   "agentSettings.deleteHistory.confirm": "Eliminar historial",
   "agentSettings.deleteHistory.failed": "No se pudo eliminar el historial.",
   "agentSettings.deleteAgent.title": "Eliminar agente",

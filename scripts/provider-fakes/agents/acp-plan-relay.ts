@@ -1,5 +1,5 @@
 import { existsSync } from "node:fs";
-import { type AcpParams, type AcpPeer, logEntry, serveFakeAcpAgent } from "../acp-agent";
+import { type AcpParams, type AcpPeer, logEntry, mcpRequest, serveFakeAcpAgent } from "../acp-agent";
 
 if (process.argv.includes("--version")) {
   process.stdout.write(`${process.env.FAKE_VERSION ?? "1.0.0"}\n`);
@@ -11,40 +11,44 @@ type McpServers = NonNullable<AcpParams["mcpServers"]>;
 const RELEASE_POLL_MS = 50;
 const sessionServers = new Map<string, McpServers>();
 
-async function callMcp({ url, headers = [] }: McpServers[number], method: string, params: unknown): Promise<void> {
-  if (!url) return;
-  const response = await fetch(url, {
-    method: "POST",
-    headers: {
-      "content-type": "application/json",
-      accept: "application/json, text/event-stream",
-      ...Object.fromEntries(headers.map(({ name, value }) => [name, value])),
-    },
-    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
-  });
-  await response.text();
-}
-
 async function connectMcpServers(sessionId: string, servers: McpServers = []): Promise<void> {
   sessionServers.set(sessionId, servers);
   for (const server of servers) {
-    await callMcp(server, "initialize", {
+    if (!server.url) continue;
+    await mcpRequest(server, "initialize", {
       protocolVersion: "2025-06-18",
       capabilities: {},
       clientInfo: { name: "relay", version: "1.0.0" },
     });
-    await callMcp(server, "tools/list", {});
+    await mcpRequest(server, "tools/list", {});
   }
 }
 
 async function askTeammates(sessionId: string, requests: readonly (readonly [string, string])[]): Promise<void> {
   const server = sessionServers.get(sessionId)?.find(({ name }) => name === "openbot");
-  if (!server) return;
+  if (!server?.url) return;
   for (const [recipient, text] of requests)
-    await callMcp(server, "tools/call", {
+    await mcpRequest(server, "tools/call", {
       name: "send_message",
       arguments: { recipientAgentIds: [recipient], text, expectsReply: true },
     });
+}
+
+const FIRST_RESULT = "The first part is done.";
+const SECOND_RESULT = "All parts are done.";
+
+async function answerTwice(sessionId: string, text: string, finish: () => void): Promise<void> {
+  const server = sessionServers.get(sessionId)?.find(({ name }) => name === "openbot");
+  const [, sender] = /TWICE (\S+)/u.exec(text) ?? [];
+  const [, replyToMessageId] = /replyToMessageId "([^"]+)"/u.exec(text) ?? [];
+  if (!server?.url) return;
+  const answer = (result: string) =>
+    mcpRequest(server, "tools/call", {
+      name: "send_message",
+      arguments: { recipientAgentIds: [sender], text: result, replyToMessageId, expectsReply: false },
+    });
+  await answer(FIRST_RESULT);
+  whenReleased(() => void answer(SECOND_RESULT).then(finish));
 }
 
 function whenReleased(run: () => void): void {
@@ -75,6 +79,24 @@ function updateSteps(peer: AcpPeer, sessionId: string, status: "in_progress" | "
     rawInput: { steps: [{ title: "Read the notes", status }] },
   });
   peer.update(sessionId, { sessionUpdate: "tool_call_update", toolCallId, status: "completed" });
+}
+
+function endWithDot(peer: AcpPeer, sessionId: string, text: string): string | null {
+  const [, asked] = /DOT (\w+)/u.exec(text) ?? [];
+  if (text.includes("Automatic continuation") && !readers.has(sessionId)) return "The report was sent.";
+  if (text.includes(FIRST_RESULT)) return "The report is ready.";
+  if (!asked && !text.includes(SECOND_RESULT)) return null;
+  if (asked !== "WORK")
+    peer.update(sessionId, { sessionUpdate: "agent_thought_chunk", content: { type: "text", text: "Checking." } });
+  if (asked === "WORK" || asked === "STEP")
+    peer.update(sessionId, {
+      sessionUpdate: "tool_call",
+      toolCallId: `dot-${asked}`,
+      title: "Edit report",
+      kind: "edit",
+      status: "completed",
+    });
+  return asked === "WORK" ? "The report is ready." : ".";
 }
 
 function readNotes(peer: AcpPeer, sessionId: string, text: string): string | null {
@@ -166,7 +188,10 @@ serveFakeAcpAgent({
       .map((block) => block.text ?? "")
       .join(" ");
     if (text.includes("OpenBot finish check")) {
-      const verdict = text.includes("The notes say hello.") ? "done" : "continue";
+      const done = text.includes("DOT ")
+        ? !/DOT (?:NEXT|STEP)/u.test(text) || text.includes("The report was sent.")
+        : text.includes("The notes say hello.") || text.includes("The report is ready.");
+      const verdict = done ? "done" : "continue";
       peer.say(sessionId, JSON.stringify({ verdict, missing: "Read the next part." }));
       peer.reply(request, { stopReason: "end_turn" });
       return;
@@ -177,7 +202,7 @@ serveFakeAcpAgent({
       return;
     }
     if (reply === "SAY") {
-      peer.say(sessionId, `\n\n${words}\n`);
+      for (const part of words.split("THEN:")) peer.say(sessionId, `\n\n${part}\n`);
       peer.reply(request, { stopReason: "end_turn" });
       return;
     }
@@ -187,6 +212,24 @@ serveFakeAcpAgent({
         sessionUpdate: "plan",
         entries: [{ content: "Wait for the webhook result", priority: "medium", status: "in_progress" }],
       });
+    if (sessionId && text.includes("TWICE")) {
+      void answerTwice(sessionId, text, () => peer.reply(request, { stopReason: "end_turn" }));
+      return;
+    }
+    const [, helper, lead] = /DELEGATE (\S+) (\S+)/u.exec(text) ?? [];
+    if (sessionId && helper && lead) {
+      void askTeammates(sessionId, [[helper, `TWICE ${lead}`]]).then(() => {
+        peer.say(sessionId, "I asked the helper.");
+        peer.reply(request, { stopReason: "end_turn" });
+      });
+      return;
+    }
+    const dot = sessionId ? endWithDot(peer, sessionId, text) : null;
+    if (dot !== null) {
+      peer.say(sessionId, dot);
+      peer.reply(request, { stopReason: "end_turn" });
+      return;
+    }
     const notes = sessionId ? readNotes(peer, sessionId, text) : null;
     if (notes !== null) {
       const kind = readers.get(sessionId ?? "")?.kind;

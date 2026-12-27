@@ -58,10 +58,17 @@ import { usePlatform } from "../../platform";
 import type { AgentTasks } from "../agent-tasks/agent-tasks-state";
 import { readAgentSelection, writeAgentSelection } from "../agents/agent-selection";
 import { rowAttachments } from "../conversation/composer-draft";
+import { useConversationController } from "../conversation/conversation-controller-context";
+import { agentConversationKey } from "../conversation/conversation-keys";
 import { latestVisibleAgentMessageId } from "../conversation/conversation-read-state";
 import { droppedFiles } from "../conversation/dropped-files";
 import { classicThreadRows, naturalThreadRows } from "../conversation/narration-rows";
-import { importPastedFiles, type PastePreview, pastePreviewTracker } from "../conversation/stores/composer-actions";
+import {
+  importPastedFiles,
+  type PastePreview,
+  pastePreviewTracker,
+  withoutUploadingFiles,
+} from "../conversation/stores/composer-actions";
 import { createThreadQuestionCard } from "../conversation/ThreadQuestionCard";
 import { linesUntilTrace, type TurnStepLines } from "../conversation/turn-step-lines";
 import { createTurnSteps } from "../conversation/turn-steps";
@@ -85,6 +92,7 @@ export interface TasksVoiceControls {
   replaceError: (shown: string | null, next: string | null) => void;
   focus: () => void;
   openTaskId: () => string | null;
+  taskDraft: (taskId: string) => string;
   appendTaskTranscript: (taskId: string, text: string) => void;
   sendTask: (taskId: string) => Promise<void>;
 }
@@ -95,7 +103,8 @@ export interface TaskFiles {
   discard: (id: string, serverId: string) => Promise<void>;
 }
 
-export type TasksVoiceAdapter = TasksVoice & {
+export type TasksVoiceAdapter = Omit<TasksVoice, "stopNotice"> & {
+  stopNoticeFor: (taskId: string | undefined) => string | null;
   submit: () => void;
   taskId: string | undefined;
   startTask: (taskId: string) => void;
@@ -140,8 +149,7 @@ interface PendingStart {
 interface TasksViewState {
   snapshots: Record<string, AgentTasksSnapshot>;
   conversations: Record<string, ConversationSnapshot>;
-  drafts: Record<string, string>;
-  files: Record<string, DraftAttachment[]>;
+  startFiles: DraftAttachment[];
   pending: AgentTask | null;
   agentId: string;
   draft: string;
@@ -167,8 +175,7 @@ export function TasksView(props: TasksViewProps) {
   const [state, setState] = createStore<TasksViewState>({
     snapshots: {},
     conversations: {},
-    drafts: {},
-    files: {},
+    startFiles: [],
     pending: null,
     agentId: "",
     draft: "",
@@ -192,7 +199,7 @@ export function TasksView(props: TasksViewProps) {
   const listRequests = new Map<string, number>();
   const readRequests = new Map<string, number>();
   const [pastePreviews, setPastePreviews] = createSignal<readonly PastePreview[]>([]);
-  const filesOf = (key: string) => state.files[key] ?? [];
+  const { tasksPageDrafts, setTasksPageDrafts } = useConversationController();
   const pendingImagesOf = (key: string) => pastePreviews().filter((preview) => preview.draftKey === key);
   const filesAccepted = () => props.files?.accepted() === true;
 
@@ -200,13 +207,42 @@ export function TasksView(props: TasksViewProps) {
     for (const attachment of attachments) void props.files?.discard(attachment.id, serverId).catch(() => undefined);
   }
 
-  const textOf = (key: string) => (key === START_FILES ? state.draft : (state.drafts[key] ?? ""));
-  function setText(key: string, text: string): void {
-    setState((draft) => {
-      if (key === START_FILES) draft.draft = text;
-      else draft.drafts[key] = text;
+  function ownerKey(taskId: string) {
+    const task = taskOf(taskId);
+    return task ? agentConversationKey(props.serverId, task.agentId) : undefined;
+  }
+
+  function draftOf(taskId: string) {
+    const owner = ownerKey(taskId);
+    return owner ? tasksPageDrafts[owner]?.[taskId] : undefined;
+  }
+
+  const textOf = (key: string) => (key === START_FILES ? state.draft : (draftOf(key)?.text ?? ""));
+  const filesOf = (key: string) => (key === START_FILES ? state.startFiles : (draftOf(key)?.attachments ?? []));
+
+  function updateDraft(
+    key: string,
+    update: { text?: string; attachments?: DraftAttachment[]; sendingId?: string },
+  ): void {
+    if (key === START_FILES) {
+      setState((draft) => {
+        if (update.text !== undefined) draft.draft = update.text;
+        if (update.attachments) draft.startFiles = update.attachments;
+      });
+      return;
+    }
+    const owner = ownerKey(key);
+    if (!owner) return;
+    setTasksPageDrafts((drafts) => {
+      drafts[owner] ??= {};
+      const byTask = drafts[owner];
+      const next = { text: "", attachments: [], ...byTask[key], ...update };
+      if (next.text || next.attachments.length || next.sendingId) byTask[key] = next;
+      else delete byTask[key];
     });
   }
+
+  const setText = (key: string, text: string) => updateDraft(key, { text });
   const rowFilesOf = (key: string) => rowAttachments(textOf(key), filesOf(key));
 
   async function pasteFiles(
@@ -224,17 +260,22 @@ export function TasksView(props: TasksViewProps) {
     };
     const port = props.files;
     if (!port || !filesAccepted()) return fallback();
+    const added = withoutUploadingFiles(
+      files,
+      untrack(() => pendingImagesOf(key)),
+    );
+    if (!added.length) return;
     const current = generation;
     const serverId = untrack(() => props.serverId);
     const previews = pastePreviewTracker(key, setPastePreviews);
     try {
       const imported = await importPastedFiles(
-        files,
+        added,
         () => filesOf(key).length,
         (data) => port.import(data, serverId),
         previews.onAccepted,
       );
-      if (current !== generation) {
+      if (current !== generation || (key !== START_FILES && !taskOf(key))) {
         discardFiles(imported, serverId);
         return;
       }
@@ -243,9 +284,7 @@ export function TasksView(props: TasksViewProps) {
       if (accepted.length < imported.length)
         actionToast.error(currentText().t("composer.error.attachmentLimit", { limit: INPUT_LIMITS.attachments }));
       if (!accepted.length) return fallback();
-      setState((draft) => {
-        draft.files[key] = [...(draft.files[key] ?? []), ...accepted];
-      });
+      updateDraft(key, { attachments: [...filesOf(key), ...accepted] });
       const references = accepted.map((file) => serializeAttachmentReference(file.name, file.id)).join(" ");
       const result = insertAtSelection(textOf(key), references, { before, selection });
       if (result.value.length > INPUT_LIMITS.messageText) return;
@@ -276,11 +315,9 @@ export function TasksView(props: TasksViewProps) {
   }
 
   function removeFile(key: string, attachment: DraftAttachment): void {
-    setText(key, removeAttachmentReferences(textOf(key), attachment.id));
-    setState((draft) => {
-      const next = (draft.files[key] ?? []).filter((file) => file.id !== attachment.id);
-      if (next.length) draft.files[key] = next;
-      else delete draft.files[key];
+    updateDraft(key, {
+      text: removeAttachmentReferences(textOf(key), attachment.id),
+      attachments: filesOf(key).filter((file) => file.id !== attachment.id),
     });
     discardFiles(
       [attachment],
@@ -288,19 +325,10 @@ export function TasksView(props: TasksViewProps) {
     );
   }
 
-  function takeFiles(key: string): DraftAttachment[] {
-    const taken = filesOf(key);
-    if (taken.length)
-      setState((draft) => {
-        delete draft.files[key];
-      });
-    return taken;
-  }
-
-  function returnFiles(key: string, attachments: readonly DraftAttachment[]): void {
+  function returnStartFiles(attachments: readonly DraftAttachment[]): void {
     if (!attachments.length) return;
     setState((draft) => {
-      draft.files[key] = [...attachments, ...(draft.files[key] ?? [])];
+      draft.startFiles = [...attachments, ...draft.startFiles];
     });
   }
 
@@ -318,12 +346,22 @@ export function TasksView(props: TasksViewProps) {
 
   function setSnapshot(snapshot: AgentTasksSnapshot): void {
     const kept = new Set(snapshot.tasks.map((task) => task.id));
+    const owner = agentConversationKey(props.serverId, snapshot.agentId);
+    const drafts = tasksPageDrafts[owner];
+    if (drafts) {
+      const removed = Object.keys(drafts).filter((id) => !kept.has(id));
+      for (const id of removed) discardFiles(drafts[id]?.attachments ?? [], props.serverId);
+      if (removed.length)
+        setTasksPageDrafts((current) => {
+          const byTask = current[owner];
+          if (byTask) for (const id of removed) delete byTask[id];
+        });
+    }
     const gone = (state.snapshots[snapshot.agentId]?.tasks ?? []).filter((task) => !kept.has(task.id));
     setState((draft) => {
       draft.snapshots[snapshot.agentId] = snapshot;
       for (const { id } of gone) {
         delete draft.conversations[id];
-        delete draft.drafts[id];
         if (draft.selectedId === id) draft.selectedId = null;
         if (draft.took?.taskId === id) draft.took = null;
       }
@@ -452,14 +490,12 @@ export function TasksView(props: TasksViewProps) {
         if (draft.pending?.id === start.task.id) draft.pending = null;
         if (draft.took?.taskId === start.task.id) draft.took = null;
         if (draft.selectedId === start.task.id) draft.selectedId = null;
-        if (!draft.draft.trim()) {
-          draft.draft = start.text;
-          draft.agentId = start.task.agentId;
-          draft.focusRequest += 1;
-        }
+        draft.draft = draft.draft.trim() ? `${start.text}\n\n${draft.draft}` : start.text;
+        draft.agentId = start.task.agentId;
+        draft.focusRequest += 1;
         draft.startError = errorMessage(error, t("conversation.tasks.error.start"));
       });
-      returnFiles(START_FILES, start.attachments);
+      returnStartFiles(start.attachments);
       return null;
     }
   }
@@ -499,12 +535,13 @@ export function TasksView(props: TasksViewProps) {
     pending = {
       task,
       text,
-      attachments: takeFiles(START_FILES),
+      attachments: state.startFiles,
       clientMessageId,
       serverId: props.serverId,
       timer: setTimeout(() => void commit(), UNDO_MS),
     };
     setState((draft) => {
+      draft.startFiles = [];
       draft.pending = task;
       draft.took = { taskId: task.id, pending: true };
       draft.draft = "";
@@ -526,7 +563,7 @@ export function TasksView(props: TasksViewProps) {
       draft.agentId = start.task.agentId;
       draft.focusRequest += 1;
     });
-    returnFiles(START_FILES, start.attachments);
+    returnStartFiles(start.attachments);
   }
 
   function select(taskId: string | null): void {
@@ -553,9 +590,15 @@ export function TasksView(props: TasksViewProps) {
     if (!task || task.id.startsWith("pending:")) return false;
     const target = { agentId: task.agentId, taskId: task.id };
     const serverId = untrack(() => props.serverId);
-    const files = untrack(() => filesOf(taskId));
+    const owner = agentConversationKey(serverId, task.agentId);
+    const draft = draftOf(taskId);
+    if (!draft || draft.sendingId) return false;
+    const before = draft.text;
+    const files = draft.attachments;
     const message = sendIds([serverId, taskId, text, files.map((file) => file.id)]);
-    const sent = await runAction(async () => {
+    updateDraft(taskId, { sendingId: message.id });
+    let sent = false;
+    try {
       if (taskOf(taskId)?.state === "closed") await props.source.reopen(target, serverId);
       await props.source.send(
         {
@@ -566,17 +609,25 @@ export function TasksView(props: TasksViewProps) {
         },
         serverId,
       );
-    }, "conversation.tasks.error.send");
-    if (!sent) message.failed();
-    if (sent) {
-      const sentIds = new Set(files.map((file) => file.id));
-      setState((draft) => {
-        delete draft.drafts[taskId];
-        const rest = (draft.files[taskId] ?? []).filter((file) => !sentIds.has(file.id));
-        if (rest.length) draft.files[taskId] = rest;
-        else delete draft.files[taskId];
-      });
+      sent = true;
+    } catch (error) {
+      message.failed();
+      if (tasksPageDrafts[owner]?.[taskId]?.sendingId !== message.id) discardFiles(files, serverId);
+      toastError(error, "conversation.tasks.error.send");
     }
+    setTasksPageDrafts((drafts) => {
+      const byTask = drafts[owner];
+      const current = byTask?.[taskId];
+      if (!byTask || current?.sendingId !== message.id) return;
+      delete current.sendingId;
+      if (sent) {
+        const sentIds = new Set(files.map((file) => file.id));
+        if (current.text.startsWith(before)) current.text = current.text.slice(before.length);
+        for (const id of sentIds) current.text = removeAttachmentReferences(current.text, id);
+        current.attachments = current.attachments.filter((file) => !sentIds.has(file.id));
+      }
+      if (!current.text && !current.attachments.length) delete byTask[taskId];
+    });
     return sent;
   }
 
@@ -608,11 +659,13 @@ export function TasksView(props: TasksViewProps) {
       const taskId = state.selectedId;
       return taskId && !taskId.startsWith("pending:") ? taskId : null;
     },
-    appendTaskTranscript: (taskId, text) =>
+    taskDraft: textOf,
+    appendTaskTranscript: (taskId, text) => {
+      setText(taskId, appendVoiceTranscript(textOf(taskId), text));
       setState((draft) => {
-        draft.drafts[taskId] = appendVoiceTranscript(draft.drafts[taskId] ?? "", text);
         draft.focusRequests[taskId] = (draft.focusRequests[taskId] ?? 0) + 1;
-      }),
+      });
+    },
     sendTask: async (taskId) => {
       flush();
       if (state.selectedId !== taskId) return;
@@ -646,6 +699,10 @@ export function TasksView(props: TasksViewProps) {
       get modelProgress() {
         return adapter.modelProgress;
       },
+      get stopNotice() {
+        return adapter.stopNoticeFor(undefined);
+      },
+      onDismissStopNotice: adapter.onDismissStopNotice,
       onStart: adapter.onStart,
       onCancel: adapter.onCancel,
       onFinish: adapter.onFinish,
@@ -672,6 +729,10 @@ export function TasksView(props: TasksViewProps) {
       get modelProgress() {
         return adapter.modelProgress;
       },
+      get stopNotice() {
+        return adapter.stopNoticeFor(taskId);
+      },
+      onDismissStopNotice: adapter.onDismissStopNotice,
       onStart: () => adapter.startTask(taskId),
       onCancel: adapter.onCancel,
       onFinish: adapter.onFinish,
@@ -685,15 +746,14 @@ export function TasksView(props: TasksViewProps) {
       setState((draft) => {
         draft.snapshots = {};
         draft.conversations = {};
-        draft.drafts = {};
-        for (const file of draft.files[START_FILES] ?? [])
-          draft.draft = removeAttachmentReferences(draft.draft, file.id);
-        draft.files = {};
+        for (const file of draft.startFiles) draft.draft = removeAttachmentReferences(draft.draft, file.id);
+        draft.startFiles = [];
         draft.pending = null;
         draft.selectedId = null;
         draft.took = null;
         draft.agentId = "";
       });
+      setPastePreviews([]);
       listRequests.clear();
       readRequests.clear();
       untrack(() => loadLists(props.agents.map((agent) => agent.id)));
@@ -704,7 +764,10 @@ export function TasksView(props: TasksViewProps) {
       });
       return () => {
         commitNow();
-        discardFiles(Object.values(untrack(() => state.files)).flat(), serverId);
+        discardFiles(
+          untrack(() => state.startFiles),
+          serverId,
+        );
         generation++;
         unsubscribe();
       };
@@ -863,7 +926,7 @@ export function TasksView(props: TasksViewProps) {
               responseStyle={props.responseStyle}
               agents={props.agents}
               messages={shownMessages()}
-              draft={state.drafts[taskId] ?? ""}
+              draft={textOf(taskId)}
               draftAttachments={filesOf(taskId)}
               rowAttachments={rowFilesOf(taskId)}
               failureText={props.failureText}
@@ -873,11 +936,8 @@ export function TasksView(props: TasksViewProps) {
                 filesAccepted() ? (files, selection, text) => pasteFiles(taskId, files, selection, text) : undefined
               }
               onAttachFiles={takesFiles() ? () => openFilePicker(taskId) : undefined}
-              onDraftChange={(text) =>
-                setState((draft) => {
-                  draft.drafts[taskId] = text;
-                })
-              }
+              onDraftChange={(text) => setText(taskId, text)}
+              sending={Boolean(draftOf(taskId)?.sendingId)}
               onSend={(text) => sendToTask(taskId, text)}
               voice={hosted() ? panelVoice : undefined}
               focusRequest={focusRequest()}

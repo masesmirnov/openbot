@@ -13,21 +13,10 @@ import { createEffect, createMemo, createProjection, createSignal, mapArray } fr
 import { findPromptMessage, toAgentMessage, toAgentMessages } from "../../app-message-projection";
 import type { createRemoteAgentAdmin } from "../agents/remote-agent-admin";
 import type { PromptAnswer } from "../conversation/conversation-types";
+import { withoutMessagePreviewUrls } from "./web-agent-threads";
 import type { WebWorkspace } from "./web-client-context";
 
 type PromptEvent = Extract<AgentEvent, { type: "prompt" }>;
-
-function withoutPreviewUrls(message: AgentMessage): AgentMessage {
-  const { voiceRecording, ...rest } = message;
-  if (!message.attachments && !voiceRecording) return message;
-  return {
-    ...rest,
-    ...(message.attachments
-      ? { attachments: message.attachments.map((attachment) => ({ ...attachment, previewUrl: null })) }
-      : {}),
-    ...(voiceRecording ? { voiceRecording: { ...voiceRecording, previewUrl: null } } : {}),
-  };
-}
 
 export function createWebConversationView(options: {
   workspace: Pick<WebWorkspace, "state" | "selected" | "conversation" | "answer" | "approve">;
@@ -116,7 +105,7 @@ export function createWebConversationView(options: {
   });
   const storedMessages = () => workspace.conversation()?.page?.messages ?? [];
   const row = (message: ConversationMessage) =>
-    withoutPreviewUrls(toAgentMessage(message, workspace.state.selectedId ?? undefined));
+    withoutMessagePreviewUrls(toAgentMessage(message, workspace.state.selectedId ?? undefined));
   const rows = mapArray(storedMessages, (message) => createMemo(() => row(message())), {
     keyed: (message) => message.id,
   });
@@ -136,7 +125,7 @@ export function createWebConversationView(options: {
     return Object.fromEntries(
       Object.entries(page.references).map(([id, reference]) => [
         id,
-        withoutPreviewUrls(toAgentMessage(reference, page.agentId)),
+        withoutMessagePreviewUrls(toAgentMessage(reference, page.agentId)),
       ]),
     );
   });

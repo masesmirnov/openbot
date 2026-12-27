@@ -13,6 +13,7 @@ import {
   withChannelPicture,
 } from "./channel-picture-v1";
 import { withChannelSeenSubtasks } from "./channel-seen-subtasks-v1";
+import { withChannelStoppedWork } from "./channel-stopped-work-v1";
 import { channelRetryRequest, withChannelRetry } from "./channel-task-retry-v1";
 import { withChannelTaskStarts } from "./channel-task-starts-v1";
 import { withChannelTaskWaits } from "./channel-task-waits-v1";
@@ -55,6 +56,7 @@ export interface TeamSideRouteOptions {
   channelTaskWaitsV2?: boolean;
   channelTaskWaitsV3?: boolean;
   channelTaskStarts?: boolean;
+  channelStoppedWork?: boolean;
   mcpManyServers?: boolean;
   providerManyAccounts?: boolean;
   providerManyAccountsV2?: boolean;
@@ -63,6 +65,37 @@ export interface TeamSideRouteOptions {
   storageWorkflowFiles?: boolean;
   storageShared?: boolean;
 }
+
+export const TEAM_SIDE_ROUTE_WRITE_OPTIONS: TeamSideRouteOptions = {
+  channelIsolation: true,
+  channelPicture: true,
+  channelBrowser: true,
+  channelTaskRetry: true,
+  channelParallelLimit: true,
+  channelAssignmentLimit: true,
+  providerManyAccounts: true,
+  providerManyAccountsV2: true,
+};
+
+export const TEAM_SIDE_ROUTE_RESPONSE_OPTIONS: TeamSideRouteOptions = {
+  ...TEAM_SIDE_ROUTE_WRITE_OPTIONS,
+  historyExtent: true,
+  channelAttention: true,
+  routineCards: true,
+  agentTaskUiBlocks: true,
+  promptMultiSelect: true,
+  channelSeenSubtasks: true,
+  channelTaskWaits: true,
+  channelTaskWaitsV2: true,
+  channelTaskWaitsV3: true,
+  channelTaskStarts: true,
+  channelStoppedWork: true,
+  mcpManyServers: true,
+  providerAccountUsage: "receive",
+  routineResultsWhatsApp: true,
+  storageWorkflowFiles: true,
+  storageShared: true,
+};
 
 export interface TeamSideRouteCodec {
   request(path: string, value: unknown, options?: TeamSideRouteOptions): TeamProtocolV2Json;
@@ -110,9 +143,11 @@ const CHANNEL_CODEC: TeamSideRouteCodec = {
     const waits = options?.channelTaskStarts && status < 400 ? withChannelTaskStarts(path, waited, value) : waited;
     const multiSelect =
       options?.promptMultiSelect && status < 400 ? withChannelPromptMultiSelect(path, waits, value) : waits;
-    return options?.channelAttention && status < 400 && isChannelAttentionRoute(path)
-      ? withChannelAttention(path, multiSelect, value)
-      : multiSelect;
+    const attention =
+      options?.channelAttention && status < 400 && isChannelAttentionRoute(path)
+        ? withChannelAttention(path, multiSelect, value)
+        : multiSelect;
+    return options?.channelStoppedWork && status < 400 ? withChannelStoppedWork(path, attention, value) : attention;
   },
 };
 const CHANNEL_PICTURE_CODEC: TeamSideRouteCodec = {
@@ -200,9 +235,13 @@ export function teamSideRouteCodec(path: string): TeamSideRouteCodec | null {
               : withThreads;
           const withBlocks =
             options?.agentTaskUiBlocks && status < 400 ? withAgentTaskUiBlocks(path, withUsage, value) : withUsage;
-          return options?.promptMultiSelect && status < 400
-            ? withAgentTaskPromptMultiSelect(path, withBlocks, value)
-            : withBlocks;
+          const multiSelect =
+            options?.promptMultiSelect && status < 400
+              ? withAgentTaskPromptMultiSelect(path, withBlocks, value)
+              : withBlocks;
+          return options?.channelStoppedWork && status < 400
+            ? withChannelStoppedWork(path, multiSelect, value)
+            : multiSelect;
         },
       }
     : null;

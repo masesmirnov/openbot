@@ -13,7 +13,7 @@ export const messages = {
   "error.agent.toolRequestInvalid":
     "ツール検出の引数が無効です。宣言されたスキーマと、元の修飾されたツール名を使用してください。",
   "error.agent.mcpTaskToolsOff":
-    "ツールは実行されませんでした。別のサーバーまたはアプリが送ったタスクでは、OpenBot のツールはオフです。送信者のアクセスが許可する場合の委任だけが実行されます。このタスクでは他の OpenBot のツールを試さないでください。回答はテキストで返してください。タスクを送ったサーバーのツールがファイルを受け付ける場合は、そのツールでファイルを送れます。",
+    "ツールは実行されませんでした。別のサーバーまたはアプリが送ったタスクでは、OpenBot のツールはオフです。送信者のアクセスが許可する場合の委任だけが実行されます。このタスクでは他の OpenBot のツールを試さないでください。回答はテキストで返してください。",
   "error.agent.toolCallArgumentsNotObject":
     "ツールは実行されませんでした。tool_call の arguments はテキストではなく JSON オブジェクトにする必要があります。arguments をオブジェクトにして、もう一度呼び出してください。",
   "error.agent.toolCallDiscoveryTool":
@@ -58,6 +58,8 @@ export const messages = {
   "error.agent.instructionsReadFailed": "指示ファイルを読み込めませんでした。",
   "error.agent.instructionsSaveFailed": "指示ファイルを保存できませんでした。",
   "error.agent.profileGenerationBusy": "プロフィールの生成中です。しばらくしてからもう一度お試しください。",
+  "error.agent.routineHiddenText":
+    "このルーティンには、メールアドレスやキーなど、スクリプトには見えない部分があり、この更新で消えてしまいます。実際の値を入れたテキストを送信するか、OpenBot でルーティンを変更してください。",
   "error.agent.instructionsChanged":
     "エージェントが指示ファイルを変更しました。最後の変更は保存されていません。もう一度変更してください。",
   "error.agent.initialMessageRequired": "最初のメッセージが必要です。",
@@ -196,6 +198,10 @@ export const messages = {
     "別のプログラム（エージェントが起動したプログラムなど）がまだこのエージェントのフォルダを使っています。そのプログラムを閉じるか、このエージェントが動いているコンピューターを再起動してから、もう一度エージェントを削除してください。",
   "error.agent.deleteFolderNoPermission":
     "OpenBot には、このエージェントのフォルダにある一部のファイルを削除する権限がありません。このエージェントが動いているコンピューターの管理者にそれらのファイルを削除してもらってから、もう一度エージェントを削除してください。",
+  "error.agent.deletedFolderHeld":
+    "削除されたエージェントのフォルダーを、別のプログラムがまだ使用しています。そのプログラムを閉じると、OpenBot がフォルダーを自動的に削除します。",
+  "error.agent.deletedFolderRefused":
+    "削除されたエージェントの一部のファイルの削除が、Windows に拒否されました。エージェントが起動したプログラムを閉じるか、エージェントが動いていたコンピューターを再起動すると、OpenBot がファイルを自動的に削除します。OpenBot の Agents フォルダーにファイルが残る場合は、管理者に削除を依頼してください。",
   "error.agent.deleteWhenFolderFree":
     "OpenBot の別の作業がまだこのエージェントのフォルダを使っています。その作業が終わると、OpenBot がこのエージェントを削除します。その前に OpenBot が終了または再起動した場合は、このエージェントをもう一度削除してください。",
   "error.agent.duplicationBusy": "このエージェントはすでに複製中です。",
@@ -237,6 +243,19 @@ export const messages = {
     "今は引き継げる予備モデルがありません。Windows と Linux では、このエージェントの予備モデルは「ワークスペースのみ」では動作しません。今すぐ続けるには、エージェント設定で権限を「フルアクセス」に変更するか、Claude または ChatGPT の予備モデルを追加するか、上限のリセットを待ってください。",
   "error.agent.backupModelsProviderPaused":
     "今は引き継げる予備モデルがありません。予備モデルのプロバイダーの起動に続けて何度も失敗しました。OpenBot がもう一度起動を試みます。起動したら、メッセージをもう一度送信してください。起動しない場合は、プロバイダーを更新するか、リセットを待ってください。",
+  "error.agent.backupNoteAtLimit":
+    "{detail}\n\nバックアップモデルに切り替えられませんでした。どのモデルも上限に達しているか、少し前に失敗しています。エージェント設定で別のプロバイダーのモデルを追加してください。",
+  "error.agent.backupNoteWorkspaceOnly":
+    "{detail}\n\nバックアップモデルに切り替えられませんでした。ここではバックアップモデルが「ワークスペースのみ」で動作しません。エージェント設定で Claude または ChatGPT のバックアップモデルを追加してください。",
+  "error.agent.backupNoteProviderPaused":
+    "{detail}\n\nバックアップモデルに切り替えられませんでした。バックアップモデルのプロバイダーの起動に続けて何度も失敗しました。OpenBot がもう一度起動を試みます。",
+  "error.agent.backupNoteStarting":
+    "{detail}\n\nバックアップモデルに切り替えられませんでした。バックアップモデルのプロバイダーがまだ起動中でした。少し待ってからもう一度お試しください。",
+  "error.agent.backupNoteSignIn":
+    "{detail}\n\nバックアップモデルに切り替えられませんでした。バックアップモデルのプロバイダーにサインインが必要です。サインインしてから、もう一度お試しください。",
+  "error.agent.backupNoteShort": "{detail}\n\n使用できるバックアップモデルがありませんでした。",
+  "error.agent.backupNoteUnavailable":
+    "{detail}\n\nバックアップモデルに切り替えられませんでした。今使えるモデルがありません。エージェント設定の「バックアップモデル」を確認してください。",
   "error.agent.taskLimitLocalOnly": "タスクの上限は、エージェントを実行しているコンピューターでのみ設定できます。",
   "error.agent.localScriptsOff": "このエージェントはローカルスクリプトを許可していません。",
   "error.agent.localScriptsRateLimited":
@@ -286,6 +305,8 @@ export const messages = {
   "error.agent.creditMediaNotSaved": "ファイルは作成されましたが、OpenBot はチャットに保存できませんでした。",
   "error.agent.mcpToolDeclined":
     "ユーザーはこの MCP ツールの呼び出しを許可しませんでした。ツールは実行されていません。",
+  "error.agent.mcpServerNotForAgent":
+    "アプリ {name} はこのエージェントでオンになっていません。ユーザーはマーケットプレイス、アプリ、{name}、エージェントで、使えるエージェントを選べます。",
   "error.agent.screenCaptureWindowMissing":
     "そのウィンドウは現在開いていません。list_capture_sources を呼び出して、現在のウィンドウ ID を取得してください。",
   "error.agent.screenCaptureDisplayMissing":

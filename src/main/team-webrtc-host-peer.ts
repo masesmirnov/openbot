@@ -28,6 +28,7 @@ import {
   CAPABILITIES_REQUIRED_CODE,
   CAPABILITY_SESSION_CAPABILITY,
 } from "@openbot/contracts/team-protocol/capability-session-v1";
+import { CHANNEL_STOPPED_WORK_CAPABILITY } from "@openbot/contracts/team-protocol/channel-stopped-work-v1";
 import { CHANNEL_TASK_STARTS_CAPABILITY } from "@openbot/contracts/team-protocol/channel-task-starts-v1";
 import { readTeamClientKind, TEAM_CLIENT_KIND_HEADER } from "@openbot/contracts/team-protocol/client-kind-v1";
 import {
@@ -76,6 +77,10 @@ import {
   INLINE_FILE_BODIES_CAPABILITY,
   INLINE_FILE_BODY_MAX_BYTES,
 } from "@openbot/contracts/team-protocol/inline-file-bodies-v1";
+import { INSTANCE_TRANSFER_CHUNKS_ROUTES } from "@openbot/contracts/team-protocol/instance-transfer-chunks-v1";
+import { INSTANCE_TRANSFER_FULL_COPY_ROUTES } from "@openbot/contracts/team-protocol/instance-transfer-full-copy-v1";
+import { INSTANCE_TRANSFER_LARGE_ROUTES } from "@openbot/contracts/team-protocol/instance-transfer-large-v1";
+import { INSTANCE_TRANSFER_ROUTES } from "@openbot/contracts/team-protocol/instance-transfer-v1";
 import {
   LARGE_AGENT_LISTS_CAPABILITY,
   LARGE_AGENT_LISTS_CLOSE_REASON,
@@ -111,6 +116,12 @@ import { PROVIDER_MANY_ACCOUNTS_CAPABILITY } from "@openbot/contracts/team-proto
 import { PROVIDER_MANY_ACCOUNTS_V2_CAPABILITY } from "@openbot/contracts/team-protocol/provider-many-accounts-v2";
 import { QUEUE_HOLD_CAPABILITY, QUEUE_HOLD_SIGN_IN_CAPABILITY } from "@openbot/contracts/team-protocol/queue-hold-v1";
 import { QUEUE_WELCOME_CAPABILITY } from "@openbot/contracts/team-protocol/queue-welcome-v1";
+import {
+  decodeRemoteDesktopSignalBinary,
+  decodeRemoteDesktopSignalControl,
+  encodeRemoteDesktopSignalBinary,
+  encodeRemoteDesktopSignalControl,
+} from "@openbot/contracts/team-protocol/remote-stream-v1";
 import {
   addReplySteps,
   TEAM_REPLY_STEPS_CAPABILITY,
@@ -238,14 +249,9 @@ import { createOpenBotLogger, toLogValue } from "@openbot/logging";
 import { Cause, Context, Deferred, Effect, Exit, Fiber, Layer, ManagedRuntime } from "effect";
 import type * as Ws from "ws";
 import { reportOriginalFailure } from "../backend/effect-boundary";
+import { withoutHeaderLimit } from "../backend/without-header-limit";
 import type { VerifiedRemoteSessionTicket } from "./central-auth-manager";
 import { contentDispositionFileName } from "./content-disposition";
-import {
-  decodeRemoteDesktopSignalBinary,
-  decodeRemoteDesktopSignalControl,
-  encodeRemoteDesktopSignalBinary,
-  encodeRemoteDesktopSignalControl,
-} from "./remote-desktop-signal";
 import { RemoteWorkflowError, remoteCall, remoteDecode } from "./remote-service-effects";
 import { conditionalReadRevision } from "./team-api/conditional-read";
 import type { TeamStore } from "./team-store";
@@ -265,6 +271,12 @@ const MAXIMUM_KEPT_RESPONSES = 1_000;
 const INLINE_FILE_BODY_PEER_BUDGET_BYTES = 256 * 1024;
 const MAXIMUM_KEPT_RESPONSE_CHARACTERS = 4 * 1024 * 1024;
 const MAXIMUM_DESKTOP_STREAMS = 6;
+const EXPORT_START_ROUTES: ReadonlySet<string> = new Set([
+  INSTANCE_TRANSFER_ROUTES.export,
+  INSTANCE_TRANSFER_CHUNKS_ROUTES.exportBegin,
+  INSTANCE_TRANSFER_FULL_COPY_ROUTES.exportBegin,
+  INSTANCE_TRANSFER_LARGE_ROUTES.exportBegin,
+]);
 const LATEST_STATE_EVENTS: ReadonlyMap<string, string> = new Map([
   ["agents-changed", "agents-changed"],
   ["bots-changed", "agents-changed"],
@@ -358,7 +370,7 @@ export class TeamWebRtcHostPeer {
   #peerCapabilities = new Set<string>();
   #peerId: string | null = null;
   readonly #hostId: string;
-  #localApiPort: number | null = null;
+  readonly #localApiPort: number;
   #localSessionToken: string | null = null;
   #linkHostId: string | null = null;
   readonly #link: TeamHostLink | null;
@@ -993,7 +1005,7 @@ export class TeamWebRtcHostPeer {
     const linkHostId = this.#linkHostId;
     const compatibilityRead = input.method === "GET" && input.path === TEAM_API_ROUTES.compatibility;
     if (linkHostId && !compatibilityRead) return yield* this.#handleLinkRequest(linkHostId, input);
-    if (!this.#localApiPort || (!this.#localSessionToken && !linkHostId))
+    if (!this.#localSessionToken && !linkHostId)
       return yield* new RemoteWorkflowError({
         cause: new GatewayError(401, "remote_session_missing", sourceText("error.remote.sessionNotReady")),
       });
@@ -1170,6 +1182,7 @@ export class TeamWebRtcHostPeer {
             [TEAM_CLIENT_KIND_HEADER]: readTeamClientKind(input.client),
           },
           ...(requestBody === undefined ? {} : { body: requestBody }),
+          ...(EXPORT_START_ROUTES.has(url.pathname) ? { dispatcher: withoutHeaderLimit } : {}),
         }),
       ),
       (response) =>
@@ -1241,6 +1254,7 @@ export class TeamWebRtcHostPeer {
             channelTaskWaitsV2: peerCapabilities.has(CHANNEL_TASK_WAITS_V2_CAPABILITY),
             channelTaskWaitsV3: peerCapabilities.has(CHANNEL_TASK_WAITS_V3_CAPABILITY),
             channelTaskStarts: peerCapabilities.has(CHANNEL_TASK_STARTS_CAPABILITY),
+            channelStoppedWork: peerCapabilities.has(CHANNEL_STOPPED_WORK_CAPABILITY),
             mcpManyServers: peerCapabilities.has(MCP_MANY_SERVERS_CAPABILITY),
             providerManyAccounts: peerCapabilities.has(PROVIDER_MANY_ACCOUNTS_CAPABILITY),
             providerManyAccountsV2: peerCapabilities.has(PROVIDER_MANY_ACCOUNTS_V2_CAPABILITY),
@@ -1273,8 +1287,7 @@ export class TeamWebRtcHostPeer {
               body,
               sideRoute
                 ? sideRoute.response(input.path, response.status, body, responseOptions)
-                : // A protocol 9 peer reads more capabilities than the protocol 7 and 8 encoders allow.
-                  protocol >= TEAM_PROTOCOL_V10 && isCompatibilityRead(input.method, input.path, response.status)
+                : protocol >= TEAM_PROTOCOL_V10 && isCompatibilityRead(input.method, input.path, response.status)
                   ? { ...decodeTeamProtocolSupportV10(body) }
                   : peerCapabilities.has(TEAM_LONG_CAPABILITY_LISTS_CAPABILITY) &&
                       isCompatibilityRead(input.method, input.path, response.status)
@@ -1292,13 +1305,8 @@ export class TeamWebRtcHostPeer {
   });
 
   #connectLocalEvents(token: string): void {
-    if (!this.#localApiPort) return;
     if (this.#eventsReconnectTimer) clearTimeout(this.#eventsReconnectTimer);
     this.#eventsReconnectTimer = null;
-    if (this.#eventsSocket) {
-      this.#eventsSocket.close();
-      this.#eventResetPending = true;
-    }
     const socket = new webSockets.WebSocket(
       `ws://127.0.0.1:${this.#localApiPort}${TEAM_API_ROUTES.events}`,
       ["openbot-team-v1", `openbot-token.${token}`],
@@ -1562,7 +1570,7 @@ export class TeamWebRtcHostPeer {
   ): Effect.fn.Return<void, RemoteWorkflowError, HostPeerTransport> {
     if (this.#sessionPreparation) yield* Deferred.await(this.#sessionPreparation);
     const peerId = this.#peerId;
-    if (!peerId || !this.#localApiPort || !this.#localSessionId) return;
+    if (!peerId || !this.#localSessionId) return;
     if (!isString(data)) {
       const frame = yield* remoteDecode(() => decodeRemoteDesktopSignalBinary(data));
       const socket = this.#desktopSockets.get(frame.streamId);
@@ -1616,16 +1624,15 @@ export class TeamWebRtcHostPeer {
     );
     this.#desktopSockets.set(streamId, socket);
     socket.once("open", () => {
-      this.#sendRecoverable(peerId, "desktop", encodeRemoteDesktopSignalControl({ type: "opened", streamId }));
+      this.#sendRecoverable(peerId, encodeRemoteDesktopSignalControl({ type: "opened", streamId }));
     });
     socket.on("message", (message, binary) => {
       if (this.#desktopSockets.get(streamId) !== socket) return;
       if (binary) {
-        this.#sendRecoverable(peerId, "desktop", encodeRemoteDesktopSignalBinary(streamId, rawDataBytes(message)));
+        this.#sendRecoverable(peerId, encodeRemoteDesktopSignalBinary(streamId, rawDataBytes(message)));
       } else {
         this.#sendRecoverable(
           peerId,
-          "desktop",
           encodeRemoteDesktopSignalControl({ type: "text", streamId, data: message.toString() }),
         );
       }
@@ -1635,7 +1642,6 @@ export class TeamWebRtcHostPeer {
       this.#desktopSockets.delete(streamId);
       this.#sendRecoverable(
         peerId,
-        "desktop",
         encodeRemoteDesktopSignalControl({ type: "close", streamId, code, reason: reason.toString() }),
       );
     });
@@ -1644,7 +1650,6 @@ export class TeamWebRtcHostPeer {
       logger.warn("A remote client stream on this host failed.", toLogValue(error));
       this.#sendRecoverable(
         peerId,
-        "desktop",
         encodeRemoteDesktopSignalControl({
           type: "error",
           streamId,
@@ -1691,10 +1696,12 @@ export class TeamWebRtcHostPeer {
     }
   });
 
-  #sendRecoverable(peerId: string, channel: "desktop", data: string | ArrayBuffer): void {
+  #sendRecoverable(peerId: string, data: string | ArrayBuffer): void {
     if (peerId !== this.#peerId) return;
     this.#dispatch(
-      HostPeerTransport.use((transport) => transport.send(peerId, channel, data)).pipe(Effect.catch(() => Effect.void)),
+      HostPeerTransport.use((transport) => transport.send(peerId, "desktop", data)).pipe(
+        Effect.catch(() => Effect.void),
+      ),
     );
   }
 

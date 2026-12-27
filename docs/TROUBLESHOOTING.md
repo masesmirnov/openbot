@@ -171,6 +171,14 @@ Restart button.
 
 On Hyprland, OpenBot pins the island and the dock, so they show on each workspace, and turns off blur and shadow
 for them. When Hyprland refuses this, the log shows "Hyprland refused", and a window rule can do the same.
+On XWayland, the island and the dock are windows of their own, so a taskbar can show them as separate windows.
+
+On XWayland, an app takes its size from `GDK_SCALE`, not from the scale of the monitor. On Hyprland, some setups,
+such as Omarchy, set `GDK_SCALE=2` also for a monitor with scale 1. When OpenBot moves to XWayland for any reason
+and `GDK_SCALE` is larger than the scale of every monitor, it uses the largest monitor scale. The log then shows
+"GDK_SCALE is larger than the monitor scale". To use a different size, start OpenBot with
+`--force-device-scale-factor=2`, for example. OpenBot does not change the scale when you start it with
+`--ozone-platform=x11` yourself.
 
 ## Computer Use is unavailable
 
@@ -271,7 +279,9 @@ Do not post a sign-in link, code or access token in the issue.
    Agents can see open tab titles and addresses without query parameters.
 2. To let the agent use a tab that you have open, send the message from the OpenBot side panel in
    Chrome. In the OpenBot app, ask the agent to open the site in your Chrome: it opens a new tab there.
-3. Check the site and the agent before you select **Allow once**. Select **Deny** if you do not
+3. The request to use a site shows in the OpenBot side panel in Chrome. To open the panel, click the
+   Extensions icon in the Chrome toolbar, then click **OpenBot**. Keep it open while the agent works.
+   Check the site and the agent before you select **Allow once**. Select **Deny** if you do not
    recognize the request.
 4. To stop sharing, turn off **Share browser tabs**. To remove an earlier site approval, open
    **Shared tabs** and remove the site.

@@ -78,6 +78,17 @@ export function savedHeaderDrafts(names: readonly string[] | undefined): CustomH
     : [{ name: "", value: "" }];
 }
 
+export function savedModelDraft(model: DiscoveredModel, format: Pick<AppFormat, "number">): CustomModelDraft {
+  return {
+    id: model.id,
+    name: model.name ?? "",
+    contextWindow: model.contextWindow === undefined ? "" : tokenCountText(model.contextWindow, format),
+    maxOutput: model.maxOutput === undefined ? "" : tokenCountText(model.maxOutput, format),
+    ...(model.reasoningEfforts ? { reasoningEfforts: [...model.reasoningEfforts] } : {}),
+    ...(model.inputs ? { inputs: [...model.inputs] } : {}),
+  };
+}
+
 export function savedCustomProviderDraft(
   provider: CustomProviderSummary,
   format: Pick<AppFormat, "number">,
@@ -89,14 +100,7 @@ export function savedCustomProviderDraft(
     apiKey: "",
     models:
       provider.models.length > 0
-        ? provider.models.map((model) => ({
-            id: model.id,
-            name: model.name,
-            contextWindow: model.contextWindow === undefined ? "" : tokenCountText(model.contextWindow, format),
-            maxOutput: model.maxOutput === undefined ? "" : tokenCountText(model.maxOutput, format),
-            ...(model.reasoningEfforts ? { reasoningEfforts: [...model.reasoningEfforts] } : {}),
-            ...(model.inputs ? { inputs: [...model.inputs] } : {}),
-          }))
+        ? provider.models.map((model) => savedModelDraft(model, format))
         : [{ id: "", name: "" }],
     headers: savedHeaderDrafts(provider.headerNames),
     ...(provider.harness ? { harness: provider.harness } : {}),
@@ -157,9 +161,7 @@ function tokenLimitError(model: CustomModelDraft, t: AppTranslate, format: AppFo
   const limits = CUSTOM_PROVIDER_LIMITS;
   if (contextWindow === null || maxOutput === null) {
     const field = contextWindow === null ? "contextWindow" : "maxOutput";
-    const key =
-      field === "contextWindow" ? "customProvider.error.contextWindowInvalid" : "customProvider.error.maxOutputInvalid";
-    return t(key, {
+    return t("customProvider.error.tokenCountInvalid", {
       min: format.number(limits[`${field}Min`]),
       max: format.number(limits[`${field}Max`]),
     });
@@ -208,7 +210,7 @@ export function validateCustomProvider(
     errors.displayName = t("customProvider.error.displayNameLength", { max: INPUT_LIMITS.agentName });
   }
 
-  errors.baseUrl = baseUrlError(draft.baseUrl.trim(), t);
+  errors.baseUrl = endpointUrlError(draft.baseUrl, t);
 
   const apiKey = draft.apiKey.trim();
   if (draft.apiKey.length > CUSTOM_PROVIDER_LIMITS.apiKey) {
@@ -281,11 +283,8 @@ function parseUrl(value: string): URL | null {
   }
 }
 
-export function endpointUrlError(url: string, t: AppTranslate = currentText().t): string | undefined {
-  return baseUrlError(url.trim(), t);
-}
-
-function baseUrlError(baseUrl: string, t: AppTranslate): string | undefined {
+export function endpointUrlError(url: string, t: AppTranslate): string | undefined {
+  const baseUrl = url.trim();
   if (!baseUrl) return t("customProvider.error.baseUrlRequired");
   if (baseUrl.length > CUSTOM_PROVIDER_LIMITS.baseUrl) {
     return t("customProvider.error.baseUrlLength", { max: CUSTOM_PROVIDER_LIMITS.baseUrl });

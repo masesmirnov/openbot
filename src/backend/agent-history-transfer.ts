@@ -48,7 +48,7 @@ export interface AgentHistoryTransferOptions {
   threads: AgentThreadStore;
   mailbox: Pick<
     MailboxStore,
-    "resolveAttachment" | "stageGeneratedCopy" | "persistGeneratedAttachmentsWith" | "discardStagedGeneratedAttachments"
+    "resolveAttachment" | "stageGenerated" | "persistGeneratedAttachmentsWith" | "discardStagedGeneratedAttachments"
   >;
   mainThread(agentId: string): string;
   registerTaskThread(agentId: string, threadId: string): void;
@@ -129,7 +129,7 @@ export class AgentHistoryTransfer {
           const file = input.files.get(attachment.id);
           if (!file || copies.has(attachment.id)) continue;
           const copy = yield* options.mailbox
-            .stageGeneratedCopy({ ...file, sourcePath: file.path, ownerAgentId: agentId, ownerThreadId: threadId })
+            .stageGenerated({ ...file, sourcePath: file.path, ownerAgentId: agentId, ownerThreadId: threadId })
             .pipe(Effect.mapError((failure) => new AgentHistoryTransferFailed({ cause: failure.cause })));
           staged.push(copy.id);
           copies.set(attachment.id, copy);
@@ -157,7 +157,7 @@ export class AgentHistoryTransfer {
         .prepare("SELECT message_json FROM projection_thread_messages WHERE thread_id = ? ORDER BY ordinal, message_id")
         .all(threadId),
     );
-    return rows.map((row) => decodeConversationMessageJson(requiredStringColumn(row, "message_json")));
+    return rows.flatMap((row) => decodeConversationMessageJson(requiredStringColumn(row, "message_json")));
   }
 }
 

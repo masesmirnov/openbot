@@ -16,6 +16,7 @@ import { AGENT_ACTIVE_QUEUES_CAPABILITY } from "./agent-active-queues-v1";
 import { AGENT_ADMIN_CAPABILITY } from "./agent-admin-v1";
 import { AGENT_ARCHIVED_THREADS_CAPABILITY } from "./agent-archived-threads-v1";
 import { AGENT_BACKGROUND_WORK_CAPABILITY, AGENT_BACKGROUND_WORK_STOP_CAPABILITY } from "./agent-background-work-v1";
+import { AGENT_BACKUP_HOLD_CAPABILITY } from "./agent-backup-hold-v1";
 import {
   AGENT_BACKUP_MODEL_EFFORT_CAPABILITY,
   AGENT_BACKUP_MODELS_CAPABILITY,
@@ -138,6 +139,7 @@ import { CHANNEL_ISOLATION_CAPABILITY } from "./channel-isolation-v1";
 import { CHANNEL_PAGE_TASKS_CAPABILITY } from "./channel-page-tasks-v1";
 import { CHANNEL_PICTURE_CAPABILITY } from "./channel-picture-v1";
 import { CHANNEL_SEEN_SUBTASKS_CAPABILITY } from "./channel-seen-subtasks-v1";
+import { CHANNEL_STOPPED_WORK_CAPABILITY } from "./channel-stopped-work-v1";
 import { CHANNEL_TASK_STARTS_CAPABILITY } from "./channel-task-starts-v1";
 import { CHANNEL_TASK_WAITS_CAPABILITY } from "./channel-task-waits-v1";
 import { CHANNEL_TASK_WAITS_V2_CAPABILITY } from "./channel-task-waits-v2";
@@ -203,7 +205,7 @@ import { FOCUS_USE_CAPABILITY } from "./focus-use-v1";
 import { FOLLOW_UP_CONTROLS_CAPABILITY } from "./follow-up-controls-v1";
 import { FOLLOW_UPS_CAPABILITY } from "./follow-ups-v1";
 import { FRAME_DEFLATE_CAPABILITY } from "./frame-deflate-v1";
-import { GEMINI_LIVE_VOICE_CAPABILITY } from "./gemini-live-voice-v1";
+import { GEMINI_LIVE_VOICE_CAPABILITY, GEMINI_LIVE_VOICE_EARLY_ANSWERS_CAPABILITY } from "./gemini-live-voice-v1";
 import { GITHUB_SKILLS_CAPABILITY } from "./github-skills-v1";
 import { GOOGLE_APPS_USAGE_CAPABILITY } from "./google-apps-usage-v1";
 import { HERMES_IMPORT_CAPABILITY } from "./hermes-import-v1";
@@ -223,6 +225,7 @@ import { HOST_TIMEZONE_CAPABILITY } from "./host-timezone-v1";
 import { HOST_TURN_LIMITS_EVENTS_CAPABILITY } from "./host-turn-limits-events-v1";
 import { HOST_TURN_LIMITS_CAPABILITY } from "./host-turn-limits-v1";
 import { HOST_UPDATE_EARLY_ACCESS_CAPABILITY } from "./host-update-early-access-v1";
+import { HOST_UPDATE_STATUS_V2_CAPABILITY } from "./host-update-status-v2";
 import { HOST_UPDATE_CAPABILITY } from "./host-update-v1";
 import { HOST_VOICE_LANGUAGE_CAPABILITY } from "./host-voice-language-v1";
 import { HOST_VOICE_MODEL_CAPABILITY } from "./host-voice-model-v1";
@@ -353,7 +356,7 @@ import { ROUTINE_RESULTS_WHATSAPP_CAPABILITY } from "./routine-results-whatsapp-
 import { ROUTINE_RUN_COMMAND_CAPABILITY } from "./routine-run-command-v1";
 import { ROUTINE_RUN_PLACE_CAPABILITY } from "./routine-run-place-v1";
 import { ROUTINE_THREAD_TURN_CAPABILITY } from "./routine-thread-turn-v1";
-import { ROUTINES_ONCE_CAPABILITY } from "./routines-once-v1";
+import { ROUTINES_ONCE_CAPABILITY, ROUTINES_ONCE_TIMEZONE_CAPABILITY } from "./routines-once-v1";
 import { SERVER_AUDIT_CAPABILITY } from "./server-audit-v1";
 import { SERVER_RECAP_CAPABILITY } from "./server-recap-v1";
 import { SERVER_SAFE_MODE_CAPABILITY } from "./server-safe-mode-v1";
@@ -646,6 +649,7 @@ export {
   HOST_TURN_LIMITS_EVENTS_CAPABILITY,
   HOST_UPDATE_CAPABILITY,
   HOST_UPDATE_EARLY_ACCESS_CAPABILITY,
+  HOST_UPDATE_STATUS_V2_CAPABILITY,
   HOSTED_SITES_CAPABILITY,
   INSTANCE_TRANSFER_CAPABILITY,
   INSTANCE_TRANSFER_CHUNKS_CAPABILITY,
@@ -723,6 +727,7 @@ export {
   ROUTINE_RESULTS_CAPABILITY,
   ROUTINE_RUN_PLACE_CAPABILITY,
   ROUTINES_ONCE_CAPABILITY,
+  ROUTINES_ONCE_TIMEZONE_CAPABILITY,
   SERVER_AUDIT_CAPABILITY,
   SERVER_RECAP_CAPABILITY,
   SERVER_SAFE_MODE_CAPABILITY,
@@ -1349,6 +1354,7 @@ const TEAM_CAPABILITY_REGISTRY = [
   [NEW_AGENT_SKILLS_CAPABILITY, V10],
   [LIVE_VOICE_LANGUAGES_CAPABILITY, V10],
   [HOST_VOICE_LANGUAGE_CAPABILITY, V10],
+  [HOST_UPDATE_STATUS_V2_CAPABILITY, V10],
   [USAGE_REFRESH_CAPABILITY, V10],
   [STORAGE_SHARED_CAPABILITY, V10],
   [WHATSAPP_UNLINK_CAPABILITY, V10],
@@ -1357,6 +1363,10 @@ const TEAM_CAPABILITY_REGISTRY = [
   [MCP_SERVERS_EVENTS_CAPABILITY, V10],
   [EMAIL_SEND_REFUSALS_CAPABILITY, V10],
   [PROVIDER_ACCOUNT_SPEEDS_CAPABILITY, V10],
+  [CHANNEL_STOPPED_WORK_CAPABILITY, V10],
+  [ROUTINES_ONCE_TIMEZONE_CAPABILITY, V10],
+  [AGENT_BACKUP_HOLD_CAPABILITY, V10],
+  [GEMINI_LIVE_VOICE_EARLY_ANSWERS_CAPABILITY, V10],
 ] as const satisfies readonly (readonly [string, TeamCapabilityPlacement])[];
 
 export const TEAM_CURRENT_CAPABILITIES = TEAM_CAPABILITY_REGISTRY.map(([capability]) => capability);

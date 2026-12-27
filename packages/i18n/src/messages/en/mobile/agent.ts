@@ -286,9 +286,18 @@ export const messages = defineMessages("mobile.agent", {
   "mobile.agent.record.lateMonthDay": "Months without day {day} are skipped.",
   "mobile.agent.record.cronHint":
     "Five fields: minute, hour, day of month, month and weekday. For example, 0 9 * * 1-5 runs at 9:00 on weekdays.",
-  "mobile.agent.record.intervalMinutes": "Every {amount} minutes",
-  "mobile.agent.record.intervalHours": "Every {amount} hours",
-  "mobile.agent.record.intervalDays": "Every {amount} days",
+  "mobile.agent.record.intervalMinutes": {
+    one: "Every minute",
+    other: "Every {count} minutes",
+  },
+  "mobile.agent.record.intervalHours": {
+    one: "Every hour",
+    other: "Every {count} hours",
+  },
+  "mobile.agent.record.intervalDays": {
+    one: "Every day",
+    other: "Every {count} days",
+  },
   "mobile.agent.record.intervalFirstRun": "First run: {start}",
   "mobile.agent.record.intervalStarted": "Started: {start}",
   "mobile.agent.record.problem.invalidDate": "This month does not have this day.",
@@ -388,7 +397,7 @@ export const messages = defineMessages("mobile.agent", {
   "mobile.agent.access.autoApproveLocked": "Turbo mode is on for this host, so every agent auto-approves.",
   "mobile.agent.access.workspaceNote": "The agent works in its workspace and the shared folder on the host.",
   "mobile.agent.access.askNote":
-    "The agent asks you before it uses an OpenBot tool or publishes a site, and when its provider asks for approval.",
+    "The agent asks you before sensitive actions, such as publishing a site, and when its provider asks for approval.",
   "mobile.agent.access.fullNote": "The agent acts without asking, except for questions it puts to you.",
   "mobile.agent.access.fullTitle": "Give this agent full access?",
   "mobile.agent.access.askTitle": "Let this agent work outside its workspace?",
@@ -594,7 +603,10 @@ export const messages = defineMessages("mobile.agent", {
   "mobile.agent.usage.tokenCount": "{tokens} tokens",
   "mobile.agent.usage.noDailyCost": "No daily cost estimates available in this range.",
   "mobile.agent.usage.noDailyTokens": "No daily token usage recorded in this range.",
-  "mobile.agent.usage.selectedDay": "{date} · {tokens} tokens · {cost} · {sessions} sessions",
+  "mobile.agent.usage.selectedDay": {
+    one: "{date} · {tokens} tokens · {cost} · {sessions} session",
+    other: "{date} · {tokens} tokens · {cost} · {sessions} sessions",
+  },
   "mobile.agent.usage.selectDay": "Select a day to see its totals.",
   "mobile.agent.usage.tryOtherRange": "Try a different date range to see earlier activity.",
   "mobile.agent.usage.activity": "Activity",
@@ -832,7 +844,7 @@ export const messages = defineMessages("mobile.agent", {
   "mobile.agent.deleteHistory.footer": "The messages of this chat go, and the agent forgets them. Its setup stays.",
   "mobile.agent.deleteHistory.confirmTitle": "Delete the chat history with {name}?",
   "mobile.agent.deleteHistory.confirmBody":
-    "All messages and files of this chat go from OpenBot, and the agent forgets them. You cannot undo this. Side threads, instructions, model, tools, memories, workspace, and browser do not change.",
+    "All messages and files of this chat go from OpenBot, and the agent forgets them. You cannot undo this. Side threads, instructions, model, tools, memories, workspace, and browser do not change. OpenBot also deletes the history that the CLI provider keeps of this chat. Some of it can stay: Codex only archives its chats, some providers cannot delete theirs, and a server with an older version keeps it.",
   "mobile.agent.deleteHistory.confirm": "Delete history",
   "mobile.agent.deleteHistory.failed": "Could not delete the history",
   "mobile.agent.deleteHistory.failedBody": "The host could not delete the history.",

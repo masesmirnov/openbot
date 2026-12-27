@@ -11,6 +11,7 @@ import {
   decodeGeminiLiveVoiceStart,
   decodeGeminiLiveVoiceStop,
   GEMINI_LIVE_VOICE_CAPABILITY,
+  GEMINI_LIVE_VOICE_EARLY_ANSWERS_CAPABILITY,
   GEMINI_LIVE_VOICE_EVENT,
   GEMINI_LIVE_VOICE_LIMITS,
   GEMINI_LIVE_VOICE_ROUTES,
@@ -25,7 +26,7 @@ import { runCauseEffect } from "../../backend/effect-boundary";
 import type { TeamApiAgents } from "./dependencies";
 import { HttpError } from "./http-error";
 import type { RouteOutcome, TeamApiRequestContext } from "./request-context";
-import { memberSender, readJson, requireAdmin, requireAgentLevel } from "./request-helpers";
+import { memberSender, readJson, requireAdmin, requireAgentLevel, validInput } from "./request-helpers";
 import type { TeamLiveVoiceSessions } from "./route-live-voice";
 
 export interface TeamApiGeminiLiveVoice {
@@ -34,6 +35,7 @@ export interface TeamApiGeminiLiveVoice {
   start(
     input: GeminiLiveStart,
     owner: LiveVoiceOwner | null,
+    earlyAnswers?: boolean,
   ): Effect.Effect<GeminiLiveSession, { readonly cause: unknown }>;
   ask(input: GeminiLiveAsk, memberId: string | null): Effect.Effect<void, { readonly cause: unknown }>;
   stop(sessionId: string, memberId: string | null): Effect.Effect<void>;
@@ -51,6 +53,7 @@ export function geminiLiveVoiceWireEvent(event: GeminiLiveEvent): GeminiLiveVoic
         callId: event.callId,
         success: event.success,
         text: event.text.slice(0, GEMINI_LIVE_VOICE_LIMITS.answer),
+        ...(event.more ? { more: true } : {}),
       }
     : {
         type: GEMINI_LIVE_VOICE_EVENT,
@@ -62,7 +65,14 @@ export function geminiLiveVoiceWireEvent(event: GeminiLiveEvent): GeminiLiveVoic
 
 export function geminiLiveEventFromWire(event: GeminiLiveVoiceEvent): GeminiLiveEvent {
   return event.kind === "answer"
-    ? { type: "answer", sessionId: event.sessionId, callId: event.callId, success: event.success, text: event.text }
+    ? {
+        type: "answer",
+        sessionId: event.sessionId,
+        callId: event.callId,
+        success: event.success,
+        text: event.text,
+        ...(event.more ? { more: true } : {}),
+      }
     : { type: "ended", sessionId: event.sessionId, error: event.error };
 }
 
@@ -72,14 +82,6 @@ export interface GeminiLiveVoiceRouteOptions {
   hiddenAgentIds: ReadonlySet<string>;
   sessions: TeamLiveVoiceSessions;
   hasEventConnection(teamSessionId: string, memberId: string): boolean;
-}
-
-function decoded<T>(decode: () => T): T {
-  try {
-    return decode();
-  } catch {
-    throw new HttpError(400, sourceText("error.team.requestFailed"));
-  }
 }
 
 async function userFacing<T>(run: Promise<T>): Promise<T> {
@@ -107,22 +109,22 @@ export async function routeGeminiLiveVoice(
       return json(200, { available: geminiLive.available() });
     case GEMINI_LIVE_VOICE_ROUTES.key: {
       requireAdmin(member);
-      const key = decoded(() => decodeGeminiLiveVoiceKey(body));
+      const key = validInput(decodeGeminiLiveVoiceKey, body, sourceText("error.team.requestFailed"));
       await userFacing(runCauseEffect(geminiLive.setKey(key)));
       return json(200, { available: geminiLive.available() });
     }
     case GEMINI_LIVE_VOICE_ROUTES.stop: {
-      const voiceSessionId = decoded(() => decodeGeminiLiveVoiceStop(body));
+      const voiceSessionId = validInput(decodeGeminiLiveVoiceStop, body, sourceText("error.team.requestFailed"));
       await runCauseEffect(geminiLive.stop(voiceSessionId, member.id));
       return json(200, {});
     }
     case GEMINI_LIVE_VOICE_ROUTES.ask: {
-      const input = decoded(() => decodeGeminiLiveVoiceAsk(body));
+      const input = validInput(decodeGeminiLiveVoiceAsk, body, sourceText("error.team.requestFailed"));
       await userFacing(runCauseEffect(geminiLive.ask(input, member.id)));
       return json(200, {});
     }
   }
-  const input = decoded(() => decodeGeminiLiveVoiceStart(body));
+  const input = validInput(decodeGeminiLiveVoiceStart, body, sourceText("error.team.requestFailed"));
   const { agentId } = input;
   if (input.taskId !== undefined && !capabilities.has(LIVE_VOICE_THREADS_CAPABILITY))
     throw new HttpError(400, sourceText("error.team.geminiLiveVoiceUnsupported"));
@@ -133,11 +135,11 @@ export async function routeGeminiLiveVoice(
     throw new HttpError(409, sourceText("error.voice.live.disconnected"));
   const session = await userFacing(
     runCauseEffect(
-      geminiLive.start(input, {
-        memberId: member.id,
-        sender: memberSender(member),
-        privileged: canAdministerServer(member.role),
-      }),
+      geminiLive.start(
+        input,
+        { memberId: member.id, sender: memberSender(member), privileged: canAdministerServer(member.role) },
+        capabilities.has(GEMINI_LIVE_VOICE_EARLY_ANSWERS_CAPABILITY),
+      ),
     ),
   );
   if (!options.hasEventConnection(sessionId, member.id)) {

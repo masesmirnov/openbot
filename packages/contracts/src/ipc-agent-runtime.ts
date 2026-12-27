@@ -8,6 +8,7 @@ import {
   isBrowserTakeoverRequest,
 } from "./ipc-approvals";
 import { isBoundedString, isIdentifier, isNullableBoundedString, isRequestId } from "./ipc-bounded-values";
+import type { AgentPromptQuestion } from "./ipc-conversation-messages";
 import { CONVERSATION_PLAN_STEP_LIMIT } from "./ipc-conversation-plan";
 import { isBoolean, isDynamicRecord, isNumber, isOneOf, isValueArray } from "./runtime-values";
 
@@ -65,17 +66,7 @@ function isRuntimeWorkItem(value: unknown): value is AgentRuntimeWorkItem {
   );
 }
 
-export interface AgentRuntimePromptQuestion {
-  id: string;
-  header: string;
-  question: string;
-  detail?: string;
-  isSecret: boolean;
-  options: Array<{ label: string; description: string }> | null;
-  multiSelect?: boolean;
-}
-
-function isRuntimePromptQuestion(value: unknown): value is AgentRuntimePromptQuestion {
+function isRuntimePromptQuestion(value: unknown): value is AgentPromptQuestion {
   return (
     isDynamicRecord(value) &&
     isIdentifier(value.id) &&
@@ -155,17 +146,19 @@ export interface AgentContextCategoryUsage {
   tokens: number;
 }
 
+export interface AgentContextUsage {
+  usedTokens: number;
+  windowTokens: number;
+  autoCompactAt: number | null;
+  nativeManaged: boolean;
+  estimated?: boolean;
+  categories?: AgentContextCategoryUsage[];
+}
+
 export interface AgentContextState {
   agentId: string;
   threadId: string;
-  usage: {
-    usedTokens: number;
-    windowTokens: number;
-    autoCompactAt: number | null;
-    nativeManaged: boolean;
-    estimated?: boolean;
-    categories?: AgentContextCategoryUsage[];
-  } | null;
+  usage: AgentContextUsage | null;
   compaction: {
     id: string;
     startedAt: number;
@@ -202,20 +195,25 @@ export function isAgentContextCategories(value: unknown): value is AgentContextC
   );
 }
 
+export function isAgentContextUsage(value: unknown): value is AgentContextUsage {
+  return (
+    isDynamicRecord(value) &&
+    isContextCount(value.usedTokens) &&
+    isContextCount(value.windowTokens) &&
+    value.windowTokens > 0 &&
+    isBoolean(value.nativeManaged) &&
+    (value.estimated === undefined || isBoolean(value.estimated)) &&
+    (value.categories === undefined || isAgentContextCategories(value.categories)) &&
+    (value.autoCompactAt === null || (isContextCount(value.autoCompactAt) && value.autoCompactAt <= 1))
+  );
+}
+
 function isAgentContextState(value: unknown): value is AgentContextState {
   if (!isDynamicRecord(value) || !isIdentifier(value.agentId) || !isIdentifier(value.threadId)) return false;
   const usage = value.usage;
   const compaction = value.compaction;
   return (
-    (usage === null ||
-      (isDynamicRecord(usage) &&
-        isContextCount(usage.usedTokens) &&
-        isContextCount(usage.windowTokens) &&
-        usage.windowTokens > 0 &&
-        isBoolean(usage.nativeManaged) &&
-        (usage.estimated === undefined || isBoolean(usage.estimated)) &&
-        (usage.categories === undefined || isAgentContextCategories(usage.categories)) &&
-        (usage.autoCompactAt === null || (isContextCount(usage.autoCompactAt) && usage.autoCompactAt <= 1)))) &&
+    (usage === null || isAgentContextUsage(usage)) &&
     (compaction === null ||
       (isDynamicRecord(compaction) &&
         isIdentifier(compaction.id) &&
@@ -241,7 +239,7 @@ export interface AgentRuntimeSnapshot {
     agentId: string;
     threadId: string;
     turnId: string;
-    questions: AgentRuntimePromptQuestion[];
+    questions: AgentPromptQuestion[];
     detached?: true;
   }>;
   pendingApprovals: AgentRuntimeApproval[];
@@ -252,6 +250,7 @@ export interface AgentRuntimeSnapshot {
   failedModels?: AgentModelChoice[];
   agentFailedModels?: AgentFailedModel[];
   agentsWithPoolRoom?: string[];
+  agentsWaitingForBackup?: string[];
   subagentTurns?: Array<{ agentId: string; turnId: string }>;
   backgroundWork?: Array<{ agentId: string; taskId: string | null; since: number }>;
   planSteps?: AgentRuntimePlanStep[];
@@ -361,6 +360,10 @@ export function isAgentRuntimeSnapshot(value: unknown): value is AgentRuntimeSna
       (Array.isArray(value.agentsWithPoolRoom) &&
         value.agentsWithPoolRoom.length <= INPUT_LIMITS.hostAgents &&
         value.agentsWithPoolRoom.every(isIdentifier))) &&
+    (value.agentsWaitingForBackup === undefined ||
+      (Array.isArray(value.agentsWaitingForBackup) &&
+        value.agentsWaitingForBackup.length <= INPUT_LIMITS.hostAgents &&
+        value.agentsWaitingForBackup.every(isIdentifier))) &&
     (value.subagentTurns === undefined ||
       (Array.isArray(value.subagentTurns) &&
         value.subagentTurns.length <= INPUT_LIMITS.hostAgents &&

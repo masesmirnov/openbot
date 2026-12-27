@@ -13,7 +13,6 @@ import { type DynamicRecord, isDynamicRecord, isString } from "@openbot/contract
 import { sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger, registerSecretValue, toLogValue } from "@openbot/logging";
 import { Effect, Semaphore } from "effect";
-import { Dispatcher, getGlobalDispatcher } from "undici";
 import { runCauseEffect } from "./effect-boundary";
 import { isGooglePolicyRefusal, type McpToolMeter } from "./google-mcp-usage";
 import {
@@ -47,6 +46,7 @@ import { McpOperationError, mcpCall, mcpSync } from "./mcp-effects";
 import type { McpScopeRefusal } from "./mcp-oauth-provider";
 import { withResourceLinksAsText } from "./mcp-resource-links";
 import { handleMicrosoftGraphMcpRequest } from "./microsoft-graph-mcp";
+import { withoutHeaderLimit } from "./without-header-limit";
 
 const logger = createOpenBotLogger("mcp-oauth-proxy");
 
@@ -478,18 +478,17 @@ export class McpOAuthProxy {
       googleServer(target.url) && answersInBody(upstream.status) ? singleToolCallId(held.body) : null;
     if (call) held.body = null;
     else this.#sent(held);
-    if (refusedCallId !== null) {
-      const approval =
-        call && agentKey ? { call, origin: callOrigin(call), agentKey, target, token, controller, startedAt } : null;
-      const rewriter = explainsRefusals
-        ? approvalRefusalRewriter(
-            upstream.headers.get("content-type"),
-            target.url,
-            sourceText("error.backend.mcpApprovalUnavailable"),
-          )
-        : null;
+    const approval =
+      call && agentKey ? { call, origin: callOrigin(call), agentKey, target, token, controller, startedAt } : null;
+    const rewriter = explainsRefusals
+      ? approvalRefusalRewriter(
+          upstream.headers.get("content-type"),
+          target.url,
+          sourceText("error.backend.mcpApprovalUnavailable"),
+        )
+      : null;
+    if (refusedCallId !== null)
       return yield* this.#relayRefusedCall(upstream, refusedCallId, response, controller, approval, rewriter);
-    }
     response.writeHead(upstream.status, forwardedHeaders(upstream));
     response.flushHeaders();
     start.answered = upstream.ok;
@@ -498,27 +497,9 @@ export class McpOAuthProxy {
       return;
     }
     const stream = upstream.body;
-    if (call && agentKey && upstream.ok) {
-      const approval: ApprovalContext = {
-        call,
-        origin: callOrigin(call),
-        agentKey,
-        target,
-        token,
-        controller,
-        startedAt,
-      };
+    if (approval && upstream.ok)
       return yield* this.#relayToolCall(stream, upstream.headers.get("content-type"), response, approval);
-    }
-    const rewriter =
-      explainsRefusals && upstream.ok
-        ? approvalRefusalRewriter(
-            upstream.headers.get("content-type"),
-            target.url,
-            sourceText("error.backend.mcpApprovalUnavailable"),
-          )
-        : null;
-    yield* mcpCall(() => pipeBody(stream, response, controller.signal, rewriter));
+    yield* mcpCall(() => pipeBody(stream, response, controller.signal, upstream.ok ? rewriter : null));
   });
 
   readonly #relayRefusedCall = Effect.fn("McpOAuthProxy.relayRefusedCall")(function* (
@@ -965,14 +946,6 @@ function refusedRequestId(head: Buffer, tail: Buffer): JsonRpcId | undefined {
     return undefined;
   }
 }
-
-class WithoutHeaderLimit extends Dispatcher {
-  override dispatch(options: Dispatcher.DispatchOptions, handler: Dispatcher.DispatchHandler): boolean {
-    return getGlobalDispatcher().dispatch({ ...options, headersTimeout: 0 }, handler);
-  }
-}
-
-const withoutHeaderLimit = new WithoutHeaderLimit();
 
 const send = Effect.fn("McpOAuthProxy.send")(function* (
   target: McpOAuthProxyTarget,

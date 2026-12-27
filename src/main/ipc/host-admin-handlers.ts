@@ -1,4 +1,8 @@
-import { type GoogleAppsLimitUpdate, parseGoogleAppsLimitUpdate } from "@openbot/contracts/google-apps-usage";
+import {
+  decodeGoogleAppsUsage,
+  type GoogleAppsLimitUpdate,
+  parseGoogleAppsLimitUpdate,
+} from "@openbot/contracts/google-apps-usage";
 import {
   type AgentAccessChange,
   type AgentAccessSnapshot,
@@ -6,6 +10,8 @@ import {
   type ContextCompactionSizes,
   type ContextCompactionSizeUpdate,
   decodeAgentAccessSnapshot,
+  decodeAppStudioSetting,
+  decodeBackgroundCompactionSetting,
   decodeContextCompactionSizes,
   decodeContextCompactionSizeUpdate,
   decodeHostAgentLimit,
@@ -25,6 +31,7 @@ import {
   decodeHostUpdateStatus,
   decodeHostVoiceModel,
   decodeMachineAlertSettings,
+  decodeMediaApprovalCreditsSetting,
   decodePromptCacheTtlSetting,
   decodeProviderModelVisibility,
   decodeRetentionPolicy,
@@ -44,9 +51,7 @@ import {
   type HostVoiceModelChange,
   hostAgentMemoryLimit,
   hostAgentSkillLimit,
-  hostBrowsingMemory,
   hostMemoryReview,
-  hostRemoteChatContent,
   hostSkillLearning,
   isPromptCacheTtl,
   isProviderEnvironmentProvider,
@@ -73,7 +78,6 @@ import {
   type RetentionPolicy,
   type ServerAuditLog,
   type ServerAuditName,
-  type ServerSummary,
   type SetNewAgentSkillInput,
   type SetVoiceAudioInput,
   UPDATE_RESTART_MODES,
@@ -93,12 +97,10 @@ import {
 import {
   APP_STUDIO_SETTING_CAPABILITY,
   APP_STUDIO_SETTING_ROUTES,
-  decodeAppStudioResponse,
 } from "@openbot/contracts/team-protocol/app-studio-setting-v1";
 import {
   BACKGROUND_COMPACTION_CAPABILITY,
   BACKGROUND_COMPACTION_ROUTES,
-  decodeBackgroundCompactionResponse,
 } from "@openbot/contracts/team-protocol/background-compaction-v1";
 import {
   BROWSING_MEMORY_CAPABILITY,
@@ -123,9 +125,7 @@ import {
   CONTEXT_COMPACTION_SIZES_CAPABILITY,
   CONTEXT_COMPACTION_SIZES_ROUTES,
 } from "@openbot/contracts/team-protocol/context-compaction-sizes-v1";
-import type { TeamCurrentCapability } from "@openbot/contracts/team-protocol/current";
 import {
-  decodeGoogleAppsUsageResponse,
   GOOGLE_APPS_USAGE_CAPABILITY,
   GOOGLE_APPS_USAGE_ROUTES,
 } from "@openbot/contracts/team-protocol/google-apps-usage-v1";
@@ -137,7 +137,6 @@ import {
 import {
   HOST_APPEARANCE_CAPABILITY,
   HOST_APPEARANCE_ROUTES,
-  type ServerAppearance,
 } from "@openbot/contracts/team-protocol/host-appearance-v1";
 import {
   HOST_KEY_ROTATION_CAPABILITY,
@@ -170,6 +169,10 @@ import {
   HOST_UPDATE_EARLY_ACCESS_CAPABILITY,
   HOST_UPDATE_EARLY_ACCESS_ROUTES,
 } from "@openbot/contracts/team-protocol/host-update-early-access-v1";
+import {
+  HOST_UPDATE_STATUS_V2_CAPABILITY,
+  HOST_UPDATE_STATUS_V2_ROUTES,
+} from "@openbot/contracts/team-protocol/host-update-status-v2";
 import { HOST_UPDATE_CAPABILITY, HOST_UPDATE_ROUTES } from "@openbot/contracts/team-protocol/host-update-v1";
 import {
   HOST_VOICE_LANGUAGE_CAPABILITY,
@@ -184,7 +187,6 @@ import {
   MACHINE_RESOURCES_ROUTES,
 } from "@openbot/contracts/team-protocol/machine-resources-v1";
 import {
-  decodeMediaApprovalCreditsResponse,
   MEDIA_APPROVAL_CREDITS_CAPABILITY,
   MEDIA_APPROVAL_CREDITS_ROUTES,
 } from "@openbot/contracts/team-protocol/media-approval-credits-v1";
@@ -248,10 +250,9 @@ import type { PromptCacheTtlPreferenceStore } from "../prompt-cache-ttl-preferen
 import type { PromptSuggestionsControl } from "../prompt-suggestions-preference-store";
 import type { ProviderEnvironmentControl } from "../provider-environment-store";
 import type { RemoteChatContentPreferenceStore } from "../remote-chat-content-preference-store";
-import { acceptEmpty, decodeHostReleaseStatusFromHost, type ResponseDecoder } from "../remote-host-decoding";
-import type { RemoteRequestInit } from "../remote-server-client";
+import { acceptEmpty, decodeHostReleaseStatusFromHost } from "../remote-host-decoding";
+import type { RemoteServerManager } from "../remote-server-manager";
 import { predatesRemoteChatContent } from "../remote-server-summaries";
-import type { RemoteWorkflowError } from "../remote-service-effects";
 import type { RetentionSetting } from "../retention-policy-store";
 import type { ServerAuditStore } from "../server-audit-store";
 import { parseServerPersonality, type ServerPersonalityPreferenceStore } from "../server-personality-preference-store";
@@ -273,23 +274,12 @@ import type { IpcGroupHandlers } from "./define-ipc-group";
 import { scopedHandler, scopedQueryHandler } from "./scoped-handler";
 import { parseHostIdentity } from "./server-inputs";
 import { withLocalHostSummary } from "./team-handlers";
-import { isObject } from "./validation";
+import { booleanPayload, isObject } from "./validation";
 
-interface HostAdminRemoteServers {
-  list(): ServerSummary[];
-  supportsCapability(serverId: string, capability: TeamCurrentCapability): boolean;
-  request<T>(
-    serverId: string,
-    path: string,
-    decoder: ResponseDecoder<T>,
-    init?: RemoteRequestInit,
-  ): Effect.Effect<T, RemoteWorkflowError>;
-  refreshIdentity(serverId: string): Effect.Effect<ServerSummary, RemoteWorkflowError>;
-  applyAppearance(
-    serverId: string,
-    appearance: ServerAppearance | null,
-  ): Effect.Effect<ServerSummary, RemoteWorkflowError>;
-}
+type HostAdminRemoteServers = Pick<
+  RemoteServerManager,
+  "list" | "supportsCapability" | "request" | "refreshIdentity" | "applyAppearance"
+>;
 
 interface HostAdminIpcDependencies {
   host: Pick<HostService, "updateIdentity" | "rotateIdentityKey">;
@@ -372,15 +362,28 @@ export function hostAdminIpcHandlers({
 }: HostAdminIpcDependencies): Pick<IpcGroupHandlers, "hostAdmin"> {
   function remoteUpdate(serverId: string, route: string, body: HostUpdateBody): Promise<HostUpdateStatus> {
     const role = remoteServers.list().find((server) => server.id === serverId)?.role;
+    const detailed =
+      route === HOST_UPDATE_ROUTES.status &&
+      remoteServers.supportsCapability(serverId, HOST_UPDATE_STATUS_V2_CAPABILITY);
     const memberRoute = role === "member" && memberUpdateRoute(route);
     if (memberRoute && remoteServers.supportsCapability(serverId, HOST_MEMBER_UPDATE_CAPABILITY)) {
       return runCauseEffect(
-        remoteServers.request(serverId, memberRoute, decodeHostUpdateStatus, { method: "POST", body: {} }),
+        remoteServers.request(
+          serverId,
+          detailed ? HOST_UPDATE_STATUS_V2_ROUTES.member : memberRoute,
+          decodeHostUpdateStatus,
+          { method: "POST", body: {} },
+        ),
       );
     }
     if (!remoteServers.supportsCapability(serverId, HOST_UPDATE_CAPABILITY))
       throw new Error(sourceText("error.team.hostUpdateUnsupported"));
-    return runCauseEffect(remoteServers.request(serverId, route, decodeHostUpdateStatus, { method: "POST", body }));
+    return runCauseEffect(
+      remoteServers.request(serverId, detailed ? HOST_UPDATE_STATUS_V2_ROUTES.admin : route, decodeHostUpdateStatus, {
+        method: "POST",
+        body,
+      }),
+    );
   }
   function remoteEarlyAccess(serverId: string, route: string, body: { earlyAccess?: boolean }) {
     if (!remoteServers.supportsCapability(serverId, HOST_UPDATE_EARLY_ACCESS_CAPABILITY))
@@ -477,7 +480,7 @@ export function hostAdminIpcHandlers({
     if (!remoteServers.supportsCapability(serverId, REMOTE_CHAT_CONTENT_CAPABILITY)) {
       if (!predatesRemoteChatContent(remoteServers.list().find((server) => server.id === serverId)))
         throw new Error(sourceText("error.remote.hostConnectionOffline"));
-      return Promise.resolve(hostRemoteChatContent({ enabled: true }));
+      return Promise.resolve({ enabled: true });
     }
     return runCauseEffect(
       remoteServers.request(serverId, route, decodeHostRemoteChatContent, { method: "POST", body }),
@@ -519,13 +522,13 @@ export function hostAdminIpcHandlers({
     if (!remoteServers.supportsCapability(serverId, BACKGROUND_COMPACTION_CAPABILITY))
       throw new Error(sourceText("error.team.backgroundCompactionUnsupported"));
     return runCauseEffect(
-      remoteServers.request(serverId, route, decodeBackgroundCompactionResponse, { method: "POST", body }),
+      remoteServers.request(serverId, route, decodeBackgroundCompactionSetting, { method: "POST", body }),
     );
   }
   function remoteAppStudio(serverId: string, route: string, body: { enabled?: boolean }) {
     if (!remoteServers.supportsCapability(serverId, APP_STUDIO_SETTING_CAPABILITY))
       throw new Error(sourceText("error.team.appStudioUnsupported"));
-    return runCauseEffect(remoteServers.request(serverId, route, decodeAppStudioResponse, { method: "POST", body }));
+    return runCauseEffect(remoteServers.request(serverId, route, decodeAppStudioSetting, { method: "POST", body }));
   }
   function remotePromptSuggestions(serverId: string, route: string, body: { enabled?: boolean }) {
     if (!remoteServers.supportsCapability(serverId, PROMPT_SUGGESTION_CAPABILITY))
@@ -543,15 +546,13 @@ export function hostAdminIpcHandlers({
     if (!remoteServers.supportsCapability(serverId, MEDIA_APPROVAL_CREDITS_CAPABILITY))
       throw new Error(sourceText("error.team.mediaApprovalCreditsUnsupported"));
     return runCauseEffect(
-      remoteServers.request(serverId, route, decodeMediaApprovalCreditsResponse, { method: "POST", body }),
+      remoteServers.request(serverId, route, decodeMediaApprovalCreditsSetting, { method: "POST", body }),
     );
   }
   function remoteGoogleAppsUsage(serverId: string, route: string, body: Partial<GoogleAppsLimitUpdate>) {
     if (!remoteServers.supportsCapability(serverId, GOOGLE_APPS_USAGE_CAPABILITY))
       throw new Error(sourceText("error.team.googleAppsUsageUnsupported"));
-    return runCauseEffect(
-      remoteServers.request(serverId, route, decodeGoogleAppsUsageResponse, { method: "POST", body }),
-    );
+    return runCauseEffect(remoteServers.request(serverId, route, decodeGoogleAppsUsage, { method: "POST", body }));
   }
   async function remoteClaudeCompactionSize(
     serverId: string,
@@ -730,7 +731,7 @@ export function hostAdminIpcHandlers({
         local: localUpdate,
         remote: (serverId) => remoteEarlyAccess(serverId, HOST_UPDATE_EARLY_ACCESS_ROUTES.read, {}),
       }),
-      setUpdateEarlyAccess: scopedHandler(parseEarlyAccessEnabled, {
+      setUpdateEarlyAccess: scopedHandler(booleanPayload("Early access setting is required."), {
         local: localUpdate,
         remote: (earlyAccess, serverId) =>
           remoteEarlyAccess(serverId, HOST_UPDATE_EARLY_ACCESS_ROUTES.set, { earlyAccess }),
@@ -870,19 +871,19 @@ export function hostAdminIpcHandlers({
         remote: (mode, serverId) => remoteSkillLearning(serverId, SKILL_LEARNING_ROUTES.update, { mode }),
       }),
       getBrowsingMemory: scopedQueryHandler({
-        local: () => hostBrowsingMemory(browsingMemory.get()),
+        local: () => browsingMemory.get(),
         remote: (serverId) => remoteBrowsingMemory(serverId, BROWSING_MEMORY_ROUTES.settings, {}),
       }),
-      setBrowsingMemory: scopedHandler(parseBrowsingMemoryEnabled, {
-        local: async (enabled) => hostBrowsingMemory(await runCauseEffect(browsingMemory.set({ enabled }))),
+      setBrowsingMemory: scopedHandler(booleanPayload("Browsing memory setting is required."), {
+        local: (enabled) => runCauseEffect(browsingMemory.set({ enabled })),
         remote: (enabled, serverId) => remoteBrowsingMemory(serverId, BROWSING_MEMORY_ROUTES.update, { enabled }),
       }),
       getRemoteChatContent: scopedQueryHandler({
-        local: () => hostRemoteChatContent(remoteChatContent.get()),
+        local: () => remoteChatContent.get(),
         remote: (serverId) => remoteChatContentRequest(serverId, REMOTE_CHAT_CONTENT_ROUTES.settings, {}),
       }),
-      setRemoteChatContent: scopedHandler(parseRemoteChatContentEnabled, {
-        local: async (enabled) => hostRemoteChatContent(await runCauseEffect(remoteChatContent.set({ enabled }))),
+      setRemoteChatContent: scopedHandler(booleanPayload(sourceText("error.team.remoteChatContentRequired")), {
+        local: (enabled) => runCauseEffect(remoteChatContent.set({ enabled })),
         remote: (enabled, serverId) => {
           if (!remoteServers.supportsCapability(serverId, REMOTE_CHAT_CONTENT_CAPABILITY))
             throw new Error(sourceText("error.team.remoteChatContentUnsupported"));
@@ -913,7 +914,7 @@ export function hostAdminIpcHandlers({
         local: () => claudeUserSetup.get(),
         remote: (serverId) => remoteClaudeUserSetup(serverId, CLAUDE_USER_SETUP_ROUTES.settings, {}),
       }),
-      setClaudeUserSetup: scopedHandler(parseClaudeUserSetup, {
+      setClaudeUserSetup: scopedHandler(booleanPayload("Invalid Claude setup setting."), {
         local: (enabled) => runCauseEffect(claudeUserSetup.set(enabled)),
         remote: (enabled, serverId) => remoteClaudeUserSetup(serverId, CLAUDE_USER_SETUP_ROUTES.update, { enabled }),
       }),
@@ -921,7 +922,7 @@ export function hostAdminIpcHandlers({
         local: () => cacheExpiryCompaction.get(),
         remote: (serverId) => remoteCacheExpiryCompaction(serverId, CACHE_EXPIRY_COMPACTION_ROUTES.settings, {}),
       }),
-      setCacheExpiryCompaction: scopedHandler(parseCacheExpiryCompaction, {
+      setCacheExpiryCompaction: scopedHandler(booleanPayload("Invalid cache expiry compaction setting."), {
         local: (enabled) => runCauseEffect(cacheExpiryCompaction.set(enabled)),
         remote: (enabled, serverId) =>
           remoteCacheExpiryCompaction(serverId, CACHE_EXPIRY_COMPACTION_ROUTES.update, { enabled }),
@@ -930,7 +931,7 @@ export function hostAdminIpcHandlers({
         local: () => backgroundCompaction.get(),
         remote: (serverId) => remoteBackgroundCompaction(serverId, BACKGROUND_COMPACTION_ROUTES.settings, {}),
       }),
-      setBackgroundCompaction: scopedHandler(parseBackgroundCompaction, {
+      setBackgroundCompaction: scopedHandler(booleanPayload("Invalid background compaction setting."), {
         local: (enabled) => runCauseEffect(backgroundCompaction.set(enabled)),
         remote: (enabled, serverId) =>
           remoteBackgroundCompaction(serverId, BACKGROUND_COMPACTION_ROUTES.update, { enabled }),
@@ -939,7 +940,7 @@ export function hostAdminIpcHandlers({
         local: () => appStudio.get(),
         remote: (serverId) => remoteAppStudio(serverId, APP_STUDIO_SETTING_ROUTES.settings, {}),
       }),
-      setAppStudio: scopedHandler(parseAppStudio, {
+      setAppStudio: scopedHandler(booleanPayload("Invalid App Studio setting."), {
         local: (enabled) => runCauseEffect(appStudio.set(enabled)),
         remote: (enabled, serverId) => remoteAppStudio(serverId, APP_STUDIO_SETTING_ROUTES.update, { enabled }),
       }),
@@ -947,7 +948,7 @@ export function hostAdminIpcHandlers({
         local: () => promptSuggestions.get(),
         remote: (serverId) => remotePromptSuggestions(serverId, PROMPT_SUGGESTION_ROUTES.settings, {}),
       }),
-      setPromptSuggestions: scopedHandler(parsePromptSuggestions, {
+      setPromptSuggestions: scopedHandler(booleanPayload("Invalid prompt suggestions setting."), {
         local: (enabled) => runCauseEffect(promptSuggestions.set(enabled)),
         remote: (enabled, serverId) => remotePromptSuggestions(serverId, PROMPT_SUGGESTION_ROUTES.update, { enabled }),
       }),
@@ -1056,31 +1057,6 @@ function wireIdentity(input: UpdateHostIdentityInput) {
   };
 }
 
-function parseClaudeUserSetup(value: unknown): boolean {
-  if (typeof value !== "boolean") throw new Error("Invalid Claude setup setting.");
-  return value;
-}
-
-function parseCacheExpiryCompaction(value: unknown): boolean {
-  if (typeof value !== "boolean") throw new Error("Invalid cache expiry compaction setting.");
-  return value;
-}
-
-function parseBackgroundCompaction(value: unknown): boolean {
-  if (typeof value !== "boolean") throw new Error("Invalid background compaction setting.");
-  return value;
-}
-
-function parseAppStudio(value: unknown): boolean {
-  if (typeof value !== "boolean") throw new Error("Invalid App Studio setting.");
-  return value;
-}
-
-function parsePromptSuggestions(value: unknown): boolean {
-  if (typeof value !== "boolean") throw new Error("Invalid prompt suggestions setting.");
-  return value;
-}
-
 function parseMediaApprovalCredits(value: unknown): MediaApprovalCreditsUpdate {
   const update = parseMediaApprovalCreditsUpdate(value);
   if (!update) throw new Error("Invalid media approval credits.");
@@ -1139,21 +1115,6 @@ function parseMemoryReviewCount(value: unknown): number {
 
 function parseSkillLearningText(value: unknown): string {
   if (typeof value !== "string" || !value || value.length > 32) throw new Error("Skill learning mode is required.");
-  return value;
-}
-
-function parseRemoteChatContentEnabled(value: unknown): boolean {
-  if (typeof value !== "boolean") throw new Error(sourceText("error.team.remoteChatContentRequired"));
-  return value;
-}
-
-function parseEarlyAccessEnabled(value: unknown): boolean {
-  if (typeof value !== "boolean") throw new Error("Early access setting is required.");
-  return value;
-}
-
-function parseBrowsingMemoryEnabled(value: unknown): boolean {
-  if (typeof value !== "boolean") throw new Error("Browsing memory setting is required.");
   return value;
 }
 

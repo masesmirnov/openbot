@@ -3,6 +3,8 @@ import { createOpenBotLogger } from "@openbot/logging";
 import { Cause, Deferred, Effect } from "effect";
 import type { AgentClient } from "../agent-client";
 import { isRecord } from "../protocol";
+import { rememberNewestEntry } from "../remember-newest";
+import { scriptsOf, usesOnlyScripts, type WritingScripts } from "./writing-scripts";
 
 const logger = createOpenBotLogger("prompt-suggestions");
 
@@ -23,7 +25,7 @@ interface OpenOffer {
   agentId: string;
   publicThreadId: string;
   turnId: string;
-  chatScripts: readonly RegExp[] | null;
+  chatScripts: WritingScripts | null;
 }
 
 interface PromptSuggestionsOptions {
@@ -32,46 +34,12 @@ interface PromptSuggestionsOptions {
   mask(text: string): string;
 }
 
-function remember<T>(entries: Map<string, T>, key: string, value: T): void {
-  entries.delete(key);
-  entries.set(key, value);
-  while (entries.size > MAX_OPEN_OFFERS) {
-    const oldest = entries.keys().next().value;
-    if (oldest === undefined) return;
-    entries.delete(oldest);
-  }
-}
-
 function decodeSampleText(value: unknown): string | null {
   return isRecord(value) && typeof value.text === "string" ? value.text : null;
 }
 
 const HAS_WORD_CHARACTER = /[\p{L}\p{N}]/u;
 const HAS_LETTER = /\p{L}/u;
-const SCRIPT_GROUPS = [
-  /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u,
-  /\p{Script=Hangul}/u,
-  /\p{Script=Cyrillic}/u,
-  /\p{Script=Greek}/u,
-  /\p{Script=Arabic}/u,
-  /\p{Script=Hebrew}/u,
-  /\p{Script=Armenian}/u,
-  /\p{Script=Georgian}/u,
-  /\p{Script=Devanagari}/u,
-  /\p{Script=Bengali}/u,
-  /\p{Script=Gurmukhi}/u,
-  /\p{Script=Gujarati}/u,
-  /\p{Script=Tamil}/u,
-  /\p{Script=Telugu}/u,
-  /\p{Script=Kannada}/u,
-  /\p{Script=Malayalam}/u,
-  /\p{Script=Sinhala}/u,
-  /\p{Script=Thai}/u,
-  /\p{Script=Lao}/u,
-  /\p{Script=Khmer}/u,
-  /\p{Script=Myanmar}/u,
-  /\p{Script=Ethiopic}/u,
-];
 
 export function recentUserText(
   messages: readonly Pick<ConversationMessage, "author" | "source" | "itemType" | "text">[],
@@ -83,14 +51,12 @@ export function recentUserText(
     .join("\n");
 }
 
-function chatScriptsOf(userText: string): readonly RegExp[] | null {
-  return HAS_LETTER.test(userText) ? SCRIPT_GROUPS.filter((script) => script.test(userText)) : null;
+function chatScriptsOf(userText: string): WritingScripts | null {
+  return HAS_LETTER.test(userText) ? scriptsOf(userText) : null;
 }
 
-function fitsChatScripts(suggestion: string, chatScripts: readonly RegExp[] | null): boolean {
-  return (
-    chatScripts === null || SCRIPT_GROUPS.every((script) => !script.test(suggestion) || chatScripts.includes(script))
-  );
+function fitsChatScripts(suggestion: string, chatScripts: WritingScripts | null): boolean {
+  return chatScripts === null || usesOnlyScripts(suggestion, chatScripts);
 }
 
 function codexSample(client: AgentClient, threadId: string, turnId: string) {
@@ -110,10 +76,6 @@ export class PromptSuggestions {
 
   constructor(options: PromptSuggestionsOptions) {
     this.#options = options;
-  }
-
-  enabled(): boolean {
-    return this.#options.enabled();
   }
 
   withdraw(threadId: string, turnId?: string): void {
@@ -138,7 +100,7 @@ export class PromptSuggestions {
     const early = this.#early.get(threadId);
     this.#early.delete(threadId);
     if (!this.#options.enabled()) return false;
-    remember(this.#offers, threadId, { ...offer, chatScripts: chatScriptsOf(userText) });
+    rememberNewestEntry(this.#offers, threadId, { ...offer, chatScripts: chatScriptsOf(userText) }, MAX_OPEN_OFFERS);
     if (early?.turnId === offer.turnId) this.received(threadId, early.turnId, early.text);
     return true;
   }
@@ -146,7 +108,7 @@ export class PromptSuggestions {
   received(threadId: string, turnId: string, text: string): void {
     const offer = this.#offers.get(threadId);
     if (!offer) {
-      remember(this.#early, threadId, { turnId, text });
+      rememberNewestEntry(this.#early, threadId, { turnId, text }, MAX_OPEN_OFFERS);
       return;
     }
     if (offer.turnId !== turnId) return;

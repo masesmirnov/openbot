@@ -283,9 +283,15 @@ export const messages = {
   "mobile.agent.record.lateMonthDay": "เดือนที่ไม่มีวันที่ {day} จะถูกข้าม",
   "mobile.agent.record.cronHint":
     "ห้าช่อง: นาที ชั่วโมง วันของเดือน เดือน และวันในสัปดาห์ ตัวอย่างเช่น 0 9 * * 1-5 จะเรียกใช้เวลา 9:00 ในวันธรรมดา",
-  "mobile.agent.record.intervalMinutes": "ทุก {amount} นาที",
-  "mobile.agent.record.intervalHours": "ทุก {amount} ชั่วโมง",
-  "mobile.agent.record.intervalDays": "ทุก {amount} วัน",
+  "mobile.agent.record.intervalMinutes": {
+    other: "ทุก {count} นาที",
+  },
+  "mobile.agent.record.intervalHours": {
+    other: "ทุก {count} ชั่วโมง",
+  },
+  "mobile.agent.record.intervalDays": {
+    other: "ทุก {count} วัน",
+  },
   "mobile.agent.record.intervalFirstRun": "ทำงานครั้งแรก {start}",
   "mobile.agent.record.intervalStarted": "เริ่มเมื่อ {start}",
   "mobile.agent.record.problem.invalidDate": "เดือนนี้ไม่มีวันที่นี้",
@@ -383,7 +389,7 @@ export const messages = {
   "mobile.agent.access.full": "เข้าถึงเต็มรูปแบบ",
   "mobile.agent.access.autoApproveLocked": "โหมด Turbo เปิดอยู่สำหรับโฮสต์นี้ เอเจนต์ทุกตัวจึงอนุมัติอัตโนมัติ",
   "mobile.agent.access.workspaceNote": "เอเจนต์ทำงานในเวิร์กสเปซของตนและโฟลเดอร์ที่แชร์บนโฮสต์",
-  "mobile.agent.access.askNote": "เอเจนต์จะถามคุณก่อนใช้เครื่องมือของ OpenBot หรือเผยแพร่เว็บไซต์ และเมื่อผู้ให้บริการขอการอนุมัติ",
+  "mobile.agent.access.askNote": "เอเจนต์จะถามคุณก่อนทำสิ่งสำคัญ เช่น เผยแพร่เว็บไซต์ และเมื่อผู้ให้บริการขอการอนุมัติ",
   "mobile.agent.access.fullNote": "เอเจนต์ทำงานโดยไม่ถาม ยกเว้นคำถามที่ต้องการให้คุณตอบ",
   "mobile.agent.access.fullTitle": "ให้เอเจนต์นี้เข้าถึงเต็มรูปแบบไหม",
   "mobile.agent.access.askTitle": "ให้เอเจนต์นี้ทำงานนอกเวิร์กสเปซไหม",
@@ -578,7 +584,9 @@ export const messages = {
   "mobile.agent.usage.tokenCount": "{tokens} โทเค็น",
   "mobile.agent.usage.noDailyCost": "ไม่มีค่าใช้จ่ายรายวันโดยประมาณในช่วงนี้",
   "mobile.agent.usage.noDailyTokens": "ไม่มีการใช้โทเค็นรายวันในช่วงนี้",
-  "mobile.agent.usage.selectedDay": "{date} · {tokens} โทเค็น · {cost} · {sessions} เซสชัน",
+  "mobile.agent.usage.selectedDay": {
+    other: "{date} · {tokens} โทเค็น · {cost} · {sessions} เซสชัน",
+  },
   "mobile.agent.usage.selectDay": "เลือกวันเพื่อดูยอดรวม",
   "mobile.agent.usage.tryOtherRange": "ลองช่วงวันที่อื่นเพื่อดูกิจกรรมก่อนหน้า",
   "mobile.agent.usage.activity": "กิจกรรม",
@@ -800,7 +808,7 @@ export const messages = {
   "mobile.agent.deleteHistory.footer": "ข้อความของแชทนี้จะหายไป และเอเจนต์จะลืมข้อความเหล่านั้น การตั้งค่าของเอเจนต์ยังคงเดิม",
   "mobile.agent.deleteHistory.confirmTitle": "ลบประวัติแชทกับ {name} ไหม",
   "mobile.agent.deleteHistory.confirmBody":
-    "ข้อความและไฟล์ทั้งหมดของแชทนี้จะถูกนำออกจาก OpenBot และเอเจนต์จะลืมข้อมูลเหล่านั้น เลิกทำไม่ได้ เธรดย่อย คำสั่ง โมเดล เครื่องมือ ความจำ เวิร์กสเปซ และเบราว์เซอร์ไม่เปลี่ยนแปลง",
+    "ข้อความและไฟล์ทั้งหมดของแชทนี้จะถูกนำออกจาก OpenBot และเอเจนต์จะลืมข้อมูลเหล่านั้น เลิกทำไม่ได้ เธรดย่อย คำสั่ง โมเดล เครื่องมือ ความจำ เวิร์กสเปซ และเบราว์เซอร์ไม่เปลี่ยนแปลง OpenBot จะลบประวัติที่ผู้ให้บริการ CLI เก็บไว้ด้วย บางส่วนอาจยังอยู่: Codex จะเก็บแชทไว้ในคลังเท่านั้น ผู้ให้บริการบางรายลบประวัติของตนไม่ได้ และเซิร์ฟเวอร์เวอร์ชันเก่าจะยังเก็บประวัตินี้ไว้",
   "mobile.agent.deleteHistory.confirm": "ลบประวัติ",
   "mobile.agent.deleteHistory.failed": "ลบประวัติไม่สำเร็จ",
   "mobile.agent.deleteHistory.failedBody": "โฮสต์ลบประวัติไม่สำเร็จ",

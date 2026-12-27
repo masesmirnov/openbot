@@ -40,6 +40,11 @@ const LABELED_FAILURE = "N/A: the API returned 503.";
 const REFUSED_FAILURE = "N/A. The API returned 503.";
 const REPEATED_FAILURE = "The API returned 503.";
 const THEN = " THEN ";
+const GIVE_ANSWER = "GIVE-ANSWER";
+const ANSWER_SUMMARY = "Selected 50 posts.";
+const LIMIT_MARK = "REACH-USAGE-LIMIT";
+const READ_MARK = "READ-TOOL";
+const LIMITED_MODEL = "gpt-6.3-astra";
 
 const FAKE_CODEX = `#!/usr/bin/env node
 const { appendFileSync } = require("node:fs");
@@ -64,9 +69,12 @@ const finish = (threadId, turnId, text) => {
   write({ method: "item/completed", params: { threadId, turnId, item } });
   write({ method: "turn/completed", params: { threadId, turn: { id: turnId, status: "completed" } } });
 };
+const answerCall = (turnId, status) => ({ type: "dynamicToolCall", id: "answer-" + turnId, namespace: "openbot", tool: "workflow_answer", arguments: {}, status });
 const callTool = (threadId, turnId, [reason, ...reasons]) => {
   const id = "tool-" + turnId + "-" + reasons.length;
-  waiting.set(id, { threadId, turnId, reasons });
+  const givesAnswer = reason === ${JSON.stringify(GIVE_ANSWER)};
+  waiting.set(id, { threadId, turnId, reasons, givesAnswer });
+  if (givesAnswer) write({ method: "item/started", params: { threadId, turnId, item: answerCall(turnId, "inProgress") } });
   write({
     id,
     method: "item/tool/call",
@@ -76,9 +84,21 @@ const callTool = (threadId, turnId, [reason, ...reasons]) => {
       callId: "call-" + id,
       namespace: "openbot",
       tool: "tool_call",
-      arguments: { name: "openbot.routine_report_failure", arguments: { reason } },
+      arguments: givesAnswer
+        ? { name: "openbot.workflow_answer", arguments: { answer: { summary: ${JSON.stringify(ANSWER_SUMMARY)} } } }
+        : { name: "openbot.routine_report_failure", arguments: { reason } },
     },
   });
+};
+const readTool = (threadId, turnId, tool, args) => {
+  const id = "read-" + turnId;
+  waiting.set(id, { threadId, turnId, reasons: [], givesAnswer: false });
+  write({ id, method: "item/tool/call", params: { threadId, turnId, callId: id, namespace: "openbot", tool: "tool_call", arguments: { name: "openbot." + tool, arguments: args } } });
+};
+const reachLimit = (threadId, turnId) => {
+  const error = { message: "You've hit your usage limit. Try again later.", codexErrorInfo: "usageLimitExceeded", additionalDetails: null };
+  write({ method: "error", params: { threadId, turnId, error, willRetry: false } });
+  write({ method: "turn/completed", params: { threadId, turn: { id: turnId, status: "failed", error } } });
 };
 const answer = (message) => {
   const params = message.params || {};
@@ -86,7 +106,7 @@ const answer = (message) => {
     case "initialize": return write({ id: message.id, result: {} });
     case "account/read": return write({ id: message.id, result: { account: { type: "chatgpt", email: "codex@example.com" } } });
     case "account/rateLimits/read": return write({ id: message.id, result: { rateLimits: { limitId: "codex", primary: null, secondary: null }, rateLimitsByLimitId: null } });
-    case "model/list": return write({ id: message.id, result: { data: [{ model: "gpt-6-luna", displayName: "GPT-6 Luna" }] } });
+    case "model/list": return write({ id: message.id, result: { data: [{ model: "gpt-6-luna", displayName: "GPT-6 Luna" }, { model: ${JSON.stringify(LIMITED_MODEL)}, displayName: "GPT-6.3 Astra" }] } });
     case "plugin/list": return write({ id: message.id, result: { marketplaces: [] } });
     case "config/read": return write({ id: message.id, result: config });
     case "config/batchWrite": return write({ id: message.id, result: {} });
@@ -101,6 +121,9 @@ const answer = (message) => {
       const text = (params.input || []).map((item) => item.text || "").join("\\n");
       write({ id: message.id, result: { turn: { id: turnId, status: "inProgress", items: [] } } });
       write({ method: "turn/started", params: { threadId: params.threadId, turn: { id: turnId } } });
+      const read = [...text.matchAll(/READ-TOOL (\\S+) (\\{.*?\\})/g)].at(-1);
+      if (read) return readTool(params.threadId, turnId, read[1], JSON.parse(read[2]));
+      if (text.includes(${JSON.stringify(LIMIT_MARK)})) return reachLimit(params.threadId, turnId);
       const match = text.includes(${JSON.stringify(CALL_MARK)}) ? [...text.matchAll(/<<REASON([\\s\\S]*?)REASON>>/g)].at(-1) : null;
       if (!match) return setTimeout(() => finish(params.threadId, turnId, "Done."), 20);
       return callTool(params.threadId, turnId, match[1].split(${JSON.stringify(THEN)}));
@@ -127,6 +150,11 @@ process.stdin.on("data", (chunk) => {
         const turn = waiting.get(message.id);
         waiting.delete(message.id);
         log({ turnId: turn.turnId, result: message.result ?? null, error: message.error ?? null });
+        if (turn.givesAnswer) {
+          const { threadId, turnId } = turn;
+          write({ method: "item/completed", params: { threadId, turnId, item: { ...answerCall(turnId, "completed"), success: message.result?.success } } });
+          return write({ method: "turn/completed", params: { threadId, turn: { id: turnId, status: "completed" } } });
+        }
         if (turn.reasons.length > 0) callTool(turn.threadId, turn.turnId, turn.reasons);
         else finish(turn.threadId, turn.turnId, ${JSON.stringify(ANSWER)});
       }
@@ -221,14 +249,14 @@ const agents = new AgentService({
   },
 });
 
-const graphOf = (agentId: string, reason: string): WorkflowGraph => ({
+const graphOf = (agentId: string, reason: string, answer?: string): WorkflowGraph => ({
   nodes: [
     { id: "prompt", kind: "prompt", at: { x: 0, y: 0 }, fields: { text: "Select the posts of today." } },
     {
       id: "select",
       kind: "agent",
       at: { x: 300, y: 0 },
-      fields: { agentId, task: `${CALL_MARK} <<REASON${reason}REASON>>` },
+      fields: { agentId, task: `${CALL_MARK} <<REASON${reason}REASON>>`, ...(answer ? { answer } : {}) },
     },
     { id: "next", kind: "agent", at: { x: 600, y: 0 }, fields: { agentId, task: "Write the summary." } },
   ],
@@ -239,7 +267,7 @@ const graphOf = (agentId: string, reason: string): WorkflowGraph => ({
   strokes: [],
 });
 
-async function runWorkflow(name: string, agentId: string, reason: string) {
+async function runWorkflow(name: string, agentId: string, reason: string, answer?: string) {
   assert.ok(workflows);
   const handle = workflows;
   const before = toolLogs().length;
@@ -248,7 +276,7 @@ async function runWorkflow(name: string, agentId: string, reason: string) {
     handle.saveGraph({
       workflowId: created.summary.id,
       baseRevision: created.revision,
-      graph: graphOf(agentId, reason),
+      graph: graphOf(agentId, reason, answer),
     }),
   );
   assert.ok(saved.ok, name);
@@ -287,6 +315,7 @@ try {
         const found = mailbox.getDelivery(deliveryId)?.delivery;
         return found ? { status: found.status, turnId: found.turnId, error: found.error } : null;
       },
+      queuedWait: (deliveryId) => agents.queuedWait(deliveryId),
       turnAnswer: (agentId, turnId) =>
         latestTurnAnswer(store.database.readTurnAssistantMessages(agentId, turnId), turnId)?.text ?? null,
       sendHandoff: (input) => agents.enqueueRoutineHandoff(input),
@@ -329,7 +358,7 @@ try {
   pass("The next step runs", quiet.next?.status === "done", JSON.stringify(quiet.next));
   pass("The run succeeds", quiet.detail.run.status === "done", JSON.stringify(quiet.detail.run));
 
-  const real = await runWorkflow("real failure", agent.id, REAL_FAILURE);
+  const real = await runWorkflow("real failure", agent.id, `${REAL_FAILURE}${THEN}${REAL_FAILURE}`);
   pass(
     "A real failure that starts with 'None of' is accepted",
     real.call.success === true && real.call.text.includes("failed"),
@@ -342,7 +371,7 @@ try {
   );
   pass("The next step is skipped", real.next?.status === "skipped", JSON.stringify(real.next));
 
-  const labeled = await runWorkflow("labeled failure", agent.id, LABELED_FAILURE);
+  const labeled = await runWorkflow("labeled failure", agent.id, `${LABELED_FAILURE}${THEN}${LABELED_FAILURE}`);
   pass(
     "A real failure that starts with 'N/A:' is accepted",
     labeled.call.success === true && labeled.select?.status === "failed" && labeled.select.error === LABELED_FAILURE,
@@ -359,6 +388,107 @@ try {
     "The second report in the same turn fails the step",
     repeated.select?.status === "failed" && repeated.select.error === REPEATED_FAILURE,
     JSON.stringify(repeated.select),
+  );
+
+  const withdrawn = await runWorkflow("withdrawn failure", agent.id, REAL_FAILURE);
+  pass(
+    "A step that answers after one failure report ends done (#39228)",
+    withdrawn.call.text.includes("not-failed-yet") &&
+      withdrawn.select?.status === "done" &&
+      withdrawn.next?.status === "done",
+    JSON.stringify({ call: withdrawn.call, select: withdrawn.select, next: withdrawn.next }),
+  );
+
+  const answered = await runWorkflow(
+    "answered with the tool",
+    agent.id,
+    `${REAL_FAILURE}${THEN}${GIVE_ANSWER}`,
+    "summary: text",
+  );
+  pass(
+    "A step that gives its answer with workflow_answer after one failure report ends done (#39228)",
+    answered.select?.status === "done" && answered.select.output?.includes(ANSWER_SUMMARY) === true,
+    JSON.stringify(answered.select),
+  );
+
+  const limited = await runCauseEffect(
+    agents.createAgent({
+      name: "Limited",
+      description: "Limited reaches its usage limit.",
+      avatarSeed: "limited",
+      avatarHue: null,
+      initialMessage: "Hello.",
+    }),
+  );
+  await waitFor("the first chat turn of the second agent to end", async () =>
+    agents
+      .listQueue(limited.id)
+      .deliveries.every((delivery) => !["queued", "starting", "running"].includes(delivery.status)),
+  );
+  await runCauseEffect(agents.updateAgent({ agentId: agent.id, provider: "codex", model: "gpt-6-luna" }));
+  await runCauseEffect(agents.updateAgent({ agentId: limited.id, provider: "codex", model: LIMITED_MODEL }));
+  const held = await runCauseEffect(workflows.create({ title: "Held step" }));
+  const heldGraph = await runCauseEffect(
+    workflows.saveGraph({
+      workflowId: held.summary.id,
+      baseRevision: held.revision,
+      graph: {
+        nodes: [
+          {
+            id: "select",
+            kind: "agent",
+            at: { x: 0, y: 0 },
+            fields: { agentId: limited.id, task: LIMIT_MARK, runIn: "thread" },
+          },
+        ],
+        edges: [],
+        strokes: [],
+      },
+    }),
+  );
+  assert.ok(heldGraph.ok);
+  const { run: heldRun } = await runCauseEffect(
+    workflows.startRun({ workflowId: held.summary.id, requestId: crypto.randomUUID() }),
+  );
+  await waitFor("the limit to hold the thread", async () =>
+    agents.listTasks(limited.id).tasks.some((task) => task.hold === "usage-limit"),
+  );
+  const readTool = async (tool: string, args: Record<string, string>) => {
+    const before = toolLogs().length;
+    await runCauseEffect(
+      agents.sendMessage({ agentId: agent.id, text: `${READ_MARK} ${tool} ${JSON.stringify(args)}` }),
+    );
+    const entry = await waitFor(`the answer of ${tool}`, async () => toolLogs()[before]);
+    return JSON.parse(entry.result?.contentItems[0]?.text ?? "null");
+  };
+  const { agents: rows } = await readTool("list_agents", {});
+  const row = rows.find(({ id }: { id: string }) => id === limited.id);
+  pass(
+    "An agent with a waiting thread message is queued with the reason, not ready (#41972)",
+    row?.status === "queued" &&
+      row.queuedMessages === 0 &&
+      row.queuedThreadMessages === 1 &&
+      row.queuedBecause === "usage-limit",
+    JSON.stringify(row),
+  );
+  const { steps: heldSteps } = await readTool("read_workflow_runs", {
+    workflowId: held.summary.id,
+    runId: heldRun.id,
+  });
+  pass(
+    "The queued step gives the same reason and tells the agent not to run it again (#41972)",
+    heldSteps[0]?.status === "running" &&
+      heldSteps[0].waitsInAgentQueue === true &&
+      heldSteps[0].queuedBecause === "usage-limit" &&
+      heldSteps[0].note.includes("do not run it again"),
+    JSON.stringify(heldSteps),
+  );
+  const { agents: freeRows } = await readTool("list_agents", {});
+  const freeRow = freeRows.find(({ id }: { id: string }) => id === agent.id);
+  pass(
+    "An agent with no waiting thread message has no thread count",
+    freeRow !== undefined && !("queuedThreadMessages" in freeRow) && !("queuedBecause" in freeRow),
+    JSON.stringify(freeRow),
   );
 
   report.passed = true;

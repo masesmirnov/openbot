@@ -79,6 +79,7 @@ export interface AcpConfigurationOptions {
   modelNotOffered?: ((error: RequestError) => boolean) | undefined;
   loadingRefusalMs?: number | undefined;
   listedModelRefused?: ((error: RequestError) => boolean) | undefined;
+  modelRefusalMayEnd?: ((error: RequestError) => boolean) | undefined;
   confirmsUnlistedModel?: ((model: string) => boolean) | undefined;
   modelConfigId?: string | undefined;
   configSetUnsaved?: ((error: RequestError) => boolean) | undefined;
@@ -251,7 +252,6 @@ export class AcpConfiguration {
               value: UNLISTED_MODEL_ID,
             }),
           Math.min(deadline, Date.now() + MODEL_REASONING_PROBE_TIMEOUT_MS),
-          "session/set_config_option",
         ).pipe(
           Effect.andThen(this.#releaseProbeInBackground(connection, probe.sessionId)),
           Effect.andThen(this.#openProbe(connection, deadline)),
@@ -264,15 +264,13 @@ export class AcpConfiguration {
     this: AcpConfiguration,
     request: () => Promise<T>,
     until: number,
-    method: string,
   ): Effect.fn.Return<T | null, ProviderClientOperationError> {
     const remaining = until - Date.now();
     if (remaining <= 0) return null;
     return yield* providerCall(request).pipe(
       Effect.timeoutOrElse({
         duration: remaining,
-        orElse: () =>
-          Effect.fail(providerFailure(new TimeoutError(`${this.options.label()} request timed out: ${method}`))),
+        orElse: () => Effect.succeed(null),
       }),
       Effect.catch(() => Effect.succeed(null)),
     );
@@ -293,8 +291,7 @@ export class AcpConfiguration {
     const listed = availableModels(probe).length > 0 && !grouped;
     const withoutEfforts =
       !!option && listed && !this.options.processWideModel && listsModelsWithoutEfforts(probe, option);
-    if (this.options.skipsModelEfforts || !option || (listed && !withoutEfforts))
-      return yield* providerSync(() => models);
+    if (this.options.skipsModelEfforts || !option || (listed && !withoutEfforts)) return models;
     const opening = grouped ? (listedCurrentModel(probe) ?? option.currentValue) : option.currentValue;
     const sweepEnd = Math.min(Date.now() + MODEL_REASONING_PROBE_BUDGET_MS, deadline - MODEL_REASONING_CLEANUP_MS);
     const startedAt = performance.now();
@@ -310,7 +307,6 @@ export class AcpConfiguration {
       const response = yield* this.#requestBeforeEffect(
         () => this.#learnModelEfforts(connection, probe.sessionId, option.id, model.id),
         Math.min(sweepEnd, Date.now() + MODEL_REASONING_PROBE_TIMEOUT_MS),
-        "session/set_config_option",
       );
       if (response) {
         selected = model.id;
@@ -337,7 +333,6 @@ export class AcpConfiguration {
             value: opening,
           }),
         Math.min(Date.now() + MODEL_REASONING_CLEANUP_MS, deadline),
-        "session/set_config_option",
       );
     }
     this.#processModel = null;
@@ -349,7 +344,7 @@ export class AcpConfiguration {
       pending: probed.filter((model) => model.reasoningEffortsPending).length,
       durationMs: Math.round(performance.now() - startedAt),
     });
-    return yield* providerSync(() => probed);
+    return probed;
   });
 
   learnSessionEfforts(thread: AcpConfigurationState): void {
@@ -529,7 +524,7 @@ export class AcpConfiguration {
           failure.cause instanceof RequestError &&
           ((notListed && this.options.modelNotOffered?.(failure.cause)) ||
             (category === "model" && this.options.listedModelRefused?.(failure.cause)))
-            ? this.#modelNotOffered(value, models)
+            ? this.#modelNotOffered(value, models, this.options.modelRefusalMayEnd?.(failure.cause))
             : Effect.fail(failure),
         ),
       );
@@ -621,14 +616,18 @@ export class AcpConfiguration {
     });
   }
 
-  #modelNotOffered(model: string, models: readonly AcpModel[]): Effect.Effect<never, ProviderClientOperationError> {
+  #modelNotOffered(
+    model: string,
+    models: readonly AcpModel[],
+    temporary = false,
+  ): Effect.Effect<never, ProviderClientOperationError> {
     return Effect.suspend(() => {
       logger.warn("An agent session does not offer the model of the turn.", {
         provider: this.options.provider,
         model,
       });
       const name = models.find((candidate) => candidate.id === model)?.name ?? model;
-      return Effect.fail(providerFailure(new ProviderModelNotOfferedError(this.options.label(), name)));
+      return Effect.fail(providerFailure(new ProviderModelNotOfferedError(this.options.label(), name, temporary)));
     });
   }
 
@@ -1003,6 +1002,10 @@ function availableModels(response: SessionSetupResponse): Array<{
 
 function selectValues(option: Extract<SessionConfigOption, { type: "select" }>) {
   return option.options.flatMap((entry) => ("options" in entry ? entry.options : [entry]));
+}
+
+export function sessionListsModel(options: readonly SessionConfigOption[], model: string): boolean {
+  return options.some((option) => option.category === "model" && listsValue(options, option.id, model));
 }
 
 function listsValue(options: readonly SessionConfigOption[], configId: string, value: string): boolean {

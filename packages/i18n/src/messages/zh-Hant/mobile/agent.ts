@@ -292,9 +292,15 @@ export const messages = {
   "mobile.agent.record.month": "月",
   "mobile.agent.record.lateMonthDay": "沒有 {day} 日的月份會被跳過。",
   "mobile.agent.record.cronHint": "五個欄位：分鐘、小時、日、月和星期。例如，0 9 * * 1-5 表示工作日 9:00 執行。",
-  "mobile.agent.record.intervalMinutes": "間隔 {amount} 分鐘",
-  "mobile.agent.record.intervalHours": "間隔 {amount} 小時",
-  "mobile.agent.record.intervalDays": "間隔 {amount} 天",
+  "mobile.agent.record.intervalMinutes": {
+    other: "間隔 {count} 分鐘",
+  },
+  "mobile.agent.record.intervalHours": {
+    other: "間隔 {count} 小時",
+  },
+  "mobile.agent.record.intervalDays": {
+    other: "間隔 {count} 天",
+  },
   "mobile.agent.record.intervalFirstRun": "首次執行：{start}",
   "mobile.agent.record.intervalStarted": "開始於：{start}",
   "mobile.agent.record.problem.invalidDate": "這個月沒有這一天。",
@@ -393,7 +399,7 @@ export const messages = {
   "mobile.agent.access.full": "完全訪問",
   "mobile.agent.access.autoApproveLocked": "此主機已開啟極速模式，所以所有智慧體都會自動批准。",
   "mobile.agent.access.workspaceNote": "智慧體在其工作區和主機上的共享資料夾中工作。",
-  "mobile.agent.access.askNote": "智慧體在使用 OpenBot 工具或發布網站前，以及其供應商請求批准時，會先詢問你。",
+  "mobile.agent.access.askNote": "智慧體在執行發布網站等敏感操作前，以及其供應商請求批准時，會先詢問你。",
   "mobile.agent.access.fullNote": "智慧體無需詢問就會執行操作，但會向你提出的問題除外。",
   "mobile.agent.access.fullTitle": "授予此智慧體完全存取權限？",
   "mobile.agent.access.askTitle": "允許此智慧體在工作區之外工作？",
@@ -592,7 +598,9 @@ export const messages = {
   "mobile.agent.usage.tokenCount": "{tokens} token",
   "mobile.agent.usage.noDailyCost": "此範圍內沒有每日費用估算。",
   "mobile.agent.usage.noDailyTokens": "此範圍內沒有記錄到每日 token 用量。",
-  "mobile.agent.usage.selectedDay": "{date} · {tokens} token · 花費 {cost} · {sessions} 次會話",
+  "mobile.agent.usage.selectedDay": {
+    other: "{date} · {tokens} token · 花費 {cost} · {sessions} 次會話",
+  },
   "mobile.agent.usage.selectDay": "選擇某一天以檢視其總計。",
   "mobile.agent.usage.tryOtherRange": "試試其他日期範圍，檢視更早的活動。",
   "mobile.agent.usage.activity": "動態",
@@ -817,7 +825,7 @@ export const messages = {
   "mobile.agent.deleteHistory.footer": "此對話的訊息會被刪除，智慧體也會忘記它們。設定保持不變。",
   "mobile.agent.deleteHistory.confirmTitle": "刪除與 {name} 的對話歷史記錄？",
   "mobile.agent.deleteHistory.confirmBody":
-    "此對話的所有訊息和檔案都會從 OpenBot 中刪除，智慧體也會忘記它們。此操作無法撤銷。側邊執行緒、指令、模型、工具、記憶、工作區和瀏覽器不會改變。",
+    "此對話的所有訊息和檔案都會從 OpenBot 中刪除，智慧體也會忘記它們。此操作無法撤銷。側邊執行緒、指令、模型、工具、記憶、工作區和瀏覽器不會改變。OpenBot 還會刪除 CLI 供應商儲存的歷史記錄。部分記錄可能仍會保留：Codex 只會歸檔其聊天，部分供應商無法刪除其記錄，舊版本的伺服器會保留這些記錄。",
   "mobile.agent.deleteHistory.confirm": "刪除歷史記錄",
   "mobile.agent.deleteHistory.failed": "無法刪除歷史記錄",
   "mobile.agent.deleteHistory.failedBody": "主機無法刪除歷史記錄。",

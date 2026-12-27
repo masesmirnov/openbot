@@ -12,6 +12,7 @@ import type {
 } from "@openbot/contracts/ipc";
 import { accountRestartsServer } from "@openbot/ui/features/servers/ServerActionItems";
 import { currentText } from "@openbot/ui/text";
+import type { UserErrorDetails } from "@openbot/user-errors";
 import { createEffect, createMemo, createSignal, flush, onCleanup } from "solid-js";
 import { desktopAnalytics } from "../../analytics";
 import { createSimpleContext } from "../../simple-context";
@@ -53,7 +54,7 @@ const ServerSettings = createSimpleContext({
     const [serverSettingsMembers, setServerSettingsMembers] = createSignal<TeamPresenceMember[]>([]);
     const [serverSettingsInvites, setServerSettingsInvites] = createSignal<TeamInviteSummary[]>([]);
     const [serverSettingsLoading, setServerSettingsLoading] = createSignal(false);
-    const [serverSettingsError, setServerSettingsError] = createSignal<string | null>(null);
+    const [serverSettingsError, setServerSettingsError] = createSignal<UserErrorDetails | null>(null);
     let serverSettingsRequest = 0;
     let serverSettingsRestoreTarget: HTMLElement | null = null;
 
@@ -108,13 +109,13 @@ const ServerSettings = createSimpleContext({
       const showLoadError = (error: unknown): undefined => {
         if (request !== serverSettingsRequest || serverSettingsTargetId() !== serverId) return;
         const text = currentText();
-        setServerSettingsError(text.errorMessage(error, text.t("server.settings.loadFailed")));
+        setServerSettingsError(text.errorDetails(error, text.t("server.settings.loadFailed")));
         setServerSettingsLoading(false);
       };
       try {
         let server = servers().find((item) => item.id === serverId);
         if (!server) throw new Error(currentText().t("server.settings.unavailable"));
-        let identityError: string | null = null;
+        let identityError: UserErrorDetails | null = null;
         if (server.kind === "remote") {
           try {
             const refreshed = await serversPort().servers.refreshIdentity(serverId);
@@ -122,7 +123,7 @@ const ServerSettings = createSimpleContext({
             server = refreshed;
           } catch (error) {
             const text = currentText();
-            identityError = text.errorMessage(error, text.t("server.settings.identityRefreshFailed"));
+            identityError = text.errorDetails(error, text.t("server.settings.identityRefreshFailed"));
           }
         }
         const canManage = server.kind === "local" ? hostStatus().configured : serverRoleCanAdminister(server);
@@ -207,11 +208,10 @@ const ServerSettings = createSimpleContext({
       }
     }
 
-    async function saveServerAppearance(appearance: ServerAppearance | null): Promise<void> {
-      const server = serverSettingsTarget();
+    async function saveServerAppearance(appearance: ServerAppearance | null, serverId: string): Promise<void> {
+      const server = servers().find((item) => item.id === serverId);
       if (!serverCanAdminister(server, "host-appearance-v1"))
         throw new Error(currentText().t("error.team.hostIdentityUnsupported"));
-      const serverId = server.id;
       const previous = server.appearance;
       const patch = (value: ServerAppearance | null | undefined) =>
         setServers((current) =>
@@ -233,10 +233,6 @@ const ServerSettings = createSimpleContext({
         throw error;
       }
       setServers(await serversPort().servers.list());
-    }
-
-    async function recheckScreenRecording(): Promise<void> {
-      setHostStatus(await serversPort().host.recheckScreenRecording());
     }
 
     async function rotateHostKey(): Promise<void> {
@@ -273,7 +269,10 @@ const ServerSettings = createSimpleContext({
         if (published && !hostStatus().configured)
           setHostStatus(await serversPort().host.configure({ serverName: generatedServerName(signedInAccount()) }));
         const status = published ? await serversPort().host.start() : await serversPort().host.stop();
-        if (published && status.phase !== "online") throw new Error("publish_failed");
+        if (published && status.phase !== "online") {
+          const message = status.phase === "error" ? status.message?.trim() : null;
+          throw new Error(message || currentText().t("error.host.publishFailed"));
+        }
         analytics.track("team_action", { action, result: "succeeded", server_kind: "local" });
         operationSucceeded = true;
         setHostStatus(status);
@@ -300,7 +299,6 @@ const ServerSettings = createSimpleContext({
       const server = serverSettingsTarget();
       if (!server) throw new Error(currentText().t("server.settings.unavailable"));
       const analytics = desktopAnalytics.scope();
-      let operationSucceeded = false;
       try {
         const invite = await serverAdminPort(server).createInvite(input);
         analytics.track("team_action", {
@@ -310,20 +308,17 @@ const ServerSettings = createSimpleContext({
           role: input.role,
           email_bound: Boolean(input.email),
         });
-        operationSucceeded = true;
         await refreshServerSettings(server.id);
         return invite;
       } catch (error) {
-        if (!operationSucceeded) {
-          analytics.track("team_action", {
-            action: "invite_created",
-            result: "failed",
-            server_kind: server.kind,
-            role: input.role,
-            email_bound: Boolean(input.email),
-            failure_code: "invite_create_failed",
-          });
-        }
+        analytics.track("team_action", {
+          action: "invite_created",
+          result: "failed",
+          server_kind: server.kind,
+          role: input.role,
+          email_bound: Boolean(input.email),
+          failure_code: "invite_create_failed",
+        });
         throw error;
       }
     }
@@ -458,7 +453,6 @@ const ServerSettings = createSimpleContext({
       refreshServerSettings,
       saveServerIdentity,
       saveServerAppearance,
-      recheckScreenRecording,
       rotateHostKey,
       startNewServer,
       setServerPublished,
@@ -478,7 +472,6 @@ const ServerSettings = createSimpleContext({
       requestRestartServer: (serverId: string, trigger: HTMLElement | null) => setRestartRequest({ serverId, trigger }),
       cancelRestartServer: () => setRestartRequest(null),
       restartConfirmedServer,
-      serverSettingsTargetId,
     };
   },
 });

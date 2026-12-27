@@ -178,7 +178,7 @@ export const messages = {
   "agentSettings.runtime.fullAccessNote":
     "Der Agent läuft von seinem Arbeitsbereich und dem gemeinsamen Ordner aus mit vollem Computerzugriff.",
   "agentSettings.runtime.askNote":
-    "Er fragt dich, bevor er ein OpenBot-Tool nutzt oder eine Website veröffentlicht, und wenn sein Anbieter eine Freigabe anfordert.",
+    "Er fragt dich vor heiklen Aktionen, zum Beispiel bevor er eine Website veröffentlicht, und wenn sein Anbieter eine Freigabe anfordert.",
   "agentSettings.runtime.fullNote": "Er handelt ohne Rückfrage, außer bei Fragen, die er dir stellt.",
   "agentSettings.access.workspace": "Nur Arbeitsbereich",
   "agentSettings.access.ask": "Erst fragen",
@@ -211,7 +211,7 @@ export const messages = {
   "agentSettings.deleteHistory.button": "Löschen",
   "agentSettings.deleteHistory.confirmTitle": "Chatverlauf mit {name} löschen?",
   "agentSettings.deleteHistory.confirmDescription":
-    "Alle Nachrichten und Dateien dieses Chats werden aus OpenBot gelöscht, und der Agent vergisst sie. Das lässt sich nicht rückgängig machen. Nebenthreads, Anweisungen, Modell, Tools, Erinnerungen, Arbeitsbereich und Browser ändern sich nicht.",
+    "Alle Nachrichten und Dateien dieses Chats werden aus OpenBot gelöscht, und der Agent vergisst sie. Das lässt sich nicht rückgängig machen. Nebenthreads, Anweisungen, Modell, Tools, Erinnerungen, Arbeitsbereich und Browser ändern sich nicht. OpenBot löscht auch den Verlauf beim CLI-Anbieter. Ein Teil kann bleiben: Codex archiviert seine Chats nur, manche Anbieter können ihren Verlauf nicht löschen, und ein Server mit einer älteren Version behält ihn.",
   "agentSettings.deleteHistory.confirm": "Verlauf löschen",
   "agentSettings.deleteHistory.failed": "Der Verlauf konnte nicht gelöscht werden.",
   "agentSettings.deleteAgent.title": "Agenten löschen",

@@ -1,3 +1,4 @@
+import { fileReferenceBadge, fileReferenceTone } from "@openbot/brand/file-reference";
 import { canPreviewAttachment } from "@openbot/contracts/ipc";
 import type { AppTextKey } from "@openbot/i18n";
 import {
@@ -33,7 +34,6 @@ import { useText } from "@openbot/ui/text";
 import { Dynamic, type JSX } from "@solidjs/web";
 import { createMemo, createSignal, createStore, For, Show } from "solid-js";
 import { fileBadge } from "../conversation/AttachmentCards";
-import { attachmentReferenceBadge, attachmentReferenceTone } from "../conversation/AttachmentReference";
 import {
   createTransferRate,
   type FileTransferProgress,
@@ -48,7 +48,6 @@ import {
   type FileQuery,
   type FileSort,
   type FileTypeFilter,
-  fileCountLabel,
   fileDayLabel,
   fileTypeCounts,
   groupFilesByDay,
@@ -61,7 +60,6 @@ export interface FileListProps {
   label: string;
   files: readonly StoredFileRow[];
   agents?: readonly AgentProfile[] | undefined;
-  showConversation?: boolean;
   compact?: boolean;
   groupByDay?: boolean;
   groupHeadingLevel?: 3 | 4;
@@ -130,7 +128,7 @@ export function FileList(props: FileListProps) {
       pictureUrl={props.pictureUrl}
       transfer={props.transfer?.(file)}
       opensFiles={props.opensFiles !== false}
-      showConversation={props.showConversation !== false && !props.compact}
+      showConversation={!props.compact}
       canDelete={props.canDelete === true && file.deletable}
       selection={props.selection}
       dateLabel={
@@ -213,7 +211,7 @@ export function FileList(props: FileListProps) {
         <Show when={visible().length > 0} fallback={<FileNoMatches filtered={filtered()} onClear={clearFilters} />}>
           <Show when={!props.query}>
             <p class="file-list-summary" aria-live="polite">
-              {fileCountLabel(visible().length, t)} ·{" "}
+              {t("files.count", { count: visible().length })} ·{" "}
               {format.fileSize(visible().reduce((sum, file) => sum + file.size, 0))}
             </p>
           </Show>
@@ -546,21 +544,25 @@ function FileRowTransfer(props: { transfer: FileTransferProgress }) {
   );
 }
 
+export function FileBadge(props: { file: StoredFileRow; class?: string; status?: StoredFileRow["status"] }) {
+  return (
+    <span
+      class={["files-file-visual", props.class]}
+      data-file-tone={fileReferenceTone(props.file.name)}
+      data-status={props.status}
+      aria-hidden="true"
+    >
+      {fileReferenceBadge(props.file.name) ?? fileBadge(props.file)}
+    </span>
+  );
+}
+
 function FileVisual(props: { file: StoredFileRow; pictureUrl: ((file: StoredFileRow) => string | null) | undefined }) {
   const source = () => (props.pictureUrl ? props.pictureUrl(props.file) : props.file.previewUrl);
   return (
     <Show
       when={props.file.previewKind === "image" && props.file.previewUrl && props.file.status === "available"}
-      fallback={
-        <span
-          class="files-file-visual"
-          data-file-tone={attachmentReferenceTone(props.file.name)}
-          data-status={props.file.status}
-          aria-hidden="true"
-        >
-          {attachmentReferenceBadge(props.file.name) ?? fileBadge(props.file)}
-        </span>
-      }
+      fallback={<FileBadge file={props.file} status={props.file.status} />}
     >
       <span class="files-file-visual files-file-thumbnail" aria-hidden="true">
         <img src={source() ?? ""} alt="" loading="lazy" decoding="async" />

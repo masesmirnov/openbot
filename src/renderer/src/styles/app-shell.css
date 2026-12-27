@@ -1095,13 +1095,7 @@ textarea {
   text-overflow: ellipsis;
 }
 
-.sidebar-server-name > .sidebar-server-name-chevron {
-  width: var(--openbot-icon-sm);
-  height: var(--openbot-icon-sm);
-  flex: 0 0 auto;
-  color: var(--openbot-text-muted);
-}
-
+.sidebar-server-name > .sidebar-server-name-chevron,
 .sidebar-server-name > .sidebar-server-name-sleep {
   width: var(--openbot-icon-sm);
   height: var(--openbot-icon-sm);
@@ -1540,11 +1534,7 @@ textarea {
   outline-offset: 1px;
 }
 
-.sidebar-marketplace-button > svg {
-  width: var(--openbot-icon-md);
-  height: var(--openbot-icon-md);
-}
-
+.sidebar-marketplace-button > svg,
 .sidebar-history-button > svg {
   width: var(--openbot-icon-md);
   height: var(--openbot-icon-md);
@@ -2212,13 +2202,7 @@ textarea {
   color: var(--openbot-text-secondary);
 }
 
-.agent-row.sidebar-agent-drag-preview {
-  --agent-avatar-outline: var(--openbot-bg-surface-raised);
-
-  background: var(--openbot-bg-surface-raised);
-  transition: none;
-}
-
+.agent-row.sidebar-agent-drag-preview,
 .agent-row.sidebar-person-drag-preview {
   --agent-avatar-outline: var(--openbot-bg-surface-raised);
 
@@ -2712,13 +2696,6 @@ textarea {
   overflow-y: auto;
 }
 
-@keyframes agent-context-in {
-  from {
-    opacity: 0;
-    transform: scale(0.96) translateY(-3px);
-  }
-}
-
 .agent-avatar {
   display: grid;
   width: 32px;
@@ -2738,7 +2715,7 @@ textarea {
   width: 128%;
   height: 128%;
   overflow: visible;
-  translate: var(--agent-avatar-optical-offset-x, 0) var(--agent-avatar-optical-offset, 0);
+  translate: 0 var(--agent-avatar-optical-offset, 0);
   pointer-events: none;
 }
 
@@ -2971,11 +2948,7 @@ textarea {
   margin-inline: calc(var(--openbot-space-1) * -1);
 }
 
-.sidebar:not(.sidebar-compact) .sidebar-section-body .agent-row {
-  width: 100%;
-  margin-inline: 0;
-}
-
+.sidebar:not(.sidebar-compact) .sidebar-section-body .agent-row,
 .sidebar:not(.sidebar-compact) .sidebar-waiting-group .agent-row {
   width: 100%;
   margin-inline: 0;
@@ -3517,4 +3490,23 @@ textarea {
   color: var(--openbot-text-muted);
   font-size: var(--openbot-text-sm);
   line-height: var(--openbot-leading-sm);
+}
+
+.late-page-failed {
+  height: 100%;
+  color: var(--openbot-text-primary);
+  pointer-events: auto;
+}
+
+.late-page-failed-hint {
+  max-width: 360px;
+  margin: 0;
+  color: var(--openbot-text-muted);
+  font-size: var(--openbot-text-sm);
+}
+
+.late-page-failed-actions {
+  display: flex;
+  gap: var(--openbot-space-2);
+  margin-block-start: var(--openbot-space-2);
 }

@@ -19,7 +19,7 @@ import {
   mediaRatioValue,
 } from "./media-generation-frame";
 import { mediaCrossOrigin } from "./media-origin";
-import { rememberedMediaSize, rememberMediaSize } from "./media-size-memory";
+import { copySizeKey, rememberedMediaSize, rememberMediaSize } from "./media-size-memory";
 import { type LoadOriginalImage, PictureMenu } from "./PictureMenu";
 import { createSteadyImageUrl } from "./steady-image-url";
 
@@ -27,9 +27,8 @@ const TILE_WIDTH = 420;
 const FITTED_TILE_MIN = 88;
 const COPY_MAX_STRETCH = 1.1;
 
-export type ImageGenerationStatus = MediaGenerationStatus;
 export interface ImageGenerationProps {
-  status: ImageGenerationStatus;
+  status: MediaGenerationStatus;
   presentation?: "generated" | "attachment";
   prompt?: string | undefined;
   resolution?: string;
@@ -283,8 +282,4 @@ function fitTile(size: { width: number; height: number }): { width: number; heig
     width: Math.max(FITTED_TILE_MIN, size.width * scale),
     height: Math.max(FITTED_TILE_MIN, size.height * scale),
   };
-}
-
-function copySizeKey(attachmentId: string): string {
-  return `${attachmentId}#copy`;
 }

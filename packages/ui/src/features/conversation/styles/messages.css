@@ -260,6 +260,7 @@
 
 .message-shell > .agent-steps-panel {
   flex: 0 0 100%;
+  scroll-margin-block: var(--openbot-space-4);
 }
 
 @media (hover: none), (pointer: coarse) {
@@ -624,10 +625,6 @@
 .ui-bubble-reactions.message-reaction-anchor:has(> .message-reaction-pill:only-child) > .message-reaction-pill {
   width: var(--openbot-icon-lg);
   border-radius: var(--openbot-radius-pill);
-}
-
-.message-reaction-anchor .ui-bubble-reaction-overflow {
-  padding-inline-end: 6px;
 }
 
 .message-reaction-pill:hover {

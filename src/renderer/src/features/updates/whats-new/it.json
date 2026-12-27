@@ -1,5 +1,147 @@
 [
   {
+    "version": "0.96.8",
+    "date": "2026-12-27",
+    "notices": ["Aggiorna alla versione 0.96.8 il server a cui ti sei unito per usare le correzioni del server."],
+    "groups": [
+      {
+        "type": "changed",
+        "items": [
+          "Le lunghe risposte degli agenti usano meno CPU mentre arrivano. OpenBot scrive anche meno dati sul disco."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "OpenBot non si arresta più quando un agente chiude una scheda del browser che ha avuto un arresto anomalo. Prima, questo poteva interrompere il lavoro in tutte le chat attive.",
+          "Un agente Gemini passa al suo modello di riserva quando raggiunge un limite di utilizzo dopo un comando in background. Il modello di riserva continua la stessa richiesta.",
+          "“Elimina cronologia” elimina anche la copia della chat che OpenCode, Claude Code o Pi conservano. Se hai proseguito la chat nell’app del provider, viene eliminata anche lì.",
+          "Gli agenti ora vedono perché un passaggio del workflow è in attesa. Prima, un agente poteva avviare di nuovo lo stesso lavoro."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.96.7",
+    "date": "2026-12-26",
+    "notices": ["Aggiorna alla versione 0.96.7 il server a cui ti sei unito per usare le correzioni del server."],
+    "groups": [
+      {
+        "type": "fixed",
+        "items": [
+          "Gli agenti possono di nuovo leggere i PDF. La versione 0.96.6 non riusciva a leggere nessun PDF.",
+          "Le celle dei fogli di calcolo e App Studio funzionano di nuovo. Puoi modificare le celle, tornare a una versione precedente di un’app e aprire un modello iniziale di App Studio.",
+          "Un nuovo thread in un canale di un server a cui ti sei unito si apre di nuovo. Il tuo primo messaggio viene inviato.",
+          "ChatGPT e Gemini tornano da soli dopo un lungo guasto di rete. OpenBot riprova ogni 5 minuti.",
+          "Gli agenti conservano l’intera conversazione quando un aggiornamento porta una nuova versione di Bun. Gli agenti ChatGPT e Kimi continuano comunque da una cronologia breve.",
+          "Una dettatura che si interrompe da sola ora riproduce un suono e mostra il motivo."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.96.6",
+    "date": "2026-12-26",
+    "notices": [
+      "Aggiorna alla versione 0.96.6 il server a cui ti sei unito per usare le nuove funzioni del server e le correzioni."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Gli script locali possono vedere cosa fa ogni agente. Il comando “openbot-cli list --json” mostra se un agente è pronto, al lavoro, in coda o in attesa di una persona."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Ogni server ora riceve 50.000 chiamate gratuite al mese per Gmail, Google Calendar e Google Drive. Prima ne riceveva 5.000.",
+          "La visualizzazione del computer di un server a cui ti sei unito si apre più in fretta. Il vantaggio è più evidente con una connessione lenta."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Un agente Claude non resta più su “Al lavoro” dopo aver finito. Riceve i tuoi messaggi successivi.",
+          "Il testo non inviato torna dopo un arresto anomalo o una chiusura forzata. Si possono perdere al massimo gli ultimi uno o due secondi.",
+          "I modelli che hai disattivato restano disattivati quando il file con le tue scelte è danneggiato. OpenBot usa le scelte dell’ultimo avvio normale.",
+          "Una password digitata con “Save to Vault” attivo viene salvata anche se OpenBot non riesce a completare il modulo.",
+          "L’app desktop si riconnette da sola a un server a cui ti sei unito quando il server smette di rispondere.",
+          "Gli agenti OpenRouter, DeepSeek e Inception continuano a funzionare dopo che OpenBot aggiorna Pi."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.96.5",
+    "date": "2026-12-25",
+    "notices": [
+      "Aggiorna alla versione 0.96.5 il server a cui ti sei unito per usare le nuove funzioni del server e le correzioni."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Collega un’app su un altro computer o nel cloud a un server che ha effettuato l’accesso a OpenBot. Crea una connessione MCP access e scegli dove viene eseguita l’app."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "La chat mostra quando un agente esegue più strumenti nello stesso momento. L’elenco dei passaggi ha una riga per ogni passaggio.",
+          "I passaggi espansi di una risposta terminata ora appaiono sopra la risposta. Prima apparivano sotto."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Dopo un aggiornamento, i provider non restano più su “Verifica” a causa di una cartella Gemini grande.",
+          "Le routine tornano a funzionare quando “Riavvia ora” non riesce a salvare prima i dati del browser. Ora l’aggiornamento viene installato anche in questo caso.",
+          "Un agente non può più modificare o eliminare per errore ogni riga di una tabella condivisa. OpenBot rifiuta la modifica e dice all’agente come correggerla.",
+          "Il browser integrato ti mantiene connesso a Discord e a siti simili. Prima a volte dovevi accedere di nuovo dopo aver chiuso OpenBot.",
+          "OpenBot su Linux conserva la vecchia AppImage quando un aggiornamento non riesce a installarsi. Prima OpenBot poteva scomparire dal computer.",
+          "Gli agenti che trasferisci su un nuovo computer mantengono il loro modello. Funziona anche quando colleghi il provider dopo l’importazione."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.96.4",
+    "date": "2026-12-25",
+    "notices": [
+      "Aggiorna alla versione 0.96.4 il server a cui ti sei unito per usare le nuove funzioni del server e le correzioni.",
+      "In un gruppo WhatsApp impostato su “Ogni messaggio”, anche i tuoi messaggi ora avviano i tuoi agenti e usano i turni degli agenti."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Scegli un modello e un impegno di ragionamento per un thread. Apri il menu dei modelli nel thread. “Come l’agente” torna al modello dell’agente.",
+          "Ricevi una notifica quando il lavoro di un canale si interrompe prima di finire. Apri il canale, poi seleziona “Continua” o affida l’attività a un altro agente.",
+          "Approva con un clic tutti i suggerimenti del CRM che vedi. Seleziona “Approva tutti” nel pannello Suggerimenti."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "I tuoi messaggi in una chat ora usano il tuo colore della chat. Per riavere il colore dell’agente, imposta “Colore della chat” su “Nessuno”.",
+          "La casella dei messaggi di un agente ha di nuovo un solo pulsante +. “Allega file” è il primo elemento del suo menu."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "OpenBot su un Mac non si blocca più quando “Leggi ad alta voce il testo selezionato” legge testo in OpenBot stesso.",
+          "OpenBot su Linux non si chiude più quando il desktop non riesce ad aprire la finestra dei file. Ora ti dice cosa installare.",
+          "Le routine tornano a funzionare quando “Riavvia ora” rileva che il file di aggiornamento manca. Prima restavano ferme finché non riavviavi OpenBot.",
+          "Una routine non si ferma più a metà del suo piano e poi risulta riuscita. L’agente ora continua con i passaggi aperti.",
+          "Un Mac con “Mantieni attivo il computer” abilitato resta attivo mentre OpenBot si riavvia per installare un aggiornamento.",
+          "Puoi aprire la stessa pagina del browser di un agente su due dispositivi allo stesso tempo."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.96.3",
     "date": "2026-12-24",
     "notices": [

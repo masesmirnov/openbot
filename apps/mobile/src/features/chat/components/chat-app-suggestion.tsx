@@ -12,7 +12,12 @@ import { appListings, CONNECTOR_TAGLINES, customListing } from "@/features/marke
 import { pluginConnectMethod, pluginInstalled } from "@/features/marketplace/model/plugin-connect";
 import { useMobilePlugins } from "@/features/marketplace/model/use-mobile-plugins";
 import { ConnectorLogo } from "@/features/servers/components/connector-logo";
-import { CONNECTOR_TITLE_KEYS, isMobileConnectorId, type MobileConnectorId } from "@/features/servers/model/connectors";
+import {
+  CONNECTOR_TITLE_KEYS,
+  isChatConnector,
+  isMobileConnectorId,
+  type MobileConnectorId,
+} from "@/features/servers/model/connectors";
 import { useConnectorRowState } from "@/features/servers/model/use-connector-rows";
 import { useMcpServerList, useMcpSignIns } from "@/features/servers/model/use-server-mcp";
 import { useMobileWorkspaceSelector } from "@/features/workspace/context/mobile-workspace-context";
@@ -23,6 +28,7 @@ import { Check } from "@/shared/ui/icons";
 
 const BUTTON_SHAPE = "rounded-[8px]";
 const ICON_SIZE = 44;
+export const SUGGESTION_FRAME = "w-full max-w-[92%] self-start";
 
 type SuggestionState = "available" | "pending" | "connected" | "notAllowed" | "unavailable";
 
@@ -155,7 +161,7 @@ function ConnectorSuggestion({
   const { t } = useText();
   const canManage = useMobileWorkspaceSelector((workspace) => workspace.canManageConnectors(serverId));
   const access = useServerAccess(serverId);
-  const rows = useConnectorRowState(serverId, connector === "whatsapp" ? "whatsapp" : null);
+  const rows = useConnectorRowState(serverId, isChatConnector(connector) ? connector : null);
   const row = rows.rows.find((item) => item.id === connector);
   const loading = rows.loading.includes(connector);
   const name = t(CONNECTOR_TITLE_KEYS[connector]);
@@ -172,8 +178,7 @@ function ConnectorSuggestion({
           ? "unavailable"
           : row.status === "connected"
             ? "connected"
-            : // `attention` needs a new sign-in, `paused` needs Resume, and `unknown` failed to read: the
-              "available";
+            : "available";
   return (
     <SuggestionCard
       messageId={messageId}
@@ -213,27 +218,8 @@ function SuggestionCard({
   const card = useChatCardSurface();
   const muted = useThemeColor("muted");
   const dismissed = useAppSuggestionDismissals((store) => store.ids.includes(messageId));
-  const frame = "w-full max-w-[92%] self-start";
 
-  if (dismissed && state !== "connected")
-    return (
-      <View className={`${frame} flex-row items-center gap-2 px-1`}>
-        <Typography type="body-xs" className="flex-1 text-text-secondary" accessibilityLiveRegion="polite">
-          {t("mobile.chat.appSuggestion.skipped", { name })}
-        </Typography>
-        <Button
-          size="sm"
-          variant="ghost"
-          className={BUTTON_SHAPE}
-          onPress={() => {
-            void haptics.selection();
-            dismissAppSuggestion(messageId, false);
-          }}
-        >
-          <Button.Label className="font-sans font-semibold">{t("mobile.chat.appSuggestion.undo")}</Button.Label>
-        </Button>
-      </View>
-    );
+  if (dismissed && state !== "connected") return <SkippedSuggestion messageId={messageId} name={name} />;
 
   const detail =
     state === "notAllowed"
@@ -243,7 +229,10 @@ function SuggestionCard({
         : tagline;
   const detailLines = unavailableText ? undefined : state === "available" || state === "pending" ? 1 : 2;
   return (
-    <View className={`${frame} flex-row items-center gap-3 rounded-[20px] ${card.fillClass} p-3`} style={card.style}>
+    <View
+      className={`${SUGGESTION_FRAME} flex-row items-center gap-3 rounded-[20px] ${card.fillClass} p-3`}
+      style={card.style}
+    >
       {icon}
       <View className="min-w-0 flex-1 gap-0.5">
         <Typography weight="medium" numberOfLines={1}>
@@ -262,18 +251,7 @@ function SuggestionCard({
         </View>
       ) : (
         <View className="flex-row items-center gap-2">
-          <Button
-            size="sm"
-            variant="tertiary"
-            className={BUTTON_SHAPE}
-            accessibilityLabel={t("mobile.chat.appSuggestion.skipNamed", { name })}
-            onPress={() => {
-              void haptics.selection();
-              dismissAppSuggestion(messageId, true);
-            }}
-          >
-            <Button.Label className="font-sans font-semibold">{t("mobile.chat.appSuggestion.skip")}</Button.Label>
-          </Button>
+          <SkipSuggestionButton messageId={messageId} name={name} />
           {state === "available" ? (
             <Button
               size="sm"
@@ -292,5 +270,45 @@ function SuggestionCard({
         </View>
       )}
     </View>
+  );
+}
+
+export function SkippedSuggestion({ messageId, name }: { messageId: string; name: string }) {
+  const { t } = useText();
+  return (
+    <View className={`${SUGGESTION_FRAME} flex-row items-center gap-2 px-1`}>
+      <Typography type="body-xs" className="flex-1 text-text-secondary" accessibilityLiveRegion="polite">
+        {t("mobile.chat.appSuggestion.skipped", { name })}
+      </Typography>
+      <Button
+        size="sm"
+        variant="ghost"
+        className={BUTTON_SHAPE}
+        onPress={() => {
+          void haptics.selection();
+          dismissAppSuggestion(messageId, false);
+        }}
+      >
+        <Button.Label className="font-sans font-semibold">{t("mobile.chat.appSuggestion.undo")}</Button.Label>
+      </Button>
+    </View>
+  );
+}
+
+export function SkipSuggestionButton({ messageId, name }: { messageId: string; name: string }) {
+  const { t } = useText();
+  return (
+    <Button
+      size="sm"
+      variant="tertiary"
+      className={BUTTON_SHAPE}
+      accessibilityLabel={t("mobile.chat.appSuggestion.skipNamed", { name })}
+      onPress={() => {
+        void haptics.selection();
+        dismissAppSuggestion(messageId, true);
+      }}
+    >
+      <Button.Label className="font-sans font-semibold">{t("mobile.chat.appSuggestion.skip")}</Button.Label>
+    </Button>
   );
 }

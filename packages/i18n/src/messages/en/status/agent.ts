@@ -6,6 +6,12 @@ export const messages = defineMessages("status.agent", {
   "status.agent.followUpsMeetingReason": "With {people}",
   "status.agent.mcpAppSignInPage":
     "{name} on ChatGPT asks you to sign in again. [Reconnect on ChatGPT]({url}), then choose Continue.",
+  "status.agent.mcpAppPermissionsPage":
+    "{name} on ChatGPT needs more permissions for this request. [Reconnect on ChatGPT]({url}), then choose Continue.",
+  "status.agent.mcpAppConnectPage":
+    "{name} is not connected on ChatGPT. [Connect on ChatGPT]({url}), then choose Continue.",
+  "status.agent.mcpAppStillRefused":
+    "ChatGPT still refuses {name} after the last try. {detail} If you already did this, choose Don't sign in.",
   "status.agent.mcpSignInPage": "{name} asks you to sign in on `{address}`. [Sign in]({url}), then choose Continue.",
   "status.agent.mcpSignInPageDoneDetail": "The agent tries the request again.",
   "status.agent.mcpSignInPageDecline": "Don't sign in",
@@ -48,9 +54,17 @@ export const messages = defineMessages("status.agent", {
   "status.agent.routineSkippedUsageLimit": "Skipped: usage limit reached",
   "status.agent.routineSkippedNotRunning": "Skipped: OpenBot was not running",
   "status.agent.modelSwitchedForError": "Provider error. Switched to {model}.",
+  "status.agent.modelSwitchedForErrorReason": "Switched to {model} after a provider error: {reason}",
+  "status.agent.modelSwitchCauseOutputLimit": "The model's reply was longer than its output limit three times.",
+  "status.agent.modelSwitchCauseContextFull":
+    "This chat filled the model's context window, so the model had no room left to answer.",
+  "status.agent.modelSwitchCauseStalled": "{provider} stopped responding.",
+  "status.agent.modelSwitchCauseConnectionLost": "{provider} lost its connection.",
   "status.agent.modelSwitchedForNoAnswer": "{previous} ended the turn with no answer. Switched to {model}.",
   "status.agent.modelSwitchedForSpentBalance":
     "{previous} has no credits left. Switched to {model}. To use it again, add credits and then select it.",
+  "status.agent.modelSwitchedForDisabledAccount":
+    "Google disabled this Google account for Gemini. Switched to {model}. To ask Google to enable the account again: {link}",
   "status.agent.modelSwitchedForNoLicense":
     "Google says that your account cannot use {previous}. Switched to {model}. To try it again, select it.",
   "status.agent.modelReturnedAfterError": "Switched back to {model} after the provider error.",
@@ -256,6 +270,7 @@ export const messages = defineMessages("status.agent", {
   "status.agent.browserActing": "Using the web page…",
   "status.agent.browserPaying": "Sending the payment…",
   "status.agent.browserReviewing": "Reviewing the web page…",
+  "status.agent.sharedComputerWaiting": "Waiting for {computer}. If it asks, allow the action there.",
   "status.agent.memoriesSearching": "Searching its memories…",
   "status.agent.chatsSearching": "Searching its past chats…",
   "status.agent.memoriesSearched": {
@@ -282,7 +297,12 @@ export const messages = defineMessages("status.agent", {
   "status.agent.agentCoordinating": "Coordinating with another agent…",
   "status.agent.agentResponseReviewing": "Reviewing the other agent’s response…",
   "status.agent.commandRunningUnnamed": "Running a command…",
+  "status.agent.stepsRunning": { one: "Running {count} step…", other: "Running {count} steps…" },
   "status.agent.toolStepWorking": "Working through the next tool-assisted step…",
+  "status.agent.toolsFinding": "Looking for the right tool…",
+  "status.agent.toolsReading": "Reading how to use the tools…",
+  "status.agent.toolUsing": "Using the tool “{tool}”…",
+  "status.agent.appToolUsing": "Using “{tool}” in {app}…",
   "status.agent.webSearching": "Searching the web for “{query}”…",
   "status.agent.urlFetching": "Visiting {host}…",
   "status.agent.fileReading": "Reading the file {name}…",
@@ -315,6 +335,7 @@ export const messages = defineMessages("status.agent", {
   "status.agent.vaultAdded": "Saved to Vault: {name}",
   "status.agent.vaultUpdated": "Changed in Vault: {name}",
   "status.agent.vaultDeleted": "Deleted from Vault: {name}",
+  "status.agent.vaultPasswordNotSaved": "Password not saved to Vault: {name}",
   "status.agent.vaultSave": "Save to Vault",
   "status.agent.apiKeyScope.label": "Save for",
   "status.agent.apiKeyScope.vault": "All agents (Vault)",
@@ -351,6 +372,17 @@ export const messages = defineMessages("status.agent", {
   "status.agent.planContinues": "The plan has open steps. The agent continues ({current} of {limit}).",
   "status.agent.planStopped": "The agent stopped with open steps in its plan. Send a message to continue.",
   "status.agent.turnStopped": "The agent stopped.",
+  "status.agent.turnStoppedVideo":
+    "The agent stopped, but the video that it started does not stop. It uses {credits} credits and shows in this chat when it is ready.",
+  "status.agent.turnStoppedImage":
+    "The agent stopped, but the image that it started does not stop. It uses {credits} credits and shows in this chat when it is ready.",
+  "status.agent.turnStoppedMedia":
+    "The agent stopped, but the {files} videos and images that it started do not stop. They use {credits} credits and show in this chat when they are ready.",
+  "status.agent.turnStoppedMediaNotMade":
+    "The agent stopped. A video or image that it started was not made and used no credits.",
+  "status.agent.turnStoppedMediaMissing":
+    "The agent stopped. OpenBot could not get a video or image that it started. {reason}",
+  "status.agent.turnStoppedMediaPart": "{detail} OpenBot did not get another video or image that it started.",
   "status.agent.restartStopped": "OpenBot restarted before the agent finished. Send a message to continue.",
   "status.agent.restartContinues": "OpenBot restarted before the agent finished. The agent continues.",
   "status.agent.continuationLimitReached":

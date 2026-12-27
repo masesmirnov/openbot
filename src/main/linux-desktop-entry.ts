@@ -13,7 +13,7 @@ import {
   utimes,
   writeFile,
 } from "node:fs/promises";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { promisify } from "node:util";
 import { createOpenBotLogger, toLogValue } from "@openbot/logging";
 import { Message, sessionBus } from "@particle/dbus-next";
@@ -38,21 +38,34 @@ const DESKTOP_TOOL_TIMEOUT_MS = 5_000;
 const ICON_CHANGE_SIGNAL_TIMEOUT = "2 seconds";
 const KDE_DESKTOP_ICON_GROUP = 0;
 const SCHEME_MIME_TYPE = "x-scheme-handler/openbot";
+const VERSION_IN_FILE_NAME = /\d+\.\d+\.\d+/u;
 const EXEC_CHARACTERS_THAT_NEED_QUOTES = /[\s"'\\><~|&;$*?#()`]/u;
 const execFileAsync = promisify(execFile);
 
-function linuxDesktopEntry(executablePath: string, icon: string, ownsWindow: boolean): string {
+interface ManagedAppImage {
+  path: string;
+  version: string;
+}
+
+function linuxDesktopEntry(
+  executablePath: string,
+  icon: string,
+  ownsWindow: boolean,
+  managedAppImage: ManagedAppImage | null = null,
+): string {
   return `${[
     "[Desktop Entry]",
     "Type=Application",
     "Name=OpenBot",
     "Comment=A local-first multi-agent desktop workspace.",
     `Exec=${execTarget(executablePath)} %U`,
+    ...(managedAppImage ? [`TryExec=${managedAppImage.path.replaceAll("\\", "\\\\")}`] : []),
     `Icon=${icon}`,
     "Terminal=false",
     STARTUP_NOTIFY_LINE,
     ...(ownsWindow ? ["Categories=Development;", `StartupWMClass=${WM_CLASS}`] : ["NoDisplay=true"]),
     `MimeType=${SCHEME_MIME_TYPE};`,
+    ...(managedAppImage ? [`X-AppImage-Version=${managedAppImage.version}`] : []),
   ].join("\n")}\n`;
 }
 
@@ -110,14 +123,18 @@ const otherLauncherStartsAppImage = Effect.fn("LinuxDesktopEntry.otherLauncherSt
   return matches.includes(true);
 });
 
-function runsGnomeShell(environment: NodeJS.ProcessEnv): boolean {
-  return (environment.XDG_CURRENT_DESKTOP ?? "").split(":").some((desktop) => desktop.trim().toUpperCase() === "GNOME");
+export type LinuxDesktopShell = "gnome" | "kde";
+
+export function linuxDesktopShell(environment: NodeJS.ProcessEnv): LinuxDesktopShell | null {
+  const desktops = (environment.XDG_CURRENT_DESKTOP ?? "").split(":").map((desktop) => desktop.trim().toUpperCase());
+  if (desktops.includes("GNOME")) return "gnome";
+  return desktops.includes("KDE") ? "kde" : null;
 }
 
 const gnomeFavoritesLeaveOutOurLauncher = Effect.fn("LinuxDesktopEntry.gnomeFavoritesLeaveOutOurLauncher")(function* (
   environment: NodeJS.ProcessEnv,
 ) {
-  if (!runsGnomeShell(environment)) return false;
+  if (linuxDesktopShell(environment) !== "gnome") return false;
   return yield* desktopEntryIO(() =>
     execFileAsync("gsettings", ["get", "org.gnome.shell", "favorite-apps"], {
       encoding: "utf8",
@@ -129,13 +146,12 @@ const gnomeFavoritesLeaveOutOurLauncher = Effect.fn("LinuxDesktopEntry.gnomeFavo
   );
 });
 
-const anotherLauncherShouldOwnWindow = Effect.fn("LinuxDesktopEntry.anotherLauncherShouldOwnWindow")(function* (
-  directory: string,
+const appImageForManagers = Effect.fn("LinuxDesktopEntry.appImageForManagers")(function* (
   appImagePath: string,
-  environment: NodeJS.ProcessEnv,
+  version: string,
 ) {
-  if (!(yield* otherLauncherStartsAppImage(directory, appImagePath))) return false;
-  return yield* gnomeFavoritesLeaveOutOurLauncher(environment);
+  const path = yield* resolvedPath(appImagePath);
+  return VERSION_IN_FILE_NAME.test(basename(path)) ? null : { path, version };
 });
 
 const installAppImageLauncher = Effect.fn("LinuxDesktopEntry.installAppImageLauncher")(function* (
@@ -163,7 +179,7 @@ interface DesktopEntryOptions {
   iconPath: string;
   isPackaged: boolean;
   executablePath: string;
-  homeDirectory?: string;
+  appVersion: string;
 }
 
 const anotherInstallOwnsEntry = Effect.fn("LinuxDesktopEntry.anotherInstallOwnsEntry")(function* (
@@ -242,9 +258,12 @@ export const installLinuxDesktopEntry = Effect.fn("LinuxDesktopEntry.install")(f
     return null;
   }
   const icon = yield* installThemeIcon(dataDirectory, options.iconPath);
-  const ownsWindow = !(yield* anotherLauncherShouldOwnWindow(directory, executablePath, options.environment));
+  const hasOtherLauncher = yield* otherLauncherStartsAppImage(directory, executablePath);
+  const ownsWindow = !(hasOtherLauncher && (yield* gnomeFavoritesLeaveOutOurLauncher(options.environment)));
   const launcher = appImagePath ? yield* installAppImageLauncher(dataDirectory, appImagePath) : executablePath;
-  const entry = linuxDesktopEntry(launcher, icon, ownsWindow);
+  const managedAppImage =
+    appImagePath && !hasOtherLauncher ? yield* appImageForManagers(appImagePath, options.appVersion) : null;
+  const entry = linuxDesktopEntry(launcher, icon, ownsWindow, managedAppImage);
   const result = yield* Effect.result(
     Effect.gen(function* () {
       if ((yield* readEntry(path)) === entry) return path;
@@ -272,7 +291,7 @@ export const installLinuxDesktopEntry = Effect.fn("LinuxDesktopEntry.install")(f
 const launcherIconGate = Semaphore.makeUnsafe(1);
 
 export function updateLinuxLauncherIcon(
-  options: Pick<DesktopEntryOptions, "environment" | "homeDirectory" | "iconPath">,
+  options: Pick<DesktopEntryOptions, "environment" | "iconPath">,
 ): Effect.Effect<void> {
   return launcherIconGate.withPermit(
     installThemeIcon(userDataDirectory(options), options.iconPath).pipe(Effect.asVoid),

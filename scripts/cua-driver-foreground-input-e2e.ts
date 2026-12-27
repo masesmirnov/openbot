@@ -84,19 +84,12 @@ function waitFor<T>(read: () => T | null, what: string): Promise<T> {
 
 class LineClient {
   readonly #socket: Socket;
-  #buffer = "";
   readonly #lines: string[] = [];
 
   constructor(path: string) {
     this.#socket = connect(path);
-    this.#socket.on("data", (chunk) => {
-      this.#buffer += chunk.toString("utf8");
-      let newline = this.#buffer.indexOf("\n");
-      while (newline >= 0) {
-        this.#lines.push(this.#buffer.slice(0, newline));
-        this.#buffer = this.#buffer.slice(newline + 1);
-        newline = this.#buffer.indexOf("\n");
-      }
+    onLines(this.#socket, (line) => {
+      this.#lines.push(line);
     });
   }
 
@@ -170,7 +163,7 @@ async function scriptsCase(
     hostBundleId: "run.openbot.foreground-input-e2e",
     platform: process.platform,
     drawsCursor: false,
-    actionTap: new CuaDriverActionTap(Date.now, undefined, null, true),
+    actionTap: new CuaDriverActionTap(Date.now, null, true),
     foregroundInput: true,
   });
   const client = new Client({ name: "foreground-input-e2e", version: "1.0.0" });
@@ -276,7 +269,7 @@ async function main(): Promise<void> {
   mkdirSync(OUT, { recursive: true });
   const work = await mkdtemp(join(tmpdir(), "openbot-foreground-e2e-"));
   const children: ChildProcess[] = [];
-  const tap = new CuaDriverActionTap(Date.now, undefined, null, true);
+  const tap = new CuaDriverActionTap(Date.now, null, true);
   const report: Report = {
     display: "",
     driver: DRIVER,
@@ -311,9 +304,14 @@ async function main(): Promise<void> {
     });
     children.push(probe);
     let typed = "";
+    let ready = false;
     onLines(probe.stdout, (line) => {
-      if (line.startsWith("TEXT ")) typed = JSON.parse(line.slice(5));
+      if (!line.startsWith("TEXT ")) return;
+      typed = JSON.parse(line.slice(5));
+      ready = true;
     });
+
+    await waitFor(() => ready || null, "the focused probe window");
 
     const driverSocket = join(work, "driver.sock");
     const tapSocket = join(work, "tap.sock");

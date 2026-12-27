@@ -124,8 +124,13 @@ export const messages = {
     "Nagrywanie zatrzymało się po osiągnięciu limitu 10 minut. Nagrana treść jest w wiadomości.",
   "composer.voice.microphoneStopped":
     "Mikrofon przestał działać. To, co zostało powiedziane do tej chwili, jest w wiadomości.",
+  "composer.voice.leftChat":
+    "Nagrywanie zatrzymało się, ponieważ dyktowana wiadomość nie jest już otwarta. Nagrana treść jest w tamtej wiadomości.",
+  "composer.voice.stopped.limit": "Nagrywanie zatrzymało się po osiągnięciu limitu 10 minut.",
+  "composer.voice.stopped.microphone": "Mikrofon przestał działać.",
+  "composer.voice.stopped.left": "Nagrywanie zatrzymało się, ponieważ dyktowana wiadomość nie jest już otwarta.",
   "composer.voice.languageNotice":
-    "Dyktowanie samo rozpoznaje język spośród 25 języków europejskich, na przykład angielskiego. Dla innego języka albo gdy Twoje słowa pojawiają się w złym języku, użyj większego modelu ({size}). Tekst pojawi się wtedy po zatrzymaniu.",
+    "Dyktowanie samo rozpoznaje język spośród 25 języków europejskich, na przykład angielskiego. Dla innego języka albo gdy Twoje słowa pojawiają się w złym języku, wybierz swój język. Dyktowanie użyje wtedy większego modelu ({size}), a tekst pojawi się po zatrzymaniu.",
   "composer.voice.languageNotice.action": "Mówię w innym języku",
   "composer.send.saveQueued": "Zapisz wiadomość z kolejki",
   "composer.send.voice": "Wyślij wiadomość głosową",
@@ -170,6 +175,7 @@ export const messages = {
     "Otwórz Ustawienia → System → Dźwięk i wybierz mikrofon w sekcji Wejście.",
   "composer.voice.silentMicrophoneHelp.linux":
     "Otwórz ustawienia dźwięku komputera i wybierz mikrofon jako urządzenie wejściowe.",
+  "composer.voice.dictationFailed": "Nie udało się rozpocząć dyktowania.",
   "composer.voice.readFailed": "Nie udało się przeczytać odpowiedzi na głos.",
   "composer.voice.languageUnsupported":
     "Nie udało się przeczytać odpowiedzi na głos. Ten język nie jest jeszcze dostępny.",

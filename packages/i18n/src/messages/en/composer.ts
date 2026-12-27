@@ -118,8 +118,13 @@ export const messages = defineMessages("composer", {
   "composer.voice.limitSoon": "Recording stops in {seconds} seconds.",
   "composer.voice.limitReached": "Recording stopped at the 10-minute limit. What you said is in the message.",
   "composer.voice.microphoneStopped": "The microphone stopped. What you said until then is in the message.",
+  "composer.voice.leftChat":
+    "Recording stopped because you left the message you were speaking into. What you said is in that message.",
+  "composer.voice.stopped.limit": "Recording stopped at the 10-minute limit.",
+  "composer.voice.stopped.microphone": "The microphone stopped.",
+  "composer.voice.stopped.left": "Recording stopped because you left the message you were speaking into.",
   "composer.voice.languageNotice":
-    "Dictation finds the language itself, in 25 European languages such as English. For another language, or when your words come out in the wrong language, use a larger model ({size}). The text then shows after you stop.",
+    "Dictation finds the language itself, in 25 European languages such as English. For another language, or when your words come out in the wrong language, select your language. Dictation then uses a larger model ({size}), and the text shows after you stop.",
   "composer.voice.languageNotice.action": "I speak another language",
   "composer.send.saveQueued": "Save queued message",
   "composer.send.voice": "Send voice message",
@@ -164,6 +169,7 @@ export const messages = defineMessages("composer", {
     "Open Settings → System → Sound, and select your microphone under Input.",
   "composer.voice.silentMicrophoneHelp.linux":
     "Open the sound settings of your computer, and select your microphone as the input device.",
+  "composer.voice.dictationFailed": "Could not start dictation.",
   "composer.voice.readFailed": "Could not read the reply aloud.",
   "composer.voice.languageUnsupported": "Could not read the reply aloud. This language is not available yet.",
   "composer.error.saveEditTryAgain": "Could not save this edit on this computer. Try again.",

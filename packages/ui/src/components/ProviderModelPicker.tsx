@@ -73,6 +73,7 @@ import {
   providerAvailability,
   providerTurnedOff,
   providerUsable,
+  REASONING_LABEL,
   splitServiceName,
 } from "./provider-model-options";
 import { SwapLabel, type SwapMotion } from "./SwapLabel";
@@ -200,18 +201,6 @@ const RUNTIME_ACTION_LABEL = {
   Retry: "common.retry",
   Download: "common.download",
 } as const satisfies Record<string, AppTextKey>;
-
-export const REASONING_LABEL = {
-  none: "provider.effort.none",
-  minimal: "provider.effort.minimal",
-  low: "provider.effort.low",
-  medium: "provider.effort.medium",
-  high: "provider.effort.high",
-  xhigh: "provider.effort.xhigh",
-  max: "provider.effort.max",
-  ultra: "provider.effort.ultra",
-  persistent: "provider.effort.persistent",
-} as const satisfies Record<AgentReasoningEffort, AppTextKey>;
 
 const TRIGGER_SWAP: SwapMotion = {
   distance: 6,
@@ -1360,8 +1349,7 @@ export function ProviderModelPicker(props: ProviderModelPickerProps) {
                                         ? provider === "openrouter"
                                           ? t("provider.picker.openrouterNoMatches")
                                           : t("provider.picker.noMatches")
-                                        : // Meta sends a signed-in Muse account an empty list where Muse is not offered (#5983).
-                                          provider === "muse"
+                                        : provider === "muse"
                                           ? t("provider.picker.museNoModels")
                                           : t("provider.picker.noModels", { name: railName(provider, t) })
                                     }

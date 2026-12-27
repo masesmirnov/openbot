@@ -84,6 +84,31 @@ const BOOLEAN_TEXT = ["true", "false"] as const;
 const SALES_ANALYTICS_EVENT_NAMES = ["billing_action", "revenue", "billing_snapshot", BILLING_HISTORY_EVENT] as const;
 type SalesAnalyticsEventName = (typeof SALES_ANALYTICS_EVENT_NAMES)[number];
 
+const BILLING_SNAPSHOT_COUNTS = [
+  "mrr",
+  "arr",
+  "overdue_mrr",
+  "renewing_mrr",
+  "cancel_scheduled_mrr",
+  "trial_mrr",
+  "paying_accounts",
+  "paid_servers",
+  "cancellations_scheduled",
+  "checkout_mature_accounts",
+  "checkout_converted_accounts",
+  "checkout_pending_accounts",
+  "skipped_subscriptions",
+  "license_mrr",
+  "license_renewing_mrr",
+  "license_cancel_scheduled_mrr",
+  "license_overdue_mrr",
+  "license_trial_mrr",
+  "license_accounts",
+  "licensed_users",
+  "total_mrr",
+  "total_arr",
+] as const;
+
 const SALES_ANALYTICS_EVENT_PROPERTIES = {
   billing_action: [
     "action",
@@ -123,34 +148,7 @@ const SALES_ANALYTICS_EVENT_PROPERTIES = {
     "recovery",
     ...FIRST_TOUCH_PROPERTIES,
   ],
-  billing_snapshot: [
-    "snapshot_date",
-    "as_of",
-    "reported_at",
-    "currency",
-    "mrr",
-    "arr",
-    "overdue_mrr",
-    "renewing_mrr",
-    "cancel_scheduled_mrr",
-    "trial_mrr",
-    "paying_accounts",
-    "paid_servers",
-    "cancellations_scheduled",
-    "checkout_mature_accounts",
-    "checkout_converted_accounts",
-    "checkout_pending_accounts",
-    "skipped_subscriptions",
-    "license_mrr",
-    "license_renewing_mrr",
-    "license_cancel_scheduled_mrr",
-    "license_overdue_mrr",
-    "license_trial_mrr",
-    "license_accounts",
-    "licensed_users",
-    "total_mrr",
-    "total_arr",
-  ],
+  billing_snapshot: ["snapshot_date", "as_of", "reported_at", "currency", ...BILLING_SNAPSHOT_COUNTS],
   billing_history: [
     "event_key",
     "action",
@@ -281,7 +279,9 @@ export class SalesAnalyticsDelivery {
           uncertain: 0,
           pending: rows.length,
         };
-        if (!this.#clientId || !this.#clientSecret) return summary;
+        const clientId = this.#clientId;
+        const clientSecret = this.#clientSecret;
+        if (!clientId || !clientSecret) return summary;
 
         const identified = new Set<string>();
         for (const row of rows) {
@@ -290,9 +290,9 @@ export class SalesAnalyticsDelivery {
           summary.claimed += 1;
           if (claimed.profile_id && !identified.has(claimed.profile_id) && isPaidEvent(claimed)) {
             identified.add(claimed.profile_id);
-            await this.#identify(claimed.profile_id);
+            await this.#identify(claimed.profile_id, clientId, clientSecret);
           }
-          const outcome = await this.#send(claimed);
+          const outcome = await this.#send(claimed, clientId, clientSecret);
           await this.#recordOutcome(claimed, outcome, now);
           summary[outcome.status] += 1;
         }
@@ -303,10 +303,7 @@ export class SalesAnalyticsDelivery {
     });
   }
 
-  async #identify(profileId: string): Promise<void> {
-    const clientId = this.#clientId;
-    const clientSecret = this.#clientSecret;
-    if (!clientId || !clientSecret) return;
+  async #identify(profileId: string, clientId: string, clientSecret: string): Promise<void> {
     try {
       const email = await readAccountEmail(this.#database, profileId);
       if (!email) return;
@@ -327,7 +324,7 @@ export class SalesAnalyticsDelivery {
     }
   }
 
-  async #send(row: LedgerEvent): Promise<DeliveryOutcome> {
+  async #send(row: LedgerEvent, clientId: string, clientSecret: string): Promise<DeliveryOutcome> {
     let properties: SalesAnalyticsProperties;
     try {
       const parsed = JSON.parse(row.properties_json);
@@ -345,11 +342,6 @@ export class SalesAnalyticsDelivery {
 
     let response: Response;
     try {
-      const clientId = this.#clientId;
-      const clientSecret = this.#clientSecret;
-      if (!clientId || !clientSecret) {
-        return { status: "uncertain", httpStatus: null, retryAt: null, error: "credentials_unavailable" };
-      }
       response = await this.#fetch(`${OPENPANEL_API_URL}/track`, {
         method: "POST",
         headers: {
@@ -512,28 +504,7 @@ function eventPropertyValuesAreValid(name: SalesAnalyticsEventName, properties: 
           "amount",
           "original_amount",
           "amount_usd",
-          "mrr",
-          "arr",
-          "overdue_mrr",
-          "renewing_mrr",
-          "cancel_scheduled_mrr",
-          "trial_mrr",
-          "paying_accounts",
-          "paid_servers",
-          "cancellations_scheduled",
-          "checkout_mature_accounts",
-          "checkout_converted_accounts",
-          "checkout_pending_accounts",
-          "skipped_subscriptions",
-          "license_mrr",
-          "license_renewing_mrr",
-          "license_cancel_scheduled_mrr",
-          "license_overdue_mrr",
-          "license_trial_mrr",
-          "license_accounts",
-          "licensed_users",
-          "total_mrr",
-          "total_arr",
+          ...BILLING_SNAPSHOT_COUNTS,
           "as_of",
           "reported_at",
         ].includes(key)

@@ -53,7 +53,7 @@ export const messages = {
   "channel.conversation.askSomeoneElse": "Jemand anderen fragen",
   "channel.conversation.waitWork": "Wartet – {name} beginnt, wenn die aktuelle Arbeit endet",
   "channel.conversation.waitStart": "Wartet – {name} hat noch nicht begonnen",
-  "channel.conversation.waitRestart": "Wartet – {name} beginnt nach dem Neustart",
+  "channel.conversation.waitRestart": "Wartet – {name} startet neu, sobald die laufenden Aufgaben beendet sind",
   "channel.conversation.waitServerBusy":
     "Wartet – {name} beginnt, wenn dieser Computer einen weiteren Thread ausführen kann",
   "channel.conversation.waitOneTurn": "Wartet – der Anbieter von {name} führt immer nur einen Durchlauf aus",
@@ -66,7 +66,7 @@ export const messages = {
   "channel.conversation.waitReasonBrowser": "{holder} verwendet zuerst den Browser",
   "channel.conversation.waitReasonWork": "Beginnt, wenn die aktuelle Arbeit endet",
   "channel.conversation.waitReasonStart": "Hat noch nicht begonnen",
-  "channel.conversation.waitReasonRestart": "Beginnt nach dem Neustart",
+  "channel.conversation.waitReasonRestart": "Startet neu, sobald die laufenden Aufgaben beendet sind",
   "channel.conversation.waitReasonServerBusy": "Beginnt, wenn dieser Computer einen weiteren Thread ausführen kann",
   "channel.conversation.waitReasonOneTurn": "Der Anbieter führt immer nur einen Durchlauf aus",
   "channel.conversation.waitReasonLimit": "Hat das Nutzungslimit erreicht",
@@ -116,7 +116,7 @@ export const messages = {
   "channel.settings.deleteHistory.button": "Löschen",
   "channel.settings.deleteHistory.confirmTitle": "Verlauf von {name} löschen?",
   "channel.settings.deleteHistory.confirmDescription":
-    "Alle Nachrichten und Dateien dieses Kanals werden aus OpenBot gelöscht, und die Mitglieder vergessen sie. Das lässt sich nicht rückgängig machen. Mitglieder, Anweisungen, Erinnerungen, Routinen und Aufgaben ändern sich nicht.",
+    "Alle Nachrichten und Dateien dieses Kanals werden aus OpenBot gelöscht, und die Mitglieder vergessen sie. Das lässt sich nicht rückgängig machen. Mitglieder, Anweisungen, Erinnerungen, Routinen und Aufgaben ändern sich nicht. OpenBot löscht auch den Verlauf beim CLI-Anbieter. Ein Teil kann bleiben: Codex archiviert seine Chats nur, manche Anbieter können ihren Verlauf nicht löschen, und ein Server mit einer älteren Version behält ihn.",
   "channel.settings.deleteHistory.confirm": "Verlauf löschen",
   "channel.settings.deleteHistory.failed": "Der Verlauf konnte nicht gelöscht werden.",
   "channel.settings.routines": "Routinen",

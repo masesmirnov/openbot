@@ -60,7 +60,7 @@ export const messages = {
   "channel.conversation.askSomeoneElse": "Спросить другого",
   "channel.conversation.waitWork": "Ожидание — {name} начнёт, когда закончит текущую работу",
   "channel.conversation.waitStart": "Ожидание — {name}: работа ещё не началась",
-  "channel.conversation.waitRestart": "Ожидание — {name} начнёт после перезапуска",
+  "channel.conversation.waitRestart": "Ожидание — {name} перезапустится после завершения текущих задач",
   "channel.conversation.waitServerBusy":
     "Ожидание — {name} начнёт, когда этот компьютер сможет запустить ещё одну ветку",
   "channel.conversation.waitOneTurn": "Ожидание — провайдер агента {name} выполняет один ход за раз",
@@ -78,7 +78,7 @@ export const messages = {
   "channel.conversation.waitReasonBrowser": "Сначала браузер использует {holder}",
   "channel.conversation.waitReasonWork": "Начнёт, когда закончит текущую работу",
   "channel.conversation.waitReasonStart": "Работа ещё не началась",
-  "channel.conversation.waitReasonRestart": "Начнёт после перезапуска",
+  "channel.conversation.waitReasonRestart": "Перезапустится после завершения текущих задач",
   "channel.conversation.waitReasonServerBusy": "Начнёт, когда компьютер сможет запустить ещё одну ветку",
   "channel.conversation.waitReasonOneTurn": "Провайдер выполняет один ход за раз",
   "channel.conversation.waitReasonLimit": "Достиг лимита использования",
@@ -127,7 +127,7 @@ export const messages = {
   "channel.settings.deleteHistory.button": "Удалить",
   "channel.settings.deleteHistory.confirmTitle": "Удалить историю канала {name}?",
   "channel.settings.deleteHistory.confirmDescription":
-    "Все сообщения и файлы этого канала будут удалены из OpenBot, и участники их забудут. Это нельзя отменить. Участники, инструкции, воспоминания, рутины и задачи не изменятся.",
+    "Все сообщения и файлы этого канала будут удалены из OpenBot, и участники их забудут. Это нельзя отменить. Участники, инструкции, воспоминания, рутины и задачи не изменятся. OpenBot также удаляет историю, которую хранит CLI-провайдер. Часть может остаться: Codex только архивирует свои чаты, некоторые провайдеры не могут удалить свою историю, а сервер со старой версией её сохраняет.",
   "channel.settings.deleteHistory.confirm": "Удалить историю",
   "channel.settings.deleteHistory.failed": "Не удалось удалить историю.",
   "channel.settings.routines": "Регулярные задачи",

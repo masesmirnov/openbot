@@ -43,7 +43,7 @@ import { createMemo, createSignal, createUniqueId, For, Show } from "solid-js";
 import { ProviderModelPicker } from "../../components/ProviderModelPicker";
 import { findModelOption, providerAccountName } from "../../components/provider-accounts";
 import { currentText, useText } from "../../text";
-import { formatUsageReset } from "./ComposerNotice";
+import { formatUsageReset } from "../account/account-usage-view";
 import { UiBlockCard } from "./ui-blocks/UiBlockCard";
 
 export type BackupModelState = "ready" | "limit" | "unavailable";
@@ -458,10 +458,10 @@ export interface UsageLimitAskCardProps {
   agentName?: string | undefined;
   resetsAt: number | null;
   options: readonly BackupModelOption[];
-  rememberable?: boolean;
+  rememberable: boolean;
   workspaceOnlyNote?: boolean | undefined;
   onSend: (option: BackupModelOption, remember: boolean) => Promise<void>;
-  onWait: () => void;
+  onWait: () => void | Promise<void>;
 }
 
 export function UsageLimitAskCard(props: UsageLimitAskCardProps) {
@@ -478,7 +478,7 @@ export function UsageLimitAskCard(props: UsageLimitAskCardProps) {
   const [sending, setSending] = createSignal(false);
   const [failure, setFailure] = createSignal<{ message: string; reference: string | null } | null>(null);
   const body = () => {
-    const reset = formatUsageReset(props.resetsAt, format);
+    const reset = formatUsageReset(props.resetsAt, { t, format });
     const name = props.agentName;
     if (name)
       return reset
@@ -490,11 +490,22 @@ export function UsageLimitAskCard(props: UsageLimitAskCardProps) {
     setFailure(null);
     setSending(true);
     try {
-      await props.onSend(option, props.rememberable !== false && remember());
+      await props.onSend(option, props.rememberable && remember());
     } catch (error) {
       setFailure({ message: errorMessage(error, t("chat.usageLimit.failed")), reference: errorReference(error) });
     } finally {
       setSending(false);
+    }
+  }
+  async function wait(): Promise<void> {
+    setFailure(null);
+    try {
+      await props.onWait();
+    } catch (error) {
+      setFailure({
+        message: errorMessage(error, t("error.backend.windowTemporarilyUnavailable")),
+        reference: errorReference(error),
+      });
     }
   }
   return (
@@ -513,7 +524,7 @@ export function UsageLimitAskCard(props: UsageLimitAskCardProps) {
       waitingLabel={t("chat.usageLimit.onHold")}
       actions={
         <>
-          <Button type="button" variant="ghost" size="sm" disabled={sending()} onClick={() => props.onWait()}>
+          <Button type="button" variant="ghost" size="sm" disabled={sending()} onClick={() => void wait()}>
             {t("chat.usageLimit.wait")}
           </Button>
           <Show when={picked()}>
@@ -552,7 +563,7 @@ export function UsageLimitAskCard(props: UsageLimitAskCardProps) {
           </SearchSelect>
         </div>
       </Show>
-      <Show when={props.rememberable !== false && props.options.length > 0}>
+      <Show when={props.rememberable && props.options.length > 0}>
         <label class="usage-limit-ask-remember" for={rememberId}>
           <Checkbox
             id={rememberId}

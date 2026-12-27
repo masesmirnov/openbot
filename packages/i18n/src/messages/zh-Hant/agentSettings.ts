@@ -169,7 +169,7 @@ export const messages = {
   "agentSettings.runtime.workingDirectory": "工作資料夾",
   "agentSettings.runtime.notAvailable": "還不能用",
   "agentSettings.runtime.fullAccessNote": "助手擁有完整的電腦存取權限，從其工作區和共享資料夾執行。",
-  "agentSettings.runtime.askNote": "使用 OpenBot 工具或發布網站之前，以及供應商請求批准時，它會先詢問你。",
+  "agentSettings.runtime.askNote": "執行發布網站等敏感操作之前，以及供應商請求批准時，它會先詢問你。",
   "agentSettings.runtime.fullNote": "它會直接行動而不詢問，向你提出的問題除外。",
   "agentSettings.access.workspace": "僅限工作區",
   "agentSettings.access.ask": "先詢問",
@@ -203,7 +203,7 @@ export const messages = {
   "agentSettings.deleteHistory.button": "刪除",
   "agentSettings.deleteHistory.confirmTitle": "刪除與 {name} 的對話歷史記錄？",
   "agentSettings.deleteHistory.confirmDescription":
-    "此對話的所有訊息和檔案都會從 OpenBot 中刪除，智慧體也會忘記它們。此操作無法撤銷。側邊執行緒、指令、模型、工具、記憶、工作區和瀏覽器不會改變。",
+    "此對話的所有訊息和檔案都會從 OpenBot 中刪除，智慧體也會忘記它們。此操作無法撤銷。側邊執行緒、指令、模型、工具、記憶、工作區和瀏覽器不會改變。OpenBot 還會刪除 CLI 供應商儲存的歷史記錄。部分記錄可能仍會保留：Codex 只會歸檔其聊天，部分供應商無法刪除其記錄，舊版本的伺服器會保留這些記錄。",
   "agentSettings.deleteHistory.confirm": "刪除歷史記錄",
   "agentSettings.deleteHistory.failed": "無法刪除歷史記錄。",
   "agentSettings.deleteAgent.title": "刪除助手",

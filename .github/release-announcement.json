@@ -1,10 +1,10 @@
 {
-  "version": "0.96.3",
+  "version": "0.96.8",
   "highlights": [
-    "Update your joined server to 0.96.3 to use the new server features and fixes.",
-    "Pictures in chats, agent pictures and server logos show again after OpenBot starts.",
-    "A message that you send at the moment when a Claude agent finishes now gets its answer.",
-    "Agents can read Apple Calendar again on a Mac with many calendars, and enter correct dates on websites.",
-    "Files that an agent attaches to a reply now show below the text."
+    "Update your joined server to 0.96.8 to use the server fixes.",
+    "OpenBot no longer stops when an agent closes a browser tab that crashed.",
+    "A Gemini agent moves to its backup model when a usage limit comes after a background command.",
+    "\"Delete history\" also deletes the copy of the chat that OpenCode, Claude Code or Pi keeps.",
+    "Long agent replies use less CPU while they arrive."
   ]
 }

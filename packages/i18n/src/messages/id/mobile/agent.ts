@@ -290,9 +290,15 @@ export const messages = {
   "mobile.agent.record.lateMonthDay": "Bulan yang tidak memiliki tanggal {day} dilewati.",
   "mobile.agent.record.cronHint":
     "Lima kolom: menit, jam, tanggal dalam bulan, bulan, dan hari dalam minggu. Misalnya, 0 9 * * 1-5 berjalan pukul 09.00 pada hari kerja.",
-  "mobile.agent.record.intervalMinutes": "Setiap {amount} menit",
-  "mobile.agent.record.intervalHours": "Setiap {amount} jam",
-  "mobile.agent.record.intervalDays": "Setiap {amount} hari",
+  "mobile.agent.record.intervalMinutes": {
+    other: "Setiap {count} menit",
+  },
+  "mobile.agent.record.intervalHours": {
+    other: "Setiap {count} jam",
+  },
+  "mobile.agent.record.intervalDays": {
+    other: "Setiap {count} hari",
+  },
   "mobile.agent.record.intervalFirstRun": "Jadwal pertama: {start}",
   "mobile.agent.record.intervalStarted": "Dimulai: {start}",
   "mobile.agent.record.problem.invalidDate": "Tanggal ini tidak ada di bulan ini.",
@@ -394,7 +400,7 @@ export const messages = {
     "Mode Turbo aktif di host ini sehingga setiap agen memberikan persetujuan otomatis.",
   "mobile.agent.access.workspaceNote": "Agen bekerja di ruang kerjanya dan di folder bersama di host.",
   "mobile.agent.access.askNote":
-    "Agen meminta izin Anda sebelum menggunakan alat OpenBot atau memublikasikan situs, serta saat penyedianya meminta persetujuan.",
+    "Agen meminta izin Anda sebelum tindakan sensitif, seperti memublikasikan situs, serta saat penyedianya meminta persetujuan.",
   "mobile.agent.access.fullNote": "Agen bertindak tanpa meminta izin, kecuali saat mengajukan pertanyaan kepada Anda.",
   "mobile.agent.access.fullTitle": "Beri agen ini akses penuh?",
   "mobile.agent.access.askTitle": "Izinkan agen ini bekerja di luar ruang kerjanya?",
@@ -602,7 +608,9 @@ export const messages = {
   "mobile.agent.usage.tokenCount": "{tokens} token",
   "mobile.agent.usage.noDailyCost": "Tidak ada perkiraan biaya harian untuk rentang ini.",
   "mobile.agent.usage.noDailyTokens": "Tidak ada penggunaan token harian yang tercatat dalam rentang ini.",
-  "mobile.agent.usage.selectedDay": "{date} · {tokens} token · {cost} · {sessions} sesi",
+  "mobile.agent.usage.selectedDay": {
+    other: "{date} · {tokens} token · {cost} · {sessions} sesi",
+  },
   "mobile.agent.usage.selectDay": "Pilih hari untuk melihat totalnya.",
   "mobile.agent.usage.tryOtherRange": "Coba rentang tanggal lain untuk melihat aktivitas sebelumnya.",
   "mobile.agent.usage.activity": "Aktivitas",
@@ -834,7 +842,7 @@ export const messages = {
     "Pesan dalam obrolan ini dihapus dan agen melupakannya. Konfigurasinya tetap sama.",
   "mobile.agent.deleteHistory.confirmTitle": "Hapus riwayat obrolan dengan {name}?",
   "mobile.agent.deleteHistory.confirmBody":
-    "Semua pesan dan file obrolan ini dihapus dari OpenBot dan agen melupakannya. Tindakan ini tidak dapat diurungkan. Utas samping, instruksi, model, alat, memori, ruang kerja, dan browser tidak berubah.",
+    "Semua pesan dan file obrolan ini dihapus dari OpenBot dan agen melupakannya. Tindakan ini tidak dapat diurungkan. Utas samping, instruksi, model, alat, memori, ruang kerja, dan browser tidak berubah. OpenBot juga menghapus riwayat yang disimpan oleh penyedia CLI. Sebagian bisa tetap ada: Codex hanya mengarsipkan obrolannya, beberapa penyedia tidak dapat menghapus riwayatnya, dan server dengan versi lama tetap menyimpannya.",
   "mobile.agent.deleteHistory.confirm": "Hapus riwayat",
   "mobile.agent.deleteHistory.failed": "Gagal menghapus riwayat",
   "mobile.agent.deleteHistory.failedBody": "Host gagal menghapus riwayat.",

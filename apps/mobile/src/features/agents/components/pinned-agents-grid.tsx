@@ -24,17 +24,11 @@ import {
 import { ChatLinkPressable } from "@/features/agents/components/chat-link-pressable";
 import { PINNED_AVATAR_SIZE, PrimaryAgentMark } from "@/features/agents/components/chat-row";
 import { useAgentChatPrefetch } from "@/features/agents/components/use-agent-chat-prefetch";
-import { agentOpenHref, useAgentOpenThread } from "@/features/agents/components/use-waiting-thread";
+import { useAgentRowState } from "@/features/agents/components/use-agent-row-state";
+import { agentOpenHref } from "@/features/agents/components/use-waiting-thread";
 import { usePrimaryAgentId } from "@/features/servers/model/use-primary-agent";
-import {
-  agentListWaitReason,
-  useAgentListUnreadCount,
-  useAgentListUnreadThreadCount,
-  useAgentRowActivity,
-} from "@/features/workspace/components/use-agent-activity";
 import { useAgentRecord } from "@/features/workspace/components/use-agent-record";
 import type { MobileAgent } from "@/features/workspace/context/mobile-workspace-context";
-import { agentActivityMood } from "@/features/workspace/model/agent-activity";
 import { useReducedMotion } from "@/shared/lib/motion";
 import { isAndroid, longPressDelay } from "@/shared/lib/platform";
 import { fitTallScript } from "@/shared/lib/tall-script";
@@ -51,28 +45,24 @@ const TILE_REVEAL_STYLE = { width: "100%", alignItems: "center" } as const;
 
 const PinnedRevealContext = createContext<{ reveal: AgentListRevealState; index: number } | null>(null);
 
-function PinnedReveal({
-  reveal,
-  index,
-  children,
-}: PropsWithChildren<{ reveal: AgentListRevealState | undefined; index: number }>) {
-  const value = useMemo(() => (reveal ? { reveal, index } : null), [reveal, index]);
+function PinnedReveal({ reveal, index, children }: PropsWithChildren<{ reveal: AgentListRevealState; index: number }>) {
+  const value = useMemo(() => ({ reveal, index }), [reveal, index]);
   return <PinnedRevealContext.Provider value={value}>{children}</PinnedRevealContext.Provider>;
 }
 
+const REVEAL_OFFSET = 1;
+
 export function PinnedAgentsGrid({
   agents,
-  animateLayout = true,
-  dropZone = false,
+  animateLayout,
+  dropZone,
   reveal,
-  revealOffset = 0,
   children,
 }: PropsWithChildren<{
   agents: MobileAgent[];
-  animateLayout?: boolean;
-  dropZone?: boolean;
-  reveal?: AgentListRevealState;
-  revealOffset?: number;
+  animateLayout: boolean;
+  dropZone: boolean;
+  reveal: AgentListRevealState;
 }>) {
   const dropTarget = useChatDropTarget(PIN_AREA_KEY);
   return (
@@ -92,12 +82,12 @@ export function PinnedAgentsGrid({
             }}
           >
             {agents.map((agent, index) => (
-              <PinnedReveal key={agent.id} reveal={reveal} index={revealOffset + index}>
+              <PinnedReveal key={agent.id} reveal={reveal} index={REVEAL_OFFSET + index}>
                 <PinnedAgentItem agent={agent} />
               </PinnedReveal>
             ))}
             {Children.map(children, (child, index) => (
-              <PinnedReveal reveal={reveal} index={revealOffset + agents.length + index}>
+              <PinnedReveal reveal={reveal} index={REVEAL_OFFSET + agents.length + index}>
                 {child}
               </PinnedReveal>
             ))}
@@ -147,13 +137,7 @@ const PinnedAgentItem = memo(function PinnedAgentItem({ agent: listed }: { agent
     preview: <AgentDragPreview agent={agent} />,
   }));
   const holdMenu = useHoldMenu(drag, () => setMenuKey((key) => key + 1));
-  const unreadCount = useAgentListUnreadCount(agent.id);
-  const unreadThreads = useAgentListUnreadThreadCount(agent.id);
-  const unreadTotal = unreadCount + unreadThreads;
-  const activity = useAgentRowActivity(agent.id);
-  const waitReason = agentListWaitReason(activity);
-  const mood = agentActivityMood(activity);
-  const { taskId: openThreadTaskId, unreadInThreads } = useAgentOpenThread(agent, activity, unreadCount, unreadThreads);
+  const { waitReason, mood, unreadTotal, openThreadTaskId, unreadInThreads } = useAgentRowState(agent);
   const openHref = agentOpenHref(agent, openThreadTaskId);
   const prefetchChat = useAgentChatPrefetch(agent.id, agent.serverId, !openThreadTaskId);
 

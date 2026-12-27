@@ -1,6 +1,7 @@
 import {
   SIDEBAR_UNASSIGNED_SECTION_ID,
   type SidebarLayoutAction,
+  sidebarChatOrderSortsSections,
   type TeamPresenceMember,
 } from "@openbot/contracts/ipc";
 import { currentText } from "../../../text";
@@ -14,7 +15,7 @@ import type {
   SidebarDropTarget,
 } from "../sidebar-drag-model";
 import { type SidebarPinnedItem, sidebarPinnedItemKey } from "../sidebar-pins";
-import { type SidebarChatItem, type SidebarProps, sidebarChatOrderSortsSections } from "../sidebar-types";
+import type { SidebarChatItem, SidebarProps } from "../sidebar-types";
 
 export async function saveSidebarFolder(
   props: SidebarProps,
@@ -280,7 +281,7 @@ export function createSidebarLayoutActions(deps: {
   }
 
   function commitSidebarDrop(source: SidebarDragSource, target: SidebarDropTarget | null): void {
-    if ("origin" in source && source.origin === "pinned") {
+    if (source.kind === "pinned") {
       if (target?.kind === "pinned") {
         if (target.key) reorderPinnedItem(source.key, target.key);
       } else {
@@ -341,15 +342,10 @@ export function createSidebarLayoutActions(deps: {
     assignChatSection,
     commitSidebarDrop,
     duplicateSection,
-    moveDraggedChat,
     moveFolderTo,
     movePersonByKeyboard,
     movePinnedItem,
     moveSection,
-    pinDraggedSidebarItem,
-    reorderDraggedPerson,
-    reorderDraggedSection,
-    reorderPinnedItem,
     sectionSiblingIndex,
   };
 }

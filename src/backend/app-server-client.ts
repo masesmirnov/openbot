@@ -5,7 +5,9 @@ import { agentProviderName } from "@openbot/contracts/ipc";
 import { type DynamicRecord, isNumber, isString } from "@openbot/contracts/runtime-values";
 import { sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger } from "@openbot/logging";
+import type { CauseCode } from "@openbot/telemetry";
 import { Deferred, Effect, Fiber, Result, Schema } from "effect";
+import { retryNoticeCause } from "./agent/codex-error-cause";
 import { codexCommandSteerNote, isTurnContextBlock } from "./agent/developer-instructions";
 import { LOG_TIMESTAMP_PREFIX } from "./agent/provider-diagnostics";
 import { TurnContext } from "./agent/turn-context";
@@ -14,6 +16,7 @@ import {
   AgentProcessExitError,
   type AgentProvider,
   type CommandWaitTarget,
+  type ModelResponseSignal,
   ProviderSessionBusyError,
   ProviderStoppedError,
   RequestTimeoutError,
@@ -22,6 +25,7 @@ import {
 import { cliSpawnTarget, codexReportsThreadMcpTools } from "./cli";
 import { CodexCommandWaits } from "./codex-command-waits";
 import { listedFixedEffort, noteListedEffort, sentEffort, withoutEffort } from "./codex-fixed-efforts";
+import { windowsCommandNoProxy, withLocalAddressesDirect } from "./codex-proxy-bypass";
 import { codexRefusedFolders, type SandboxFolders, sandboxFolderNames } from "./codex-sandbox-log";
 import { sessionWaitTargets } from "./codex-session-waits";
 import { encodedAfterProvider, listedModelValue } from "./encoded-model-id";
@@ -152,8 +156,9 @@ interface TurnClock {
   wake?: Fiber.Fiber<void>;
   stallProbe?: Fiber.Fiber<void>;
   responding: boolean;
-  retrying: boolean;
+  retryCause: CauseCode | null;
   persistent: boolean;
+  announced: boolean;
 }
 const THREAD_WORK_METHODS: ReadonlySet<string> = new Set([
   "thread/start",
@@ -255,6 +260,8 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
   readonly #commandStops = new Set<string>();
   readonly #stoppedSubagentTurns = new Map<string, { threadId: string; stop: SubagentStop }>();
   readonly #turnClocks = new Map<string, TurnClock>();
+  readonly #lastEndedTurns = new Map<string, string>();
+  readonly #silentThreads = new Set<string>();
   readonly #continuations = new Map<string, CommandContinuation>();
   readonly #persistentThreads = new Set<string>();
   readonly #threadEfforts = new Map<string, { model: string | null; effort: string }>();
@@ -285,6 +292,7 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
   readonly #extraEnv: Readonly<Record<string, string>> | undefined;
   readonly #configOverrides: readonly string[];
   readonly #launchProcess: ProcessLaunch | undefined;
+  readonly #windowsProxyExceptions: readonly string[] | undefined;
 
   constructor(
     executable: string,
@@ -295,9 +303,11 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
     modelAddressVariable?: string,
     launchProcess?: ProcessLaunch,
     cliVersion?: string,
+    windowsProxyExceptions?: readonly string[],
   ) {
     super();
     this.#launchProcess = launchProcess;
+    this.#windowsProxyExceptions = windowsProxyExceptions;
     if (cliVersion) this.cliVersion = cliVersion;
     this.#turnContext = turnContext;
     this.#executable = executable;
@@ -315,6 +325,10 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
     return codexHomeDirectory(codexEnvironment(this.#extraEnv));
   }
 
+  commandProxyVariables(codexConfig: DynamicRecord | null): Readonly<Record<string, string>> {
+    return windowsCommandNoProxy(codexEnvironment(this.#extraEnv), codexConfig);
+  }
+
   start(): void {
     if (this.running) return;
 
@@ -329,7 +343,9 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
       "--listen",
       "stdio://",
     ]);
-    const child = startCodexProcess(target, codexEnvironment(this.#extraEnv), this.#launchProcess);
+    const env = codexEnvironment(this.#extraEnv);
+    withLocalAddressesDirect(env, this.#windowsProxyExceptions);
+    const child = startCodexProcess(target, env, this.#launchProcess);
     this.#process = child;
 
     child.stdin.on("error", (error) => this.#fail(error, child));
@@ -755,7 +771,7 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
     if (!this.#holdsOnlyAbandonedTurns()) return false;
     const since = Math.min(...[...this.#abandonedTurns.values()].map(({ at }) => at));
     if (Date.now() - since >= ABANDONED_PROCESS_BACKGROUND_HOLD_MS) return true;
-    const stopped = this.#abandonedThreads();
+    const stopped = this.blockedThreads();
     const checks = yield* Effect.forEach(
       threadIds.filter((threadId) => !stopped.has(threadId)),
       (threadId) => Effect.result(this.holdsBackgroundWork(threadId)),
@@ -765,11 +781,11 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
     return this.#holdsOnlyAbandonedTurns();
   });
 
-  blockedThreads(): ReadonlySet<string> {
-    return this.#abandonedThreads();
+  mustResume(threadId: string): boolean {
+    return this.#silentThreads.has(threadId);
   }
 
-  #abandonedThreads(): ReadonlySet<string> {
+  blockedThreads(): ReadonlySet<string> {
     return new Set([...this.#abandonedTurns.values()].map(({ threadId }) => threadId));
   }
 
@@ -893,14 +909,14 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
             return;
           itemOffset += itemPage.data.length;
           if (complete) break;
-          const nextItemCursor = freshCursor(itemPage.nextCursor, itemCursor, seenItemCursors, "item");
+          const nextItemCursor = freshCursor(itemPage.nextCursor, seenItemCursors, "item");
           if (nextItemCursor instanceof ProviderClientOperationError) return yield* nextItemCursor;
           itemCursor = nextItemCursor;
         }
       }
 
       if (page.nextCursor === null) return;
-      const nextTurnCursor = freshCursor(page.nextCursor, cursor, seenTurnCursors, "turn");
+      const nextTurnCursor = freshCursor(page.nextCursor, seenTurnCursors, "turn");
       if (nextTurnCursor instanceof ProviderClientOperationError) return yield* nextTurnCursor;
       cursor = nextTurnCursor;
     }
@@ -950,8 +966,7 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
   ) {
     if (method === "turn/start") {
       const turnThreadId = getString(params, "threadId");
-      if (turnThreadId && !this.#abandonedThreads().has(turnThreadId))
-        yield* this.#reloadFailedMcpServers(turnThreadId);
+      if (turnThreadId && !this.blockedThreads().has(turnThreadId)) yield* this.#reloadFailedMcpServers(turnThreadId);
     }
     if (method === "turn/steer" && isRecord(params) && isString(params.threadId)) {
       const continuation = this.#continuations.get(params.threadId);
@@ -1030,7 +1045,7 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
     const sentAt = Date.now();
     let answered = false;
     if ((method === "turn/start" || method === "turn/steer") && isRecord(params) && isString(params.threadId)) {
-      if (this.#abandonedThreads().has(params.threadId))
+      if (this.blockedThreads().has(params.threadId))
         return yield* Effect.fail(new ProviderClientOperationError({ cause: new ProviderSessionBusyError("Codex") }));
       if (method === "turn/start" && isString(params.effort))
         this.#notePersistentEffort(params.threadId, params.effort);
@@ -1209,7 +1224,7 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
       this.#turnClocks.get(key) === clock &&
       !this.#interruptedTurns.has(key) &&
       !this.#continuations.get(clock.threadId)?.moving &&
-      !clock.retrying &&
+      clock.retryCause === null &&
       !clock.responding &&
       !!pending?.length &&
       pending.every((message) => message.accepted && message.input) &&
@@ -1484,6 +1499,8 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
       if (!isRecord(turn) || !isString(turn.id)) return;
       const turnKey = JSON.stringify([params.threadId, turn.id]);
       this.#liveTurns.add(turnKey);
+      if (!this.#turnClocks.has(turnKey) && this.#lastEndedTurns.get(params.threadId) !== turn.id)
+        this.#startTurnClock(turnKey, params.threadId, turn.id, false);
       if (isRecord(params.sandboxPolicy) && params.sandboxPolicy.type === "dangerFullAccess")
         this.#unsandboxedTurns.add(turnKey);
       this.#noteSandboxFolders(params.threadId, params, sentAt);
@@ -1498,16 +1515,23 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
       }
     } else if (method === "thread/resume") {
       this.#turnContext.set(params.threadId, params, true);
+      this.#silentThreads.delete(params.threadId);
     } else if (method === "thread/archive" || method === "thread/delete") {
       this.#turnContext.forget(params.threadId);
       this.#forgetThreadMcpFailures(params.threadId);
       this.#persistentThreads.delete(params.threadId);
       this.#threadEfforts.delete(params.threadId);
       this.#turnModels.delete(params.threadId);
+      this.#lastEndedTurns.delete(params.threadId);
+      this.#silentThreads.delete(params.threadId);
       this.#sandboxFolders.delete(params.threadId);
       this.#autoCompactLimits.delete(params.threadId);
     } else if (method === "thread/unsubscribe") this.#autoCompactLimits.delete(params.threadId);
     else if (method === "thread/revert") this.#turnContext.resend(params.threadId);
+  }
+
+  modelResponseSignal(): ModelResponseSignal {
+    return { method: "thread/tokenUsage/updated", precedesCalls: false };
   }
 
   autoCompactTokenLimit(externalThreadId: string): number | null | undefined {
@@ -1818,6 +1842,15 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
     this.#stopWatches.delete(key);
   }
 
+  endReplacedTurn(threadId: string, turnId: string): void {
+    const continuation = this.#continuations.get(threadId);
+    const activeId = continuation?.turnId === turnId ? continuation.activeId : turnId;
+    this.#handleMessage({
+      method: "turn/completed",
+      params: { threadId, turn: { id: activeId, status: "interrupted" } },
+    });
+  }
+
   #abandonStoppedTurn(
     threadId: string,
     turnId: string,
@@ -1832,11 +1865,13 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
     if (this.#process !== child || !this.#liveTurns.has(key)) return;
     const continuation = this.#continuations.get(threadId);
     const activeId = continuation?.turnId === turnId ? continuation.activeId : turnId;
+    const silent = this.#turnClocks.get(key)?.announced === false;
     this.#handleMessage({
       method: "turn/completed",
       params: { threadId, turn: { id: activeId, status } },
     });
     this.#abandonedTurns.set(JSON.stringify([threadId, activeId]), { threadId, at: Date.now() });
+    if (silent) this.#endSilentTurn(threadId, turnId, key);
     this.#linuxSandboxCommands.delete(key);
     this.#linuxSandboxCommands.delete(JSON.stringify([threadId, activeId]));
     this.#turnContext.resend(threadId);
@@ -1847,25 +1882,29 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
     }
   }
 
+  #endSilentTurn(threadId: string, turnId: string, key: string): void {
+    this.#silentThreads.add(threadId);
+    Effect.runFork(
+      this.#send("turn/interrupt", { threadId, turnId }, decodeRecordResponse, this.#requestTimeoutMs, true).pipe(
+        Effect.catch((failure) =>
+          failure.cause instanceof AppServerError && failure.cause.code === -32600 ? Effect.void : Effect.fail(failure),
+        ),
+        Effect.andThen(Effect.sync(() => this.#abandonedTurns.delete(key))),
+        Effect.ignore,
+      ),
+    );
+  }
+
   #observeTurnClock(method: string, params: unknown, turnKey: string | null): void {
     if (!isRecord(params) || !isString(params.threadId)) return;
     if (method === "turn/completed") {
+      const endedTurnId = getString(getRecord(params, "turn"), "id");
+      if (endedTurnId !== null) this.#lastEndedTurns.set(params.threadId, endedTurnId);
       if (turnKey !== null) this.#forgetTurnClock(turnKey);
       return;
     }
     if (method === "turn/started" && turnKey !== null && isRecord(params.turn) && isString(params.turn.id)) {
-      const turnId = params.turn.id;
-      this.#turnClocks.set(turnKey, {
-        threadId: params.threadId,
-        turnId,
-        lastActivityAt: Date.now(),
-        openItems: new Set(),
-        commands: new CodexCommandWaits(this.cliVersion),
-        responding: false,
-        retrying: false,
-        persistent: this.#persistentThreads.has(params.threadId),
-      });
-      this.#startStallCheck();
+      this.#startTurnClock(turnKey, params.threadId, params.turn.id, true);
     }
     const clock = turnKey === null ? undefined : this.#turnClocks.get(turnKey);
     const item = params.item;
@@ -1901,7 +1940,27 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
         this.#scheduleCommandWake(clock);
     }
     if (isRecord(item) && item.type === "userMessage") return;
-    this.#noteTurnActivity(params.threadId, method === "error" && params.willRetry === true);
+    const error = getRecord(params, "error");
+    const retried = method === "error" && params.willRetry === true;
+    this.#noteTurnActivity(
+      params.threadId,
+      retried ? retryNoticeCause(error, getString(error, "message") ?? getString(params, "message") ?? "") : null,
+    );
+  }
+
+  #startTurnClock(turnKey: string, threadId: string, turnId: string, announced: boolean): void {
+    this.#turnClocks.set(turnKey, {
+      threadId,
+      turnId,
+      lastActivityAt: Date.now(),
+      openItems: new Set(),
+      commands: new CodexCommandWaits(this.cliVersion),
+      responding: false,
+      retryCause: null,
+      persistent: this.#persistentThreads.has(threadId),
+      announced,
+    });
+    this.#startStallCheck();
   }
 
   #notePersistentEffort(threadId: string, effort: string): void {
@@ -1909,12 +1968,13 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
     else this.#persistentThreads.delete(threadId);
   }
 
-  #noteTurnActivity(threadId: string, retry = false): void {
+  #noteTurnActivity(threadId: string, retryCause: CauseCode | null = null): void {
     const now = Date.now();
     for (const clock of this.#turnClocks.values()) {
-      if (!this.#isSubagentOf(threadId, clock.threadId) || (retry && clock.retrying)) continue;
-      clock.retrying = retry;
-      clock.lastActivityAt = now;
+      if (!this.#isSubagentOf(threadId, clock.threadId)) continue;
+      const retriesAgain = retryCause !== null && clock.retryCause !== null;
+      clock.retryCause = retryCause;
+      if (!retriesAgain) clock.lastActivityAt = now;
     }
   }
 
@@ -1963,12 +2023,12 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
         ? CODEX_PERSISTENT_TURN_STALL_MS
         : clock.openItems.size > 0
           ? CODEX_TOOL_STALL_MS
-          : clock.retrying
+          : clock.retryCause !== null
             ? CODEX_RETRY_STALL_MS
             : CODEX_TURN_STALL_MS;
       if (silentFor < limit || clock.stallProbe || !this.#canEndStalledTurn(key, clock)) continue;
       const active = clock.commands.groupFor(clock.openItems)?.active;
-      if (!clock.responding && !clock.retrying && active) {
+      if (!clock.responding && clock.retryCause === null && active) {
         const candidates = active.some((command) => command.nativeWait === "initial")
           ? null
           : new Map(active.map((command) => [command.itemId, command.sessionId]));
@@ -2011,20 +2071,27 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
 
   #endStalledTurn(clock: TurnClock, silentFor: number): void {
     const { threadId, turnId } = clock;
+    const connectionLost = clock.retryCause === "network";
     logger.warn("Ended a Codex turn that sent nothing past the stall limit.", {
       threadId,
       silentForMinutes: Math.floor(silentFor / 60_000),
       openItems: clock.openItems.size,
+      retryCause: clock.retryCause,
     });
     const child = this.#process;
     Effect.runFork(this.request("turn/interrupt", { threadId, turnId }, decodeRecordResponse).pipe(Effect.ignore));
+    if (!clock.announced)
+      this.emit("notification", { method: "turn/started", params: { threadId, turn: { id: turnId } } });
     this.#handleMessage({
       method: "error",
       params: {
         threadId,
         turnId,
-        message: sourceText("error.agent.turnStalled", { provider: agentProviderName("codex") }),
-        causeCode: "stalled",
+        message: sourceText(connectionLost ? "error.provider.serviceUnreachableTryAgain" : "error.agent.turnStalled", {
+          provider: agentProviderName("codex"),
+        }),
+        causeCode: connectionLost ? "network" : "stalled",
+        stoppedBy: "openbot",
       },
     });
     this.#abandonStoppedTurn(threadId, turnId, child, "failed");
@@ -2112,6 +2179,8 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
     this.#commandStops.clear();
     this.#stoppedSubagentTurns.clear();
     for (const key of this.#turnClocks.keys()) this.#forgetTurnClock(key);
+    this.#lastEndedTurns.clear();
+    this.#silentThreads.clear();
     this.#persistentThreads.clear();
     this.#threadEfforts.clear();
     this.#hostRequests.clear();
@@ -2267,6 +2336,7 @@ function withoutTurnContextParams(params: unknown): DynamicRecord {
   if (!isRecord(params)) return {};
   const {
     memoryContext: _memories,
+    memoryApp: _memoryApp,
     sectionTeammates: _section,
     savedLogins: _logins,
     turnStyleReminder: _style,
@@ -2380,11 +2450,10 @@ function toHistoryFragment(
 
 function freshCursor(
   nextCursor: string | null,
-  currentCursor: string | undefined,
   seenCursors: Set<string>,
   kind: "turn" | "item",
 ): string | ProviderClientOperationError {
-  if (nextCursor === null || nextCursor === currentCursor || seenCursors.has(nextCursor)) {
+  if (nextCursor === null || seenCursors.has(nextCursor)) {
     return new ProviderClientOperationError({ cause: new Error(`Codex returned a repeated ${kind} history cursor.`) });
   }
   seenCursors.add(nextCursor);

@@ -27,7 +27,8 @@ import { Typography } from "heroui-native";
 import { useEffect, useState } from "react";
 import { View } from "react-native";
 import { useCSSVariable, useUniwind } from "uniwind";
-import { RoutineDatePicker, RoutineTimePicker } from "@/features/agents/components/routine-schedule-time";
+import { DateRow } from "@/features/agents/components/date-row";
+import { RoutineTimePicker } from "@/features/agents/components/routine-schedule-time";
 import { useMinuteClock } from "@/features/servers/components/follow-up-extras";
 import { FollowUpSourceRows } from "@/features/servers/components/follow-up-source-rows";
 import { ServerAvatar } from "@/features/servers/components/server-avatar";
@@ -80,24 +81,6 @@ export function FollowUpToggle({
       />
     </View>
   );
-}
-
-function selectionOption(pending: boolean, accent: string) {
-  return function option(id: string, label: string, checked: boolean, onPress: () => void, full = false) {
-    return (
-      <SettingsRow
-        key={id}
-        disabled={pending || full}
-        checked={checked}
-        multiple
-        disclosure={false}
-        trailing={checked ? <Check size={18} color={accent} /> : null}
-        onPress={onPress}
-      >
-        <Typography.Paragraph>{label}</Typography.Paragraph>
-      </SettingsRow>
-    );
-  };
 }
 
 export function ReloadSettings({ reload }: { reload: () => void }) {
@@ -294,7 +277,6 @@ export function FollowUpSettings({
     );
   }
   const matches = agents.filter((agent) => agent.name.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase()));
-  const option = selectionOption(pending, accent);
   return (
     <SettingsContent>
       <SheetSaveAction dirty={dirty} canSave={valid} pending={pending} label={t("common.save")} onSave={save} />
@@ -333,15 +315,22 @@ export function FollowUpSettings({
           ) : null}
           {matches.length ? (
             <SettingsSection>
-              {matches.map((agent) =>
-                option(
-                  agent.id,
-                  agent.name,
-                  draft.agentIds?.includes(agent.id) ?? false,
-                  () => patch({ agentIds: toggleChoice(draft.agentIds ?? [], agent.id) }),
-                  !draft.agentIds?.includes(agent.id) && (draft.agentIds?.length ?? 0) >= FOLLOW_UP_LIMITS.agents,
-                ),
-              )}
+              {matches.map((agent) => {
+                const checked = draft.agentIds?.includes(agent.id) ?? false;
+                return (
+                  <SettingsRow
+                    key={agent.id}
+                    disabled={pending || (!checked && (draft.agentIds?.length ?? 0) >= FOLLOW_UP_LIMITS.agents)}
+                    checked={checked}
+                    multiple
+                    disclosure={false}
+                    trailing={checked ? <Check size={18} color={accent} /> : null}
+                    onPress={() => patch({ agentIds: toggleChoice(draft.agentIds ?? [], agent.id) })}
+                  >
+                    <Typography.Paragraph>{agent.name}</Typography.Paragraph>
+                  </SettingsRow>
+                );
+              })}
             </SettingsSection>
           ) : (
             <SettingsNote>{t(agents.length ? "common.noMatches" : "followUps.noAgents")}</SettingsNote>
@@ -369,7 +358,7 @@ export function FollowUpSettings({
       selected ? (
         <SettingsSection
           title={t("followUps.email")}
-          footer={selected && draft.mailboxId ? t("followUps.mailDetail", { agent: selected.name }) : undefined}
+          footer={draft.mailboxId ? t("followUps.mailDetail", { agent: selected.name }) : undefined}
         >
           <SettingsRow
             trailing={
@@ -490,7 +479,8 @@ function EditFields({ item, snapshot, pending, change, failure }: FollowUpsScree
           onChange={setHasDeadline}
         />
         {hasDeadline ? (
-          <RoutineDatePicker
+          <DateRow
+            label={t("mobile.agent.record.date")}
             date={local.slice(0, 10)}
             disabled={pending}
             onChange={(date) => setLocal((value) => date + value.slice(10))}

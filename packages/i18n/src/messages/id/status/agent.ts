@@ -51,9 +51,17 @@ export const messages = {
   "status.agent.routineSkippedUsageLimit": "Dilewati karena batas penggunaan tercapai",
   "status.agent.routineSkippedNotRunning": "Dilewati karena OpenBot tidak berjalan",
   "status.agent.modelSwitchedForError": "Kesalahan penyedia. Beralih ke {model}.",
+  "status.agent.modelSwitchedForErrorReason": "Beralih ke {model} setelah kesalahan penyedia: {reason}",
+  "status.agent.modelSwitchCauseOutputLimit": "Balasan model tiga kali melebihi batas keluaran.",
+  "status.agent.modelSwitchCauseContextFull":
+    "Obrolan ini memenuhi jendela konteks model, sehingga model tidak punya ruang untuk menjawab.",
+  "status.agent.modelSwitchCauseStalled": "{provider} berhenti merespons.",
+  "status.agent.modelSwitchCauseConnectionLost": "Koneksi {provider} terputus.",
   "status.agent.modelSwitchedForNoAnswer": "{previous} mengakhiri giliran tanpa jawaban. Beralih ke {model}.",
   "status.agent.modelSwitchedForSpentBalance":
     "Kredit {previous} habis. Beralih ke {model}. Untuk menggunakannya lagi, tambahkan kredit lalu pilih kembali.",
+  "status.agent.modelSwitchedForDisabledAccount":
+    "Google menonaktifkan akun Google ini untuk Gemini. Beralih ke {model}. Untuk meminta Google mengaktifkan kembali akun ini: {link}",
   "status.agent.modelSwitchedForNoLicense":
     "Menurut Google, akun Anda tidak dapat menggunakan {previous}. Beralih ke {model}. Untuk mencobanya lagi, pilih kembali.",
   "status.agent.modelReturnedAfterError": "Beralih kembali ke {model} setelah kesalahan penyedia.",
@@ -268,6 +276,7 @@ export const messages = {
   "status.agent.browserActing": "Menggunakan halaman web…",
   "status.agent.browserPaying": "Mengirim pembayaran…",
   "status.agent.browserReviewing": "Meninjau halaman web…",
+  "status.agent.sharedComputerWaiting": "Menunggu {computer}. Jika ada permintaan, izinkan tindakan di sana.",
   "status.agent.memoriesSearching": "Menelusuri memori…",
   "status.agent.chatsSearching": "Menelusuri obrolan sebelumnya…",
   "status.agent.memoriesSearched": { other: "Menelusuri memori dan menemukan {count} hasil" },
@@ -291,7 +300,12 @@ export const messages = {
   "status.agent.agentCoordinating": "Berkoordinasi dengan agen lain…",
   "status.agent.agentResponseReviewing": "Meninjau respons agen lain…",
   "status.agent.commandRunningUnnamed": "Menjalankan perintah…",
+  "status.agent.stepsRunning": { other: "Menjalankan {count} langkah…" },
   "status.agent.toolStepWorking": "Melanjutkan ke langkah berikutnya dengan bantuan alat…",
+  "status.agent.toolsFinding": "Mencari alat yang tepat…",
+  "status.agent.toolsReading": "Membaca cara menggunakan alat…",
+  "status.agent.toolUsing": "Menggunakan alat “{tool}”…",
+  "status.agent.appToolUsing": "Menggunakan “{tool}” di {app}…",
   "status.agent.webSearching": "Mencari “{query}” di web…",
   "status.agent.urlFetching": "Mengunjungi {host}…",
   "status.agent.fileReading": "Membaca file {name}…",
@@ -325,6 +339,7 @@ export const messages = {
   "status.agent.vaultAdded": "Disimpan ke Brankas: {name}",
   "status.agent.vaultUpdated": "Diubah di Brankas: {name}",
   "status.agent.vaultDeleted": "Dihapus dari Brankas: {name}",
+  "status.agent.vaultPasswordNotSaved": "Kata sandi tidak disimpan ke Brankas: {name}",
   "status.agent.vaultSave": "Simpan ke Brankas",
   "status.agent.apiKeyScope.label": "Simpan untuk",
   "status.agent.apiKeyScope.vault": "Semua agen (Brankas)",
@@ -364,6 +379,17 @@ export const messages = {
   "status.agent.planStopped":
     "Agen berhenti saat masih ada langkah yang belum selesai dalam rencananya. Kirim pesan untuk melanjutkan.",
   "status.agent.turnStopped": "Agen berhenti.",
+  "status.agent.turnStoppedVideo":
+    "Agen berhenti, tetapi video yang dimulainya tidak berhenti. Video ini menggunakan {credits} kredit dan muncul di obrolan ini setelah siap.",
+  "status.agent.turnStoppedImage":
+    "Agen berhenti, tetapi gambar yang dimulainya tidak berhenti. Gambar ini menggunakan {credits} kredit dan muncul di obrolan ini setelah siap.",
+  "status.agent.turnStoppedMedia":
+    "Agen berhenti, tetapi {files} video dan gambar yang dimulainya tidak berhenti. Semuanya menggunakan {credits} kredit dan muncul di obrolan ini setelah siap.",
+  "status.agent.turnStoppedMediaNotMade":
+    "Agen berhenti. Video atau gambar yang dimulainya gagal dibuat dan tidak menggunakan kredit.",
+  "status.agent.turnStoppedMediaMissing":
+    "Agen berhenti. OpenBot tidak dapat mengambil video atau gambar yang dimulainya. {reason}",
+  "status.agent.turnStoppedMediaPart": "{detail} OpenBot tidak mendapatkan video atau gambar lain yang dimulainya.",
   "status.agent.restartStopped": "OpenBot dimulai ulang sebelum agen selesai. Kirim pesan untuk melanjutkan.",
   "status.agent.restartContinues": "OpenBot dimulai ulang sebelum agen selesai. Agen melanjutkan pekerjaan.",
   "status.agent.continuationLimitReached":

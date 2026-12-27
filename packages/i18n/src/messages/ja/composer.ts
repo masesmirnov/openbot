@@ -124,8 +124,13 @@ export const messages = {
   "composer.voice.limitSoon": "あと {seconds} 秒で録音が止まります。",
   "composer.voice.limitReached": "10 分の上限に達したため録音を停止しました。話した内容はメッセージに入っています。",
   "composer.voice.microphoneStopped": "マイクが停止しました。それまでに話した内容はメッセージに入っています。",
+  "composer.voice.leftChat":
+    "音声入力中のメッセージから移動したため、録音を停止しました。話した内容はそのメッセージに入っています。",
+  "composer.voice.stopped.limit": "10 分の上限に達したため録音を停止しました。",
+  "composer.voice.stopped.microphone": "マイクが停止しました。",
+  "composer.voice.stopped.left": "音声入力中のメッセージから移動したため、録音を停止しました。",
   "composer.voice.languageNotice":
-    "音声入力は英語など 25 のヨーロッパ言語から言語を自動で判別します。ほかの言語の場合や、違う言語で書かれる場合は、大きなモデル（{size}）を使ってください。その場合、テキストは停止後に表示されます。",
+    "音声入力は英語など 25 のヨーロッパ言語から言語を自動で判別します。ほかの言語の場合や、違う言語で書かれる場合は、使う言語を選んでください。音声入力は大きなモデル（{size}）を使い、テキストは停止後に表示されます。",
   "composer.voice.languageNotice.action": "別の言語を話す",
   "composer.send.saveQueued": "キューのメッセージを保存",
   "composer.send.voice": "音声メッセージを送信",
@@ -169,6 +174,7 @@ export const messages = {
   "composer.voice.silentMicrophoneHelp.windows": "設定 → システム → サウンドを開き、入力でマイクを選んでください。",
   "composer.voice.silentMicrophoneHelp.linux":
     "コンピューターのサウンド設定を開き、入力デバイスとしてマイクを選んでください。",
+  "composer.voice.dictationFailed": "音声入力を開始できませんでした。",
   "composer.voice.readFailed": "返信を読み上げられませんでした。",
   "composer.voice.languageUnsupported": "返信を読み上げられませんでした。この言語にはまだ対応していません。",
   "composer.error.saveEditTryAgain": "このコンピューターに編集を保存できませんでした。もう一度お試しください。",

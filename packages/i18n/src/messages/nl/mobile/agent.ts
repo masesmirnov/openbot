@@ -294,9 +294,18 @@ export const messages = {
   "mobile.agent.record.lateMonthDay": "Maanden zonder dag {day} worden overgeslagen.",
   "mobile.agent.record.cronHint":
     "Vijf velden: minuut, uur, dag van de maand, maand en weekdag. Zo draait 0 9 * * 1-5 om 9:00 op werkdagen.",
-  "mobile.agent.record.intervalMinutes": "Elke {amount} minuten",
-  "mobile.agent.record.intervalHours": "Elke {amount} uur",
-  "mobile.agent.record.intervalDays": "Elke {amount} dagen",
+  "mobile.agent.record.intervalMinutes": {
+    one: "Elke minuut",
+    other: "Elke {count} minuten",
+  },
+  "mobile.agent.record.intervalHours": {
+    one: "Elk uur",
+    other: "Elke {count} uur",
+  },
+  "mobile.agent.record.intervalDays": {
+    one: "Elke dag",
+    other: "Elke {count} dagen",
+  },
   "mobile.agent.record.intervalFirstRun": "Eerste run: {start}",
   "mobile.agent.record.intervalStarted": "Gestart: {start}",
   "mobile.agent.record.problem.invalidDate": "Deze maand heeft deze dag niet.",
@@ -398,7 +407,7 @@ export const messages = {
     "Turbomodus staat aan voor deze host, dus elke agent keurt automatisch goed.",
   "mobile.agent.access.workspaceNote": "De agent werkt in zijn werkruimte en de gedeelde map op de host.",
   "mobile.agent.access.askNote":
-    "De agent vraagt het je voordat hij een OpenBot-tool gebruikt of een site publiceert, en als zijn aanbieder om goedkeuring vraagt.",
+    "De agent vraagt het je vóór gevoelige acties, zoals een site publiceren, en als zijn aanbieder om goedkeuring vraagt.",
   "mobile.agent.access.fullNote": "De agent handelt zonder te vragen, behalve bij vragen die hij aan jou stelt.",
   "mobile.agent.access.fullTitle": "Deze agent volledige toegang geven?",
   "mobile.agent.access.askTitle": "Deze agent buiten zijn werkruimte laten werken?",
@@ -606,7 +615,10 @@ export const messages = {
   "mobile.agent.usage.tokenCount": "{tokens} tokens",
   "mobile.agent.usage.noDailyCost": "Geen dagelijkse kostenschattingen beschikbaar in deze periode.",
   "mobile.agent.usage.noDailyTokens": "Geen dagelijks tokengebruik vastgelegd in deze periode.",
-  "mobile.agent.usage.selectedDay": "{date} · {tokens} tokens · {cost} · {sessions} sessies",
+  "mobile.agent.usage.selectedDay": {
+    one: "{date} · {tokens} tokens · {cost} · {sessions} sessie",
+    other: "{date} · {tokens} tokens · {cost} · {sessions} sessies",
+  },
   "mobile.agent.usage.selectDay": "Kies een dag om de totalen te zien.",
   "mobile.agent.usage.tryOtherRange": "Probeer een andere periode om eerdere activiteit te zien.",
   "mobile.agent.usage.activity": "Activiteit",
@@ -854,7 +866,7 @@ export const messages = {
     "De berichten van deze chat worden gewist en de agent vergeet ze. De instellingen blijven.",
   "mobile.agent.deleteHistory.confirmTitle": "Chatgeschiedenis met {name} wissen?",
   "mobile.agent.deleteHistory.confirmBody":
-    "Alle berichten en bestanden van deze chat worden uit OpenBot gewist en de agent vergeet ze. Dit kun je niet ongedaan maken. Zijthreads, instructies, model, tools, herinneringen, werkruimte en browser veranderen niet.",
+    "Alle berichten en bestanden van deze chat worden uit OpenBot gewist en de agent vergeet ze. Dit kun je niet ongedaan maken. Zijthreads, instructies, model, tools, herinneringen, werkruimte en browser veranderen niet. OpenBot verwijdert ook de geschiedenis die de CLI-aanbieder bewaart. Een deel kan blijven: Codex archiveert zijn chats alleen, sommige aanbieders kunnen hun geschiedenis niet verwijderen, en een server met een oudere versie bewaart de geschiedenis.",
   "mobile.agent.deleteHistory.confirm": "Geschiedenis wissen",
   "mobile.agent.deleteHistory.failed": "Kan de geschiedenis niet wissen",
   "mobile.agent.deleteHistory.failedBody": "De host kan de geschiedenis niet verwijderen.",

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { basename, join, resolve } from "node:path";
 import { parseEmailLink } from "@openbot/contracts/email-links";
 import type {
   ConversationSnapshot,
@@ -26,6 +26,7 @@ import type {
 import { type UiBlockSpec, uiBlockActionIsPrivileged, uiBlockAnswersFromResponse } from "@openbot/contracts/ui-blocks";
 import { sourceText } from "@openbot/i18n/source";
 import { redactPostText, registerSecretValue } from "@openbot/logging";
+import { decodeRemoteEmailListPage } from "@openbot/team-client/email-decoding";
 import { Effect } from "effect";
 import { z } from "zod";
 import { AttentionRegistry, type PromptResponder } from "../src/backend/agent/attention-registry";
@@ -43,6 +44,8 @@ import { CodexAppServerClient } from "../src/backend/app-server-client";
 import { runCauseEffect } from "../src/backend/effect-boundary";
 import { OPENBOT_TOOL_DEFINITIONS } from "../src/backend/openbot-tools";
 import type { RequestId } from "../src/backend/protocol";
+import { makeResultStep, type ResultStep } from "./e2e-report";
+import { idleAttentionOptions, refusalOf } from "./provider-fakes/host";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/email-agent-tools-e2e");
 const PAGE = 2;
@@ -174,10 +177,12 @@ const live: {
   requestedByAdministrator: boolean;
   mailboxErrors: Map<string, EmailErrorCode>;
   listRecovers: boolean;
+  unsearchable: Set<string>;
 } = {
   enabled: true,
   mailboxErrors: new Map(),
   listRecovers: false,
+  unsearchable: new Set(),
   sendError: null,
   staleTotals: false,
   requestedByAdministrator: true,
@@ -371,6 +376,8 @@ const mail: AgentEmail = {
       const refusal = live.mailboxErrors.get(input.accountId);
       if (refusal && input.before !== undefined)
         return Effect.fail({ code: refusal, message: sourceText("error.email.auth") });
+      if (input.query !== undefined && live.unsearchable.has(input.accountId))
+        return Effect.succeed({ threads: [], next: null, unsearchable: true });
       const all = summaries(input);
       const start =
         input.before === undefined ? 0 : all.findIndex((thread) => thread.refs[0]?.uid === input.before) + 1;
@@ -455,7 +462,17 @@ const mail: AgentEmail = {
     const stored = findStored(input.accountId, input.ref);
     const bytes = stored?.files[input.part];
     const file = stored?.message.attachments.find((entry) => entry.part === input.part);
-    return bytes && file ? Effect.succeed({ name: file.name, type: file.type, bytes }) : Effect.fail(missing());
+    const picture = stored?.message.inline?.find((entry) => entry.part === input.part);
+    if (bytes && file) return Effect.succeed({ name: file.name, type: file.type, bytes });
+    if (bytes && picture) {
+      const [name = ""] = picture.contentId.split("@");
+      return Effect.succeed({
+        name: name.includes(".") ? name : `attachment-${input.part}`,
+        type: "image/png",
+        bytes,
+      });
+    }
+    return Effect.fail(missing());
   },
   messageLink: (input) => {
     const stored = findStored(input.accountId, input.ref);
@@ -635,6 +652,7 @@ const snapshot: ConversationSnapshot = {
   messages: [],
 };
 const registry = new AttentionRegistry({
+  ...idleAttentionOptions,
   conversation: {
     agentForThread: (threadId) => (threadId === THREAD ? AGENT : undefined),
     publicThreadId: (_agentId, threadId) => threadId,
@@ -644,17 +662,7 @@ const registry = new AttentionRegistry({
       changed();
     },
   },
-  browser: {
-    listTabs: () => [],
-    beginTakeover: () => Effect.succeed(false),
-    endTakeover: () => {},
-    toolCanUseTab: () => false,
-  },
-  hostedSites: { prepareApproval: () => Effect.succeed(null), resolveApproval: () => Effect.void },
-  routines: { markNeedsAttention: () => {}, markRunningForTurn: () => {}, runsTurn: () => false },
   emit: () => {},
-  emitError: () => {},
-  emitRuntimeSnapshot: () => {},
 });
 
 let nextRequest = 1;
@@ -717,28 +725,12 @@ function press(requestId: number, spec: UiBlockSpec, actionId: string, responder
   );
 }
 
-async function refused(run: Promise<unknown>): Promise<string> {
-  try {
-    await run;
-  } catch (error) {
-    return error instanceof Error ? error.message : String(error);
-  }
-  throw new Error("the answer was accepted");
-}
-
 async function plan(args: unknown) {
   return Effect.runPromise(tools.planSend(args, context));
 }
 
-const steps: Array<{ step: string; result: unknown }> = [];
-async function step(name: string, run: () => unknown): Promise<void> {
-  try {
-    steps.push({ step: name, result: (await run()) ?? "ok" });
-  } catch (error) {
-    steps.push({ step: name, result: { failed: error instanceof Error ? error.message : String(error) } });
-    throw new Error(`${name}: ${error instanceof Error ? error.message : String(error)}`);
-  }
-}
+const steps: ResultStep[] = [];
+const step = makeResultStep(steps);
 
 await rm(OUT, { recursive: true, force: true });
 await mkdir(OUT, { recursive: true });
@@ -746,7 +738,7 @@ await mkdir(OUT, { recursive: true });
 let failure: unknown = null;
 let orderId = "";
 try {
-  await step("the eight email tools are in the OpenBot tool catalog", () => {
+  await step("the email tools are in the OpenBot tool catalog", () => {
     const names = OPENBOT_TOOL_DEFINITIONS.map((tool) => tool.name).filter((name) => EMAIL_TOOL_NAMES.has(name));
     assert.deepEqual(names, [
       "email_mailboxes",
@@ -834,6 +826,31 @@ try {
     assert.equal(bad.ok, false);
     assert.ok(bad.text.includes("Correct the arguments"), bad.text);
     return { alias: page.threads.length, wrong: wrong.text };
+  });
+
+  await step("email_find says that a mail server cannot search, and keeps the matches of the others", async () => {
+    live.unsearchable.add(SUPPORT.id);
+    try {
+      const alone = await call("email_find", { mailbox: SUPPORT.address, query: "Support question" });
+      assert.deepEqual(found(alone.json).threads, []);
+      assert.ok(alone.text.includes(`The mail server of ${SUPPORT.address} cannot search mail text`), alone.text);
+      assert.ok(!alone.text.includes("No mail matches."), alone.text);
+      const listed = await call("email_find", { mailbox: SUPPORT.address });
+      assert.ok(found(listed.json).threads.length > 0);
+      assert.ok(!listed.text.includes("cannot search"), listed.text);
+      const both = await call("email_find", { query: "Invoice" });
+      assert.ok(found(both.json).threads.length > 0, both.text);
+      assert.ok(both.text.includes(`The mail server of ${SUPPORT.address} cannot search mail text`), both.text);
+    } finally {
+      live.unsearchable.clear();
+    }
+    const searched = await call("email_find", { mailbox: SUPPORT.address, query: "no such words" });
+    assert.ok(searched.text.includes("No mail matches."), searched.text);
+    const page = { threads: [], next: null };
+    assert.deepEqual(decodeRemoteEmailListPage(page), page);
+    assert.deepEqual(decodeRemoteEmailListPage({ ...page, unsearchable: true }), { ...page, unsearchable: true });
+    assert.throws(() => decodeRemoteEmailListPage({ ...page, unsearchable: "yes" }));
+    return { note: z.object({ note: z.string() }).parse(searched.json).note };
   });
 
   await step("email_read shows the newest messages without quotes or signatures and hides the secret", async () => {
@@ -1027,6 +1044,15 @@ try {
       folder: "Clients",
     });
     assert.equal(wrongSender.ok, false);
+    assert.match(exact.text, /moves new mail when it arrives/u);
+    for (const sender of [CAROL.address, "partner.test"]) {
+      const inbox = await organize({ action: "set_rule", mailbox: SUPPORT.address, sender, folder: "inbox" });
+      assert.equal(inbox.ok, true);
+      assert.match(inbox.text, /does not take mail out of Spam/u);
+      assert.match(inbox.text, /email_find in folder junk/u);
+      assert.doesNotMatch(inbox.text, /moves new mail/u);
+      assert.equal((await organize({ action: "remove_rule", mailbox: SUPPORT.address, sender })).ok, true);
+    }
     assert.equal((await call("email_update", { ids: [question.id], action: "move", folder: "Clients" })).ok, true);
     const shown = mailboxesSchema.parse((await call("email_mailboxes", { mailbox: SUPPORT.address })).json);
     const clients = shown.mailboxes[0]?.folders.find((entry) => entry.folder === "Clients");
@@ -1215,7 +1241,7 @@ try {
     assert.equal(emailSendCardSpec({ ...result.card, cc: many }), null, "a card hid part of the recipients");
     const card = showCard(result.card, result.letter, true);
     live.sendError = "auth";
-    const message = await refused(press(card.id, card.spec, EMAIL_SEND_ACTION_ID, MEMBER));
+    const message = await refusalOf(press(card.id, card.spec, EMAIL_SEND_ACTION_ID, MEMBER));
     assert.equal(message, sourceText("error.email.auth"));
     assert.equal(calls.sent.length, 0);
     assert.ok(!client.answers.has(card.id), "the agent got an answer");
@@ -1238,7 +1264,7 @@ try {
     assert.equal(result.letter.from, BILLING.address);
     assert.equal(result.letter.text, "Hi Dana.");
     const adminOnly = showCard(result.card, result.letter, false);
-    const message = await refused(press(adminOnly.id, adminOnly.spec, EMAIL_SEND_ACTION_ID, MEMBER));
+    const message = await refusalOf(press(adminOnly.id, adminOnly.spec, EMAIL_SEND_ACTION_ID, MEMBER));
     assert.equal(message, sourceText("error.backend.uiBlockActionNotAllowed"));
     await press(adminOnly.id, adminOnly.spec, "cancel");
     const shared = showCard(result.card, result.letter, true);
@@ -1349,7 +1375,7 @@ try {
     const card = showCard(result.card, result.letter, true);
     assert.equal(card.spec.title, sourceText("status.agent.gmailSend.title"));
     assert.ok(actionIds(card.spec).includes(EMAIL_SEND_ALWAYS_ACTION_ID));
-    const memberRefusal = await refused(press(card.id, card.spec, EMAIL_SEND_ALWAYS_ACTION_ID, MEMBER));
+    const memberRefusal = await refusalOf(press(card.id, card.spec, EMAIL_SEND_ALWAYS_ACTION_ID, MEMBER));
     assert.equal(memberRefusal, sourceText("error.backend.uiBlockActionNotAllowed"));
     assert.equal(calls.sent.length, before);
     assert.equal(sendsWithoutAsking.size, 0);
@@ -1369,7 +1395,7 @@ try {
     const before = calls.sent.length;
     const card = showCard(result.card, result.letter, true);
     live.sendError = "auth";
-    const failure = await refused(press(card.id, card.spec, EMAIL_SEND_ALWAYS_ACTION_ID, ADMIN));
+    const failure = await refusalOf(press(card.id, card.spec, EMAIL_SEND_ALWAYS_ACTION_ID, ADMIN));
     live.sendError = null;
     assert.equal(calls.sent.length, before);
     assert.equal(sendsWithoutAsking.size, 0);
@@ -1574,6 +1600,160 @@ try {
     assert.ok(result.text.includes("Server Settings"), result.text);
     assert.equal(send.kind, "result");
     return result.text;
+  });
+
+  await step("email_read and email_update accept the first id of a list with 4,500 conversations", async () => {
+    const size = 4_500;
+    const pageSize = 50;
+    const moved: EmailMessageRef[] = [];
+    const conversation = (uid: number): EmailThreadSummary => ({
+      id: `t-large-${uid}`,
+      accountId: SUPPORT.id,
+      folderPath: "INBOX",
+      subject: `Large inbox ${uid}`,
+      from: BOB,
+      preview: "Hello.",
+      at: new Date(Date.UTC(2026, 11, 1) - uid * 60_000).toISOString(),
+      unread: false,
+      starred: false,
+      attachments: false,
+      noReply: false,
+      tagIds: [],
+      count: 1,
+      refs: [{ folderPath: "INBOX", uid }],
+    });
+    const largeInbox = new AgentEmailTools(() => ({
+      ...mail,
+      list: ({ before = 0 }) =>
+        Effect.sync(() => {
+          const count = Math.min(pageSize, size - before);
+          const threads = Array.from({ length: count }, (_, index) => conversation(before + index + 1));
+          const last = before + count;
+          return { threads, next: last < size ? last : null };
+        }),
+      thread: () => Effect.succeed({ messages: [] }),
+      apply: (change) =>
+        Effect.sync(() => {
+          const refs = "refs" in change ? change.refs : [];
+          moved.push(...refs);
+          return { ok: true, id: null, refs } as const;
+        }),
+    }));
+    const ask = (tool: string, args: unknown) => Effect.runPromise(largeInbox.handle(tool, args, context));
+    const ids: string[] = [];
+    let cursor: string | undefined;
+    do {
+      const page = found(
+        JSON.parse(
+          textOf(await ask("email_find", { mailbox: SUPPORT.address, limit: pageSize, ...(cursor ? { cursor } : {}) })),
+        ),
+      );
+      ids.push(...page.threads.map((thread) => thread.id));
+      cursor = page.next;
+    } while (cursor);
+    assert.equal(new Set(ids).size, size);
+    const first = ids.slice(0, 1);
+    const read = await ask("email_read", { ids: first });
+    assert.ok(read.success, textOf(read));
+    const update = await ask("email_update", { ids: first, action: "move", folder: "Archive" });
+    assert.ok(update.success, textOf(update));
+    assert.deepEqual(moved, [{ folderPath: "INBOX", uid: 1 }]);
+    return { listed: ids.length };
+  });
+
+  await step("email_read saves the pictures in the text of an email after the attachments", async () => {
+    const png = (mark: number) => Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, mark]);
+    const inline = (contentId: string, part: string, size = 9) => ({ contentId, part, size });
+    const add = (
+      threadId: string,
+      fields: Partial<EmailMessage> & Pick<EmailMessage, "text">,
+      files: Record<string, Uint8Array>,
+    ) => addMessage(BILLING.id, threadId, { from: CAROL, subject: threadId, ...fields }, files);
+    const read = async (subjects: string[], saveFiles: boolean) => {
+      const ids: string[] = [];
+      for (const query of subjects) {
+        const thread = found((await call("email_find", { mailbox: BILLING.address, query })).json).threads[0];
+        assert.ok(thread, `${query} is missing`);
+        ids.push(thread.id);
+      }
+      const result = await call("email_read", { ids, saveFiles });
+      assert.ok(result.ok, result.text);
+      return z
+        .object({
+          conversations: z.array(
+            z.object({
+              messages: z.array(z.object({ pictures: z.number().optional() })),
+              saved: z.array(z.string()).optional(),
+              savedPictures: z.array(z.object({ cid: z.string(), path: z.string() })).optional(),
+              notSavedPictures: z.number().optional(),
+            }),
+          ),
+        })
+        .parse(result.json).conversations;
+    };
+
+    add(
+      "t-pasted",
+      { text: "See [cid:shot.png@01]", inline: [inline("shot.png@01", "2"), inline("logo.png@01", "3")] },
+      { "2": png(1), "3": png(2) },
+    );
+    add(
+      "t-pasted",
+      {
+        text: "Reply",
+        inline: [
+          inline("logo.png@02", "2"),
+          inline("no-name", "1.2"),
+          inline("fake.png@02", "4"),
+          inline("shot.png@02", "5"),
+          inline("named.png@02", "6"),
+        ],
+        attachments: [{ name: "named.png", size: 9, type: "image/png", part: "6" }],
+      },
+      { "2": png(2), "1.2": png(3), "4": new TextEncoder().encode("<html>"), "5": png(4), "6": png(5) },
+    );
+    const listed = (await read(["t-pasted"], false))[0];
+    assert.deepEqual(
+      listed?.messages.map((message) => message.pictures),
+      [2, 4],
+    );
+    assert.equal(listed?.savedPictures, undefined);
+    const pasted = (await read(["t-pasted"], true))[0];
+    assert.deepEqual(
+      pasted?.saved?.map((path) => basename(path)),
+      ["named.png"],
+    );
+    const pictures = pasted?.savedPictures?.map(({ cid, path }) => [cid, basename(path)]);
+    assert.deepEqual(pictures, [
+      ["logo.png@02", "logo.png"],
+      ["no-name", "attachment-1.2.png"],
+      ["shot.png@02", "shot.png"],
+      ["shot.png@01", "shot-2.png"],
+      ["logo.png@01", "logo.png"],
+    ]);
+    assert.equal(pasted?.notSavedPictures, 1);
+    const shot = pasted?.savedPictures?.find((picture) => picture.cid === "shot.png@01");
+    assert.ok(shot);
+    assert.deepEqual(new Uint8Array(await readFile(shot.path)), png(1));
+
+    add(
+      "t-many-pictures",
+      { text: "Pictures", inline: Array.from({ length: 12 }, (_, index) => inline(`p${index}.png@x`, `${index + 2}`)) },
+      Object.fromEntries(Array.from({ length: 12 }, (_, index) => [`${index + 2}`, png(100 + index)])),
+    );
+    add(
+      "t-one-document",
+      { text: "Document", attachments: [{ name: "contract.pdf", size: 5, type: "application/pdf", part: "2" }] },
+      { "2": new TextEncoder().encode("%PDF2") },
+    );
+    const [many, document] = await read(["t-many-pictures", "t-one-document"], true);
+    assert.deepEqual(
+      document?.saved?.map((path) => basename(path)),
+      ["contract.pdf"],
+    );
+    assert.equal(many?.savedPictures?.length, 9);
+    assert.equal(many?.notSavedPictures, 3);
+    return { pictures, manySaved: many?.savedPictures?.length, documentSaved: document?.saved?.length };
   });
 
   await step("no secret is in an agent answer, a sent email or a stored message", () => {

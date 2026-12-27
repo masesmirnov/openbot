@@ -18,6 +18,7 @@ const OUTCOME_TOOLS: ReadonlyMap<string, OutcomeTool> = new Map([
   ["send_gmail_draft", shown],
   ["send_outlook_draft", shown],
   ["send_to_channel", shown],
+  ["workflow_answer", shown],
   ["channel_reply", shown],
   ["dashboard", { outcome: "shown", readActions: new Set(["list"]) }],
   ["dashboard_page", { outcome: "shown", readActions: new Set(["list", "read"]) }],
@@ -34,6 +35,7 @@ const OUTCOME_TOOLS: ReadonlyMap<string, OutcomeTool> = new Map([
   ["email_update", saved],
   ["email_organize", saved],
   ["save_gmail_attachments", saved],
+  ["download_file", saved],
   ["write_health", saved],
 ]);
 

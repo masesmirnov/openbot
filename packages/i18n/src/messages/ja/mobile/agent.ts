@@ -293,9 +293,15 @@ export const messages = {
   "mobile.agent.record.lateMonthDay": "{day} 日がない月はスキップされます。",
   "mobile.agent.record.cronHint":
     "5 つのフィールド: 分、時、日、月、曜日。例えば 0 9 * * 1-5 は平日の 9:00 に実行されます。",
-  "mobile.agent.record.intervalMinutes": "{amount} 分ごと",
-  "mobile.agent.record.intervalHours": "{amount} 時間ごと",
-  "mobile.agent.record.intervalDays": "{amount} 日ごと",
+  "mobile.agent.record.intervalMinutes": {
+    other: "{count} 分ごと",
+  },
+  "mobile.agent.record.intervalHours": {
+    other: "{count} 時間ごと",
+  },
+  "mobile.agent.record.intervalDays": {
+    other: "{count} 日ごと",
+  },
   "mobile.agent.record.intervalFirstRun": "初回の実行: {start}",
   "mobile.agent.record.intervalStarted": "開始: {start}",
   "mobile.agent.record.problem.invalidDate": "この月にはこの日がありません。",
@@ -399,7 +405,7 @@ export const messages = {
     "このホストでは Turbo モードがオンのため、すべてのエージェントが自動承認します。",
   "mobile.agent.access.workspaceNote": "エージェントは、ホスト上のワークスペースと共有フォルダーで作業します。",
   "mobile.agent.access.askNote":
-    "エージェントは、OpenBot のツールを使う前、サイトを公開する前、およびプロバイダーが承認を求めたときに確認します。",
+    "エージェントは、サイトの公開など慎重な操作の前、およびプロバイダーが承認を求めたときに確認します。",
   "mobile.agent.access.fullNote": "エージェントは、あなたへの質問を除き、確認せずに操作します。",
   "mobile.agent.access.fullTitle": "このエージェントにフルアクセスを許可しますか？",
   "mobile.agent.access.askTitle": "このエージェントにワークスペースの外での作業を許可しますか？",
@@ -608,7 +614,9 @@ export const messages = {
   "mobile.agent.usage.tokenCount": "トークン数 {tokens}",
   "mobile.agent.usage.noDailyCost": "この期間の日別コスト推定はありません。",
   "mobile.agent.usage.noDailyTokens": "この期間に記録された日別のトークン使用量はありません。",
-  "mobile.agent.usage.selectedDay": "{date} · トークン数 {tokens} · {cost} · セッション数 {sessions}",
+  "mobile.agent.usage.selectedDay": {
+    other: "{date} · トークン数 {tokens} · {cost} · セッション数 {sessions}",
+  },
   "mobile.agent.usage.selectDay": "日を選択すると、その日の合計が表示されます。",
   "mobile.agent.usage.tryOtherRange": "以前のアクティビティを見るには、別の期間を選択してください。",
   "mobile.agent.usage.activity": "アクティビティ",
@@ -840,7 +848,7 @@ export const messages = {
   "mobile.agent.deleteHistory.footer": "このチャットのメッセージを削除し、エージェントも忘れます。設定は残ります。",
   "mobile.agent.deleteHistory.confirmTitle": "{name} とのチャット履歴を削除しますか？",
   "mobile.agent.deleteHistory.confirmBody":
-    "このチャットのすべてのメッセージとファイルをOpenBotから削除し、エージェントも忘れます。元に戻せません。サイドスレッド、指示、モデル、ツール、メモリー、ワークスペース、ブラウザーは変わりません。",
+    "このチャットのすべてのメッセージとファイルをOpenBotから削除し、エージェントも忘れます。元に戻せません。サイドスレッド、指示、モデル、ツール、メモリー、ワークスペース、ブラウザーは変わりません。CLI プロバイダーが保存している履歴も OpenBot が削除します。一部は残ることがあります。Codex はチャットをアーカイブするだけで、履歴を削除できないプロバイダーもあり、古いバージョンのサーバーでは履歴が残ります。",
   "mobile.agent.deleteHistory.confirm": "履歴を削除",
   "mobile.agent.deleteHistory.failed": "履歴を削除できませんでした",
   "mobile.agent.deleteHistory.failedBody": "ホストは履歴を削除できませんでした。",

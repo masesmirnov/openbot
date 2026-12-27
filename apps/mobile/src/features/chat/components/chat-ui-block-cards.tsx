@@ -22,7 +22,7 @@ import { router } from "expo-router";
 import { Button, Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
 import { type ReactNode, useEffect, useState } from "react";
-import { AccessibilityInfo, StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import { useCSSVariable, useUniwind } from "uniwind";
 import { useChatCardSurface } from "@/features/chat/components/chat-bubble-fill";
 import { ChatMarkdown } from "@/features/chat/components/chat-markdown";
@@ -35,6 +35,7 @@ import { SheetFormField } from "@/shared/components/sheet-form-field";
 import { useSecondsUntil } from "@/shared/lib/countdown";
 import { haptics } from "@/shared/lib/haptics";
 import { useText } from "@/shared/lib/text";
+import { useScreenReader } from "@/shared/lib/use-screen-reader";
 import { Check, X } from "@/shared/ui/icons";
 
 const DEFAULT_HOLD_MS = 800;
@@ -81,12 +82,12 @@ export function QuestionText({
   question,
   variant,
   header,
-  remoteContent = false,
+  remoteContent,
 }: {
   question: string;
   variant: "title" | "body" | "secondary";
   header?: string;
-  remoteContent?: boolean;
+  remoteContent: boolean;
 }) {
   const secondaryColor = useCSSVariable("--openbot-text-secondary");
   if (question.trim().includes("\n"))
@@ -105,7 +106,7 @@ export function QuestionText({
   );
 }
 
-export function QuestionDetail({ detail, remoteContent = false }: { detail: string; remoteContent?: boolean }) {
+export function QuestionDetail({ detail, remoteContent }: { detail: string; remoteContent: boolean }) {
   const secondaryColor = useCSSVariable("--openbot-text-secondary");
   return <ChatMarkdown body={detail} color={String(secondaryColor)} compact finished remoteContent={remoteContent} />;
 }
@@ -361,35 +362,19 @@ export function answeredSelect(
   };
 }
 
-function useScreenReaderEnabled(): boolean {
-  const [enabled, setEnabled] = useState(false);
-  useEffect(() => {
-    let active = true;
-    void AccessibilityInfo.isScreenReaderEnabled().then((value) => {
-      if (active) setEnabled(value);
-    });
-    const subscription = AccessibilityInfo.addEventListener("screenReaderChanged", setEnabled);
-    return () => {
-      active = false;
-      subscription.remove();
-    };
-  }, []);
-  return enabled;
-}
-
 export function ChatConfirmPrompt({
   spec,
   uiBlock,
   controller,
   canSend,
-  canEditPreview = false,
+  canEditPreview,
   refusedActionIds,
 }: {
   spec: UiConfirmBlock;
   uiBlock: ConversationUiBlock | undefined;
   controller: QuestionPromptController;
   canSend: boolean;
-  canEditPreview?: boolean;
+  canEditPreview: boolean;
   refusedActionIds?: readonly string[] | undefined;
 }) {
   const { t, locale } = useText();
@@ -410,7 +395,7 @@ export function ChatConfirmPrompt({
   const blankDraft = draft !== undefined && !draft.trim();
   const opensEditor = (action: UiAction) =>
     canEditPreview && uiConfirmPreviewEditable(spec) && action.id === UI_CONFIRM_EDIT_ACTION_ID;
-  const screenReader = useScreenReaderEnabled();
+  const screenReader = useScreenReader();
   const holdMs = spec.confirmHold ?? DEFAULT_HOLD_MS;
   const holdsPrimary = spec.danger === true || spec.confirmHold !== undefined;
   const isHeld = (action: UiAction) =>
@@ -568,30 +553,73 @@ export function ChatConfirmPrompt({
   );
 }
 
+export function ChoiceRow({
+  label,
+  meta,
+  checked,
+  multiple = false,
+  disabled,
+  onPress,
+}: {
+  label: string;
+  meta?: string | undefined;
+  checked: boolean;
+  multiple?: boolean | undefined;
+  disabled: boolean;
+  onPress: () => void;
+}) {
+  const accent = useThemeColor("accent");
+  return (
+    <Button
+      variant="ghost"
+      isDisabled={disabled}
+      accessibilityRole={multiple ? "checkbox" : "radio"}
+      accessibilityState={{ checked }}
+      accessibilityLabel={label}
+      className="h-auto min-h-12 justify-start rounded-[18px] px-2 py-2"
+      onPress={onPress}
+    >
+      <View
+        className={`h-6 w-6 items-center justify-center ${multiple ? "rounded-md" : "rounded-full"} ${checked ? "bg-accent/15" : "bg-control"}`}
+        style={{ borderCurve: "continuous" }}
+      >
+        {checked ? <Check color={String(accent)} size={16} /> : null}
+      </View>
+      <View className="min-w-0 flex-1 flex-row items-center gap-2">
+        <Typography type="body-sm" weight="medium" className="min-w-0 flex-1">
+          {label}
+        </Typography>
+        {meta ? (
+          <Typography type="body-xs" className="text-text-secondary">
+            {meta}
+          </Typography>
+        ) : null}
+      </View>
+    </Button>
+  );
+}
+
 export function ChatChoicePrompt({
   spec,
   controller,
   canSend,
-  remoteContent = false,
+  remoteContent,
 }: {
   spec: UiChoiceBlock;
   controller: QuestionPromptController;
   canSend: boolean;
-  remoteContent?: boolean;
+  remoteContent: boolean;
 }) {
   const { t } = useText();
   const card = useChatCardSurface();
-  const [muted, accent] = useThemeColor(["muted", "accent"]);
-  const { disabled, submit } = controller;
-  const [picked, setPicked] = useState<string[]>(() =>
-    spec.options.filter((option) => option.selected).map((option) => option.id),
-  );
+  const muted = useThemeColor("muted");
+  const { disabled, submit, setChoice } = controller;
+  const picked = controller.choice ?? spec.options.filter((option) => option.selected).map((option) => option.id);
 
   function toggle(id: string): void {
     void haptics.selection();
-    setPicked((current) =>
-      spec.multiple ? (current.includes(id) ? current.filter((item) => item !== id) : [...current, id]) : [id],
-    );
+    if (!spec.multiple) setChoice([id]);
+    else setChoice(picked.includes(id) ? picked.filter((item) => item !== id) : [...picked, id]);
   }
 
   return (
@@ -616,38 +644,17 @@ export function ChatChoicePrompt({
         </Button>
       </View>
       <View>
-        {spec.options.map((option) => {
-          const checked = picked.includes(option.id);
-          return (
-            <Button
-              key={option.id}
-              variant="ghost"
-              isDisabled={disabled}
-              accessibilityRole={spec.multiple ? "checkbox" : "radio"}
-              accessibilityState={{ checked }}
-              accessibilityLabel={option.label}
-              className="h-auto min-h-12 justify-start rounded-[18px] px-2 py-2"
-              onPress={() => toggle(option.id)}
-            >
-              <View
-                className={`h-6 w-6 items-center justify-center ${spec.multiple ? "rounded-md" : "rounded-full"} ${checked ? "bg-accent/15" : "bg-control"}`}
-                style={{ borderCurve: "continuous" }}
-              >
-                {checked ? <Check color={String(accent)} size={16} /> : null}
-              </View>
-              <View className="min-w-0 flex-1 flex-row items-center gap-2">
-                <Typography type="body-sm" weight="medium" className="min-w-0 flex-1">
-                  {option.label}
-                </Typography>
-                {option.meta ? (
-                  <Typography type="body-xs" className="text-text-secondary">
-                    {option.meta}
-                  </Typography>
-                ) : null}
-              </View>
-            </Button>
-          );
-        })}
+        {spec.options.map((option) => (
+          <ChoiceRow
+            key={option.id}
+            label={option.label}
+            meta={option.meta}
+            checked={picked.includes(option.id)}
+            multiple={spec.multiple}
+            disabled={disabled}
+            onPress={() => toggle(option.id)}
+          />
+        ))}
       </View>
       <View className="flex-row items-center gap-2">
         <Typography type="body-xs" className="flex-1 text-text-secondary">

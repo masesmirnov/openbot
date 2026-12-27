@@ -1,25 +1,24 @@
-import type {
-  VaultCardBrand,
-  VaultCardSummary,
-  VaultContactFields,
-  VaultContactSummary,
-  VaultImportResult,
-  VaultItemKind,
-  VaultItemSummary,
-  VaultSaveInput,
-  VaultSecretField,
-  VaultSecretRequest,
-  VaultState,
-  VaultTwoStepCodes,
-} from "@openbot/contracts/ipc";
 import {
   API_KEY_NAME_PATTERN,
   cardBrand,
+  EMPTY_VAULT_CONTACT,
   VAULT_API_KEY_LIMIT,
   VAULT_COUNTRY_CODES,
   VAULT_NOTES_LIMIT,
   VAULT_PASSWORD_LIMIT,
   VAULT_TEXT_LIMIT,
+  type VaultCardBrand,
+  type VaultCardSummary,
+  type VaultContactFields,
+  type VaultContactSummary,
+  type VaultImportResult,
+  type VaultItemKind,
+  type VaultItemSummary,
+  type VaultSaveInput,
+  type VaultSecretField,
+  type VaultSecretRequest,
+  type VaultState,
+  type VaultTwoStepCodes,
   vaultExpiryText,
 } from "@openbot/contracts/ipc";
 import { normalizeTwoStepKey } from "@openbot/contracts/two-step-code";
@@ -163,6 +162,7 @@ const SECRET_TEXT = {
 
 const digitsOf = (value: string) => value.replace(/\D/gu, "");
 const LINE_BREAK = /[\r\n]/u;
+const OUTER_LINE_BREAKS = /^\n+|\n+$/gu;
 
 function parseExpiry(text: string): { month: number; year: number } | null {
   const plain = text.normalize("NFKC").trim();
@@ -198,19 +198,6 @@ type ContactDraft = { kind: "contact" } & VaultContactFields;
 type ApiKeyDraft = { kind: "apiKey"; name: string; notes: string; key: string };
 type Draft = LoginDraft | CardDraft | ContactDraft | ApiKeyDraft;
 
-const EMPTY_CONTACT: VaultContactFields = {
-  label: "",
-  fullName: "",
-  address: "",
-  address2: "",
-  city: "",
-  region: "",
-  postalCode: "",
-  country: "",
-  phone: "",
-  email: "",
-};
-
 function draftOf(kind: VaultItemKind, item: VaultItemSummary | null): Draft {
   if (kind === "login")
     return item?.kind === "login"
@@ -234,7 +221,6 @@ function draftOf(kind: VaultItemKind, item: VaultItemSummary | null): Draft {
           expiry: vaultExpiryText(item.expMonth, item.expYear),
           securityCode: "",
           billingContactId: item.billingContactId ?? "",
-          // The item can come from a store, and IPC cannot clone a store proxy, so the list is copied.
           fillSites: [...item.fillSites],
           autoPay: item.limit !== undefined,
           limit: vaultCardLimitDraft(item.limit),
@@ -259,7 +245,7 @@ function draftOf(kind: VaultItemKind, item: VaultItemSummary | null): Draft {
     const { id: _id, kind: _kind, ...fields } = item;
     return { kind, ...fields };
   }
-  return { kind, ...EMPTY_CONTACT };
+  return { kind, ...EMPTY_VAULT_CONTACT };
 }
 
 function prefilled(draft: Draft, values: Readonly<Record<string, string>>): Draft {
@@ -745,7 +731,6 @@ export function VaultPanel(props: VaultPanelProps) {
                     <ItemGroup class="settings-modal-card" surface="subtle" aria-label={t("vault.near.tab")}>
                       <VaultNearWalletRow
                         status={near().status}
-                        agents={near().agents}
                         actions={near().actions}
                         onOpen={() => setNearPage(true)}
                       />
@@ -770,7 +755,7 @@ export function VaultPanel(props: VaultPanelProps) {
             agents={agentChoices()}
             cardLimits={props.state.cardLimits}
             savedCode={editingCode()}
-            onCopyCode={copyCode}
+            onCopyCode={props.onCopyText}
             onSave={(input) => props.onSave(input)}
             onReveal={props.onReveal}
             onClose={closeDialogs}
@@ -1116,8 +1101,10 @@ function SecretInput(props: {
   }
   const lines = () => props.field === "key" && LINE_BREAK.test(props.value);
   function pasteLines(event: ClipboardEvent & { currentTarget: HTMLInputElement }): void {
-    const text = (event.clipboardData?.getData("text") ?? "").replace(/\r\n?/gu, "\n");
-    if (props.field !== "key" || !LINE_BREAK.test(text)) return;
+    if (props.field !== "key") return;
+    const pasted = (event.clipboardData?.getData("text") ?? "").replace(/\r\n?/gu, "\n");
+    const text = pasted.replace(OUTER_LINE_BREAKS, "");
+    if (!text || (text === pasted && !LINE_BREAK.test(text) && !lines())) return;
     event.preventDefault();
     const input = event.currentTarget;
     const start = input.selectionStart ?? input.value.length;
@@ -1180,7 +1167,7 @@ function ItemDialog(props: {
   agents?: readonly VaultAgentChoice[] | undefined;
   cardLimits?: boolean | undefined;
   savedCode?: LiveTwoStepCode | undefined;
-  onCopyCode?: ((code: string) => void) | undefined;
+  onCopyCode?: ((code: string) => Promise<void>) | undefined;
   onSave: (input: VaultSaveInput) => Promise<void>;
   onReveal: (request: VaultSecretRequest) => Promise<string>;
   onClose: () => void;
@@ -1258,6 +1245,15 @@ function ItemDialog(props: {
     onRevealFailed: (error: unknown) => setFailure(errorDetails(error, t("vault.revealFailed"))),
   });
 
+  async function copyCode(code: string): Promise<void> {
+    setFailure(null);
+    try {
+      await props.onCopyCode?.(code);
+    } catch (error) {
+      setFailure(errorDetails(error, t("vault.copyFailed")));
+    }
+  }
+
   async function submit(): Promise<void> {
     if (step() === "key") {
       if (typedKey.valid()) setStep("check");
@@ -1321,14 +1317,14 @@ function ItemDialog(props: {
                 onChange={(password) => set(login(), { password })}
               />
             </Field>
-            <Show when={props.twoStep && !props.fromChat}>
+            <Show when={props.twoStep}>
               <TwoStepRow
                 on={twoStepOn(login())}
                 code={twoStepCode()}
                 now={typedKey.now()}
                 onSetUp={startSetup}
                 onRemove={removeTwoStep}
-                onCopy={(code) => props.onCopyCode?.(code)}
+                onCopy={(code) => void copyCode(code)}
               />
             </Show>
             <Show when={!props.fromChat}>
@@ -1410,7 +1406,7 @@ function ItemDialog(props: {
                 </NativeSelect>
               </Field>
             </Show>
-            <Show when={props.cardLimits && !props.fromChat}>
+            <Show when={props.cardLimits}>
               <div class="vault-wide">
                 <SwitchField
                   checked={card().autoPay}

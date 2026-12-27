@@ -2,6 +2,7 @@ import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import {
   type AgentPromptQuestion,
   type AgentPromptResolution,
+  answeredPromptResolution,
   MCP_ELICITATION_DECISION_QUESTION_ID,
 } from "@openbot/contracts/ipc";
 import {
@@ -63,8 +64,6 @@ export interface QuestionPromptBubbleProps {
   optionIcon?: (label: string) => JSX.Element;
   optionHint?: (label: string) => string | undefined;
   customIcon?: () => JSX.Element;
-  pending?: boolean;
-  readOnly?: boolean;
   resolution?: AgentPromptResolution | null;
   elementRef?: (element: HTMLDivElement | undefined) => void;
   sendShortcut?: SendShortcut | undefined;
@@ -104,20 +103,6 @@ function motionDuration(element: HTMLElement, property: string, fallback: number
   if (value.endsWith("ms")) return Number.parseFloat(value) || fallback;
   if (value.endsWith("s")) return (Number.parseFloat(value) || fallback / 1_000) * 1_000;
   return fallback;
-}
-
-function summaryResolution(questions: AgentPromptQuestion[], answers: Record<string, string[]>): AgentPromptResolution {
-  if (Object.keys(answers).length === 0) return { status: "cancelled" };
-  return {
-    status: "answered",
-    responses: Object.fromEntries(
-      questions.map((question) => {
-        const values = answers[question.id] ?? [];
-        if (values.length === 0) return [question.id, { status: "skipped" }];
-        return [question.id, question.isSecret ? { status: "answered" } : { status: "answered", answers: [...values] }];
-      }),
-    ),
-  };
 }
 
 function QuestionBody(props: { question: string; onOpenLink: (url: string) => void }) {
@@ -182,9 +167,9 @@ export function QuestionPromptBubble(props: QuestionPromptBubbleProps) {
   const resolution = () => props.resolution ?? state.sent;
   const resolved = () => resolution() !== null;
   const index = () => Math.min(state.step, Math.max(0, total() - 1));
-  const busy = () => Boolean(props.readOnly || props.pending || state.submitting || resolved());
-  const sending = () => Boolean(props.pending || (state.submitting && !props.quietSubmit));
-  const locked = () => Boolean(props.readOnly || sending() || resolved());
+  const busy = () => state.submitting || resolved();
+  const sending = () => state.submitting && !props.quietSubmit;
+  const locked = () => sending() || resolved();
   const position = (page: number): PagePosition => {
     const step = resolved() ? total() : state.step;
     return page < step ? "prev" : page === step ? "current" : "next";
@@ -329,7 +314,7 @@ export function QuestionPromptBubble(props: QuestionPromptBubbleProps) {
       if (reset) {
         draft.picks = {};
         draft.drafts = {};
-      } else if (completed) draft.sent = summaryResolution(props.questions, result);
+      } else if (completed) draft.sent = answeredPromptResolution(props.questions, result);
     });
     if (!completed) return;
     props.onDraftsChange?.(undefined);

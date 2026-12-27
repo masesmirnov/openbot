@@ -9,9 +9,11 @@ import {
   type WorkspaceDirectory,
   type WorkspaceDirectoryEntry,
 } from "@openbot/contracts/ipc";
+import { decodeURIComponentSafely } from "@openbot/contracts/runtime-values";
 import { legacyAgentId } from "@openbot/contracts/validation";
 import { sourceText } from "@openbot/i18n/source";
 import { Effect, Result } from "effect";
+import { addedFolderRealPaths } from "./added-folder-state";
 import { type AttachmentOperationError, attachmentCall, attachmentFailure } from "./attachment-effects";
 import { isRecord } from "./protocol";
 
@@ -45,7 +47,7 @@ export function sharedPathFromInput(sharedRoot: string, written: string): string
 }
 
 export function workspacePathFromInput(workspaceRoot: string, agentId: string, inputPath: string): string {
-  const decoded = withoutSlashBeforeDrive(decodePath(inputPath.trim()));
+  const decoded = withoutSlashBeforeDrive(decodeURIComponentSafely(inputPath.trim()));
   const normalized = decoded.replaceAll("\\", "/");
   const legacyId = legacyAgentId(agentId);
   for (const prefix of [
@@ -98,13 +100,6 @@ const isInsideLinkedFolder = Effect.fn("Workspace.isInsideLinkedFolder")(functio
   return (yield* realRoots(links)).some((target) => isWithin(target, path));
 });
 
-export function decodePath(value: string): string {
-  try {
-    return decodeURIComponent(value);
-  } catch {
-    return value;
-  }
-}
 export const resolveSharedFile = Effect.fn("Workspace.resolveSharedFile")(function* (
   sharedRootPath: string,
   inputPath: string,
@@ -171,7 +166,7 @@ const resolveWorkspacePath = Effect.fn("Workspace.resolveWorkspacePath")(functio
   const workspaceRoot = yield* attachmentCall(() => realpath(agent.workspacePath));
   const candidatePath = workspacePathFromInput(agent.workspacePath, agent.id, inputPath);
   const memberMessage = sourceText("error.backend.workspacePathMissingForMember", { path: inputPath });
-  const readAllowedRoots = yield* Effect.cached(realRoots(options.allowedRoots ?? []));
+  const readAllowedRoots = yield* Effect.cached(addedFolderRealPaths(options.allowedRoots ?? []));
   const resolvedPath = yield* realpathWithLegacyRoot(agent, candidatePath).pipe(
     Effect.catch((error) => {
       const withoutLocation = candidatePath.replace(LOCATION_SUFFIX, "");
@@ -180,7 +175,7 @@ const resolveWorkspacePath = Effect.fn("Workspace.resolveWorkspacePath")(functio
     }),
     Effect.catch((error) => {
       if (!isMissing(error) || options.exactPath) return Effect.fail(error);
-      const requestedPath = decodePath(inputPath.trim());
+      const requestedPath = decodeURIComponentSafely(inputPath.trim());
       if (isRootedPath(requestedPath)) return Effect.fail(error);
       return findOutsideWorkspace(agent, workspaceRoot, candidatePath, requestedPath, readAllowedRoots, options).pipe(
         Effect.flatMap((found) => (found === null ? Effect.fail(error) : Effect.succeed(found))),
@@ -259,7 +254,7 @@ export const findWorkspacePath = Effect.fn("Workspace.findWorkspacePath")(functi
   agent: Pick<AgentSummary, "id" | "workspacePath">,
   inputPath: string,
 ): Effect.fn.Return<string | null, AttachmentOperationError> {
-  if (isRootedPath(decodePath(inputPath.trim()))) return null;
+  if (isRootedPath(decodeURIComponentSafely(inputPath.trim()))) return null;
   const candidatePath = workspacePathFromInput(agent.workspacePath, agent.id, inputPath);
   if (!isWithin(agent.workspacePath, candidatePath)) return null;
   const workspaceRoot = yield* attachmentCall(() => realpath(agent.workspacePath));

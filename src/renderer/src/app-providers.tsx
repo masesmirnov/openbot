@@ -158,11 +158,12 @@ interface ScopedConversationProps {
 function ScopedProviders(props: ParentProps<ScopedConversationProps>): JSX.Element {
   const platform = usePlatform();
   const { activeServerId, activeServer } = useServers();
-  const keepSidePanelFiles = !platform.secondaryWindow && untrack(activeServerId) === LOCAL_SERVER_ID;
+  const serverId = untrack(activeServerId);
+  const keepSidePanelFiles = !platform.secondaryWindow && serverId === LOCAL_SERVER_ID;
   if (!platform.secondaryWindow) closeBrowserWindowWithServerScope(props.stableConversation);
   const conversationController = {
     ...props.stableConversation,
-    ...createServerConversationState(keepSidePanelFiles),
+    ...createServerConversationState(keepSidePanelFiles, serverId),
   };
   return (
     <ConversationControllerProvider controller={conversationController}>

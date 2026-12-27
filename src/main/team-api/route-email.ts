@@ -54,7 +54,14 @@ import type { TeamApiEmail } from "./dependencies";
 import { seesEveryMailbox, singleMailboxOverview, singleMailboxTemplates } from "./email-single-mailbox";
 import { HttpError } from "./http-error";
 import type { RouteOutcome, TeamApiRequestContext } from "./request-context";
-import { readJson, requireAdmin, WEBRTC_FRAME_BODY_BUDGET } from "./request-helpers";
+import {
+  fittedToFrame,
+  jsonBytes,
+  parsedInput,
+  readJson,
+  requireAdmin,
+  WEBRTC_FRAME_BODY_BUDGET,
+} from "./request-helpers";
 
 const DRAFT_PATHS: ReadonlySet<string> = new Set(Object.values(EMAIL_DRAFTS_ROUTES));
 const LINK_PATHS: ReadonlySet<string> = new Set(Object.values(EMAIL_LINK_ROUTES));
@@ -103,11 +110,7 @@ function sendResultFor(result: EmailSendResult, capabilities: ReadonlySet<string
 }
 
 function parse<A>(decode: (value: unknown) => A, body: unknown): A {
-  try {
-    return decode(body);
-  } catch (error) {
-    throw new HttpError(400, error instanceof Error ? error.message : "Invalid email request.");
-  }
+  return parsedInput(decode, body, "Invalid email request.");
 }
 
 async function run<A>(operation: Effect.Effect<A, EmailError>): Promise<A> {
@@ -119,13 +122,8 @@ async function run<A>(operation: Effect.Effect<A, EmailError>): Promise<A> {
   }
 }
 
-function bytesOf(value: unknown): number {
-  return Buffer.byteLength(JSON.stringify(value));
-}
-
 function fitted<A>(value: A): A {
-  if (bytesOf(value) > WEBRTC_FRAME_BODY_BUDGET) throw new HttpError(413, sourceText("error.email.tooLargeToSend"));
-  return value;
+  return fittedToFrame(value, sourceText("error.email.tooLargeToSend"));
 }
 
 function cursorAfter(dropped: readonly EmailThreadSummary[], folderPath: string): number | null {
@@ -136,24 +134,16 @@ function cursorAfter(dropped: readonly EmailThreadSummary[], folderPath: string)
 }
 
 function fittedList(page: EmailListPage, folderPath: string): EmailListPage {
-  let bytes = bytesOf(page);
+  let bytes = jsonBytes(page);
   if (bytes <= WEBRTC_FRAME_BODY_BUDGET) return page;
   const threads = [...page.threads];
   const dropped: EmailThreadSummary[] = [];
   while (threads.length > 1 && bytes > WEBRTC_FRAME_BODY_BUDGET) {
     const thread = threads.pop();
     if (thread) dropped.push(thread);
-    bytes -= bytesOf(thread) + 1;
+    bytes -= jsonBytes(thread) + 1;
   }
-  return fitted({ threads, next: cursorAfter(dropped, folderPath) ?? page.next });
-}
-
-function oldestIndex(messages: readonly EmailMessage[]): number {
-  return messages.reduce(
-    (oldest, message, index, all) =>
-      Date.parse(message.at) < Date.parse(all[oldest]?.at ?? message.at) ? index : oldest,
-    0,
-  );
+  return fitted({ ...page, threads, next: cursorAfter(dropped, folderPath) ?? page.next });
 }
 
 function withoutRich({ html: _html, inline: _inline, ...message }: EmailMessage): EmailMessage {
@@ -167,7 +157,7 @@ function oldestFirst(messages: readonly EmailMessage[]): number[] {
 }
 
 function fittedThread(thread: EmailThread): EmailThread {
-  let bytes = bytesOf(thread);
+  let bytes = jsonBytes(thread);
   if (bytes <= WEBRTC_FRAME_BODY_BUDGET) return thread;
   const messages = [...thread.messages];
   for (const index of oldestFirst(messages)) {
@@ -175,12 +165,12 @@ function fittedThread(thread: EmailThread): EmailThread {
     if (bytes <= WEBRTC_FRAME_BODY_BUDGET) break;
     if (!message?.html) continue;
     const plain = withoutRich(message);
-    bytes -= bytesOf(message) - bytesOf(plain);
+    bytes -= jsonBytes(message) - jsonBytes(plain);
     messages[index] = plain;
   }
   while (messages.length > 1 && bytes > WEBRTC_FRAME_BODY_BUDGET) {
-    const [dropped] = messages.splice(oldestIndex(messages), 1);
-    bytes -= bytesOf(dropped) + 1;
+    const [dropped] = messages.splice(oldestFirst(messages)[0] ?? 0, 1);
+    bytes -= jsonBytes(dropped) + 1;
   }
   return fitted({ ...thread, messages });
 }

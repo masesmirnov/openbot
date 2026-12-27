@@ -311,9 +311,18 @@ export const messages = {
   "mobile.agent.record.lateMonthDay": "Se un mese non ha il giorno {day}, viene saltato.",
   "mobile.agent.record.cronHint":
     "Cinque campi: minuto, ora, giorno del mese, mese e giorno della settimana. Per esempio, 0 9 * * 1-5 viene eseguito alle 9:00 nei giorni feriali.",
-  "mobile.agent.record.intervalMinutes": "Una volta ogni {amount} minuti",
-  "mobile.agent.record.intervalHours": "Una volta ogni {amount} ore",
-  "mobile.agent.record.intervalDays": "Una volta ogni {amount} giorni",
+  "mobile.agent.record.intervalMinutes": {
+    one: "Una volta al minuto",
+    other: "Una volta ogni {count} minuti",
+  },
+  "mobile.agent.record.intervalHours": {
+    one: "Una volta all’ora",
+    other: "Una volta ogni {count} ore",
+  },
+  "mobile.agent.record.intervalDays": {
+    one: "Una volta al giorno",
+    other: "Una volta ogni {count} giorni",
+  },
   "mobile.agent.record.intervalFirstRun": "Prima esecuzione: {start}",
   "mobile.agent.record.intervalStarted": "Inizio: {start}",
   "mobile.agent.record.problem.invalidDate": "In questo mese quel giorno non esiste.",
@@ -416,7 +425,7 @@ export const messages = {
   "mobile.agent.access.autoApproveLocked": "Su questo host è attiva la modalità Turbo: ogni agente approva da solo.",
   "mobile.agent.access.workspaceNote": "L'agente lavora nel suo workspace e nella cartella condivisa sull'host.",
   "mobile.agent.access.askNote":
-    "L'agente ti chiede prima di usare un tool di OpenBot o pubblicare un sito, e quando il suo provider chiede un'approvazione.",
+    "L'agente ti chiede prima di azioni delicate, come pubblicare un sito, e quando il suo provider chiede un'approvazione.",
   "mobile.agent.access.fullNote": "L'agente agisce senza chiedere, tranne per le domande che ti pone.",
   "mobile.agent.access.fullTitle": "Dare accesso completo a questo agente?",
   "mobile.agent.access.askTitle": "Far lavorare questo agente fuori dal suo workspace?",
@@ -630,7 +639,10 @@ export const messages = {
   "mobile.agent.usage.tokenCount": "{tokens} token",
   "mobile.agent.usage.noDailyCost": "In questo intervallo non ci sono stime giornaliere della spesa.",
   "mobile.agent.usage.noDailyTokens": "In questo intervallo non risulta alcun consumo giornaliero di token.",
-  "mobile.agent.usage.selectedDay": "{date} · {sessions} sessioni · {tokens} token · {cost}",
+  "mobile.agent.usage.selectedDay": {
+    one: "{date} · {sessions} sessione · {tokens} token · {cost}",
+    other: "{date} · {sessions} sessioni · {tokens} token · {cost}",
+  },
   "mobile.agent.usage.selectDay": "Seleziona un giorno per vedere i suoi totali.",
   "mobile.agent.usage.tryOtherRange": "Prova un altro intervallo di date per vedere l’attività precedente.",
   "mobile.agent.usage.activity": "Attività",
@@ -877,7 +889,7 @@ export const messages = {
     "I messaggi di questa chat vengono eliminati e l'agente li dimentica. La sua configurazione resta.",
   "mobile.agent.deleteHistory.confirmTitle": "Eliminare la cronologia della chat con {name}?",
   "mobile.agent.deleteHistory.confirmBody":
-    "Tutti i messaggi e i file di questa chat vengono eliminati da OpenBot e l'agente li dimentica. Non puoi annullare. Thread secondari, istruzioni, modello, strumenti, memorie, spazio di lavoro e browser non cambiano.",
+    "Tutti i messaggi e i file di questa chat vengono eliminati da OpenBot e l'agente li dimentica. Non puoi annullare. Thread secondari, istruzioni, modello, strumenti, memorie, spazio di lavoro e browser non cambiano. OpenBot elimina anche la cronologia salvata dal provider CLI. Una parte può restare: Codex archivia soltanto le sue chat, alcuni provider non possono eliminare la propria e un server con una versione precedente la conserva.",
   "mobile.agent.deleteHistory.confirm": "Elimina cronologia",
   "mobile.agent.deleteHistory.failed": "Impossibile eliminare la cronologia",
   "mobile.agent.deleteHistory.failedBody": "L'host non ha potuto eliminare la cronologia.",

@@ -19,7 +19,6 @@ const FOLDER_PAGE_SIZE = 100;
 const FOLDER_PARALLEL_REQUESTS = 3;
 
 export interface MicrosoftGraphMcpOptions {
-  apiUrl?: string;
   fetch?: FetchLike;
 }
 
@@ -450,11 +449,7 @@ const OUTLOOK_CALENDAR_TOOLS: readonly McpToolDefinition[] = [
   },
 ];
 
-export function withMicrosoftGraphMcpFetch(
-  fetchFn: FetchLike,
-  resource: string,
-  options: MicrosoftGraphMcpOptions = {},
-): FetchLike {
+export function withMicrosoftGraphMcpFetch(fetchFn: FetchLike, resource: string): FetchLike {
   if (!isOutlookMcpUrl(resource)) return fetchFn;
   const wrapped = withMicrosoftProtectedResourceMetadata(fetchFn, resource);
   return async (input, init) => {
@@ -463,11 +458,12 @@ export function withMicrosoftGraphMcpFetch(
     const headers = new Headers(init?.headers);
     const body = await normalizeRequestBody(init?.body);
     return runCauseEffect(
-      handleMicrosoftGraphMcpRequest(
-        target,
-        { method: init?.method ?? "GET", headers, body, signal: init?.signal ?? undefined },
-        options,
-      ),
+      handleMicrosoftGraphMcpRequest(target, {
+        method: init?.method ?? "GET",
+        headers,
+        body,
+        signal: init?.signal ?? undefined,
+      }),
     );
   };
 }
@@ -490,7 +486,6 @@ export const handleMicrosoftGraphMcpRequest = Effect.fn("MicrosoftGraphMcp.handl
   if (!kind) return new Response(null, { status: 404 });
   const method = request.method.toUpperCase();
   if (method === "DELETE") return new Response(null, { status: 204 });
-  if (method === "GET") return new Response(null, { status: 405, headers: { allow: "POST, DELETE" } });
   if (method !== "POST") return new Response(null, { status: 405, headers: { allow: "POST, DELETE" } });
 
   const token = extractBearerToken(request.headers.get("authorization"));
@@ -694,8 +689,11 @@ const graphSegmentSchema = (max = 512) =>
     .max(max)
     .refine((value) => value !== "." && value !== "..", "Invalid Microsoft Graph identifier.");
 
+const optionalReadFilter = <T extends z.ZodType>(schema: T) =>
+  z.preprocess((value) => (typeof value === "string" && value.trim() === "" ? undefined : value), schema.optional());
+
 const listFoldersSchema = z.object({
-  parentFolder: graphSegmentSchema(256).optional(),
+  parentFolder: optionalReadFilter(graphSegmentSchema(256)),
   top: z.number().int().min(1).max(100).optional(),
   skip: z.number().int().min(0).max(5000).optional(),
 });
@@ -704,13 +702,13 @@ const createFolderSchema = z.object({
   parentFolder: graphSegmentSchema(256).optional(),
 });
 const listMessagesSchema = z.object({
-  folder: graphSegmentSchema(256).optional(),
+  folder: optionalReadFilter(graphSegmentSchema(256)),
   top: z.number().int().min(1).max(50).optional(),
   skip: z.number().int().min(0).max(500).optional(),
   unreadOnly: z.boolean().optional(),
-  from: z.string().trim().min(1).max(320).optional(),
-  after: z.string().trim().min(1).max(64).optional(),
-  before: z.string().trim().min(1).max(64).optional(),
+  from: optionalReadFilter(z.string().trim().min(1).max(320)),
+  after: optionalReadFilter(z.string().trim().min(1).max(64)),
+  before: optionalReadFilter(z.string().trim().min(1).max(64)),
 });
 const searchMessagesSchema = z.object({
   query: z.string().trim().min(1).max(500),
@@ -763,14 +761,14 @@ const listCalendarsSchema = z.object({ top: z.number().int().min(1).max(50).opti
 const listEventsSchema = z.object({
   startDateTime: z.string().trim().min(1).max(64),
   endDateTime: z.string().trim().min(1).max(64),
-  calendarId: graphSegmentSchema().optional(),
-  timeZone: z.string().trim().min(1).max(128).optional(),
+  calendarId: optionalReadFilter(graphSegmentSchema()),
+  timeZone: optionalReadFilter(z.string().trim().min(1).max(128)),
   top: z.number().int().min(1).max(100).optional(),
 });
 const getEventSchema = z.object({
   eventId: graphSegmentSchema(),
-  calendarId: graphSegmentSchema().optional(),
-  timeZone: z.string().trim().min(1).max(128).optional(),
+  calendarId: optionalReadFilter(graphSegmentSchema()),
+  timeZone: optionalReadFilter(z.string().trim().min(1).max(128)),
 });
 const createEventSchema = z.object({
   subject: z.string().trim().min(1).max(1_000),
@@ -813,7 +811,7 @@ const findFreeBusySchema = z.object({
   schedules: z.array(z.string().trim().min(1).max(320)).min(1).max(20),
   startDateTime: z.string().trim().min(1).max(64),
   endDateTime: z.string().trim().min(1).max(64),
-  timeZone: z.string().trim().min(1).max(128).optional(),
+  timeZone: optionalReadFilter(z.string().trim().min(1).max(128)),
   availabilityViewInterval: z.number().int().min(5).max(1440).optional(),
 });
 
@@ -1588,7 +1586,6 @@ const graphFetch = Effect.fn("MicrosoftGraphMcp.graphFetch")(function* (
   options: MicrosoftGraphMcpOptions,
 ): Effect.fn.Return<GraphFetchResult, GraphToolError> {
   const run = options.fetch ?? fetch;
-  const baseUrl = (options.apiUrl ?? MICROSOFT_GRAPH_API_URL).replace(/\/+$/u, "");
   const timeout = AbortSignal.timeout(GRAPH_TIMEOUT_MS);
   const signal = request.signal ? AbortSignal.any([request.signal, timeout]) : timeout;
   const response = yield* Effect.tryPromise({
@@ -1599,7 +1596,7 @@ const graphFetch = Effect.fn("MicrosoftGraphMcp.graphFetch")(function* (
         ...(request.body !== undefined ? { "Content-Type": "application/json" } : {}),
         ...(request.headers ?? {}),
       });
-      return run(`${baseUrl}${path}`, {
+      return run(`${MICROSOFT_GRAPH_API_URL}${path}`, {
         method: request.method,
         headers,
         ...(request.body !== undefined ? { body: JSON.stringify(request.body) } : {}),

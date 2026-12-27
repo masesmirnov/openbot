@@ -4,7 +4,7 @@ import { followUpInstant } from "@openbot/team-client/follow-ups";
 import { z } from "zod";
 import { FollowUpChangeError } from "../follow-ups/policy";
 import type { FollowUps } from "../follow-ups/service";
-import { type OpenBotToolResponse, openBotToolFailure, openBotToolResult } from "./routine-tools";
+import { type OpenBotToolResponse, openBotToolFailure, openBotToolResult } from "./openbot-tool-result";
 
 export const PROACTIVITY_TOOL = "proactivity_items";
 
@@ -44,6 +44,11 @@ export function runProactivityTool(
       ...(view.primary
         ? {}
         : { next: "Only the primary agent gets the items of all agents. The user chooses it in Proactivity." }),
+      ...(view.full
+        ? {
+            full: "The list is full, so Proactivity cannot save new items. Tell the user and ask which items to close.",
+          }
+        : {}),
       timezone: view.timezone,
       items: view.items.map((item) => ({
         id: item.id,

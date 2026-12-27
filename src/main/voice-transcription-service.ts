@@ -267,65 +267,53 @@ export class VoiceTranscriptionService extends EventEmitter<VoiceTranscriptionEv
 
   readonly transcribe = Effect.fn("VoiceTranscription.transcribe")(
     (audio: Uint8Array, meetModel?: VoiceModelId): Effect.Effect<VoiceTranscriptionResult, VoiceOperationError> =>
-      Effect.gen({ self: this }, function* () {
-        return yield* this.#queue.withPermit(
-          Effect.acquireUseRelease(
-            Effect.sync(() => {
-              this.#busy = true;
-            }),
-            () =>
-              Effect.gen({ self: this }, function* () {
-                const settings = this.#preferences.get();
-                const modelId = meetModel ?? settings.modelId;
-                const language = meetModel ? AUTOMATIC_VOICE_LANGUAGE : settings.language;
-                if (isGroqVoiceModelId(modelId)) {
-                  const recording = meetModel ? encodeVoiceServerWav(audio, VOICE_AUDIO_LIMITS.sampleRate) : audio;
-                  return yield* this.#transcribeAtGroq(recording, modelId, language);
-                }
-                if (meetModel === ELEVENLABS_VOICE_MODEL_ID) return yield* this.#transcribeMeetAtScribe(audio);
-                if (modelId === ELEVENLABS_VOICE_MODEL_ID) return yield* this.#transcribeAtElevenLabs(audio, language);
-                if (!isLocalVoiceModelId(modelId))
-                  return yield* new VoiceOperationError({
-                    cause: new Error(sourceText("error.voice.transcriptionFailed")),
-                  });
-                const modelStatus = yield* meetModel && modelId !== DEFAULT_VOICE_MODEL_ID
-                  ? this.#status(modelId)
-                  : this.downloadModel(modelId);
-                if (modelStatus.phase !== "ready")
-                  return yield* new VoiceOperationError({
-                    cause: new Error(modelStatus.message ?? sourceText("error.voice.modelUnavailable")),
-                  });
-                const startedAt = Date.now();
-                const pcm = meetModel ? audio : audio.slice(WAV_HEADER_BYTES);
-                const audioSeconds = (pcm.byteLength / BYTES_PER_SECOND).toFixed(1);
-                return yield* Effect.gen({ self: this }, function* () {
-                  const text = yield* this.#request(pcm, modelId, language);
-                  if (text.length > INPUT_LIMITS.messageText)
-                    return yield* new VoiceOperationError({ cause: new Error("The voice transcript is too long.") });
-                  logger.info(`Voice transcription of ${audioSeconds}s completed in ${Date.now() - startedAt}ms.`);
-                  return { text };
-                }).pipe(
-                  Effect.catch((error) => {
-                    const category = errorCategory(error.cause);
-                    if (category === "not-understood") {
-                      logger.info(`Voice transcription of ${audioSeconds}s gave only a repeat loop.`);
-                      if (meetModel) return Effect.succeed({ text: "" });
-                    } else
-                      logger.error(
-                        `Voice transcription of ${audioSeconds}s failed after ${Date.now() - startedAt}ms.`,
-                        category,
-                      );
-                    return Effect.fail(new VoiceOperationError({ cause: userFacingError(error.cause) }));
-                  }),
+      this.#whileBusy(() =>
+        Effect.gen({ self: this }, function* () {
+          const settings = this.#preferences.get();
+          const modelId = meetModel ?? settings.modelId;
+          const language = meetModel ? AUTOMATIC_VOICE_LANGUAGE : settings.language;
+          if (isGroqVoiceModelId(modelId)) {
+            const recording = meetModel ? encodeVoiceServerWav(audio, VOICE_AUDIO_LIMITS.sampleRate) : audio;
+            return yield* this.#transcribeAtGroq(recording, modelId, language);
+          }
+          if (meetModel === ELEVENLABS_VOICE_MODEL_ID) return yield* this.#transcribeMeetAtScribe(audio);
+          if (modelId === ELEVENLABS_VOICE_MODEL_ID) return yield* this.#transcribeAtElevenLabs(audio, language);
+          if (!isLocalVoiceModelId(modelId))
+            return yield* new VoiceOperationError({
+              cause: new Error(sourceText("error.voice.transcriptionFailed")),
+            });
+          const modelStatus = yield* meetModel && modelId !== DEFAULT_VOICE_MODEL_ID
+            ? this.#status(modelId)
+            : this.downloadModel(modelId);
+          if (modelStatus.phase !== "ready")
+            return yield* new VoiceOperationError({
+              cause: new Error(modelStatus.message ?? sourceText("error.voice.modelUnavailable")),
+            });
+          const startedAt = Date.now();
+          const pcm = meetModel ? audio : audio.slice(WAV_HEADER_BYTES);
+          const audioSeconds = (pcm.byteLength / BYTES_PER_SECOND).toFixed(1);
+          return yield* Effect.gen({ self: this }, function* () {
+            const text = yield* this.#request(pcm, modelId, language);
+            if (text.length > INPUT_LIMITS.messageText)
+              return yield* new VoiceOperationError({ cause: new Error("The voice transcript is too long.") });
+            logger.info(`Voice transcription of ${audioSeconds}s completed in ${Date.now() - startedAt}ms.`);
+            return { text };
+          }).pipe(
+            Effect.catch((error) => {
+              const category = errorCategory(error.cause);
+              if (category === "not-understood") {
+                logger.info(`Voice transcription of ${audioSeconds}s gave only a repeat loop.`);
+                if (meetModel) return Effect.succeed({ text: "" });
+              } else
+                logger.error(
+                  `Voice transcription of ${audioSeconds}s failed after ${Date.now() - startedAt}ms.`,
+                  category,
                 );
-              }),
-            () =>
-              Effect.sync(() => {
-                this.#busy = false;
-              }),
-          ),
-        );
-      }).pipe(
+              return Effect.fail(new VoiceOperationError({ cause: userFacingError(error.cause) }));
+            }),
+          );
+        }),
+      ).pipe(
         Effect.forkIn(this.#scope, { startImmediately: true }),
         Effect.flatMap((fiber) =>
           meetModel ? Fiber.join(fiber).pipe(Effect.onInterrupt(() => Fiber.interrupt(fiber))) : Fiber.join(fiber),
@@ -333,24 +321,17 @@ export class VoiceTranscriptionService extends EventEmitter<VoiceTranscriptionEv
       ),
   );
 
-  readonly hasSpeech = Effect.fn("VoiceTranscription.hasSpeech")(function* (
+  hasSpeech(pcm: Uint8Array): Effect.Effect<boolean> {
+    return speechUnlessRefused(this.checkSpeech(pcm));
+  }
+
+  readonly checkSpeech = Effect.fn("VoiceTranscription.checkSpeech")(function* (
     this: VoiceTranscriptionService,
     pcm: Uint8Array,
   ) {
-    const fiber = yield* this.#queue
-      .withPermit(
-        Effect.acquireUseRelease(
-          Effect.sync(() => {
-            this.#busy = true;
-          }),
-          () => this.#hasSpeech(pcm),
-          () =>
-            Effect.sync(() => {
-              this.#busy = false;
-            }),
-        ),
-      )
-      .pipe(Effect.forkIn(this.#scope, { startImmediately: true }));
+    const fiber = yield* this.#whileBusy(() => this.#askSpeech(pcm)).pipe(
+      Effect.forkIn(this.#scope, { startImmediately: true }),
+    );
     return yield* Fiber.join(fiber).pipe(Effect.onInterrupt(() => Fiber.interrupt(fiber)));
   }).bind(this);
 
@@ -595,34 +576,37 @@ export class VoiceTranscriptionService extends EventEmitter<VoiceTranscriptionEv
   #loadInAdvance(modelId: LocalVoiceModelId): Effect.Effect<void> {
     if (this.#isLoaded(modelId)) return Effect.void;
     const startedAt = Date.now();
-    return this.#queue
-      .withPermit(
-        Effect.acquireUseRelease(
+    return this.#whileBusy(() =>
+      Effect.suspend(() => {
+        const { modelId: selected, language } = this.#preferences.get();
+        if (selected !== modelId || this.#isLoaded(modelId)) return Effect.void;
+        return this.#request(new Uint8Array(0), modelId, language).pipe(
+          Effect.tap(() =>
+            Effect.sync(() => logger.info(`Dictation model loaded in advance in ${Date.now() - startedAt}ms.`)),
+          ),
+          Effect.catch((error) =>
+            Effect.sync(() =>
+              logger.warn("Could not load the dictation model in advance.", errorCategory(error.cause)),
+            ),
+          ),
+        );
+      }),
+    ).pipe(Effect.forkIn(this.#scope, { startImmediately: true }), Effect.asVoid);
+  }
+
+  #whileBusy<A, E>(work: () => Effect.Effect<A, E>): Effect.Effect<A, E> {
+    return this.#queue.withPermit(
+      Effect.acquireUseRelease(
+        Effect.sync(() => {
+          this.#busy = true;
+        }),
+        work,
+        () =>
           Effect.sync(() => {
-            this.#busy = true;
+            this.#busy = false;
           }),
-          () =>
-            Effect.suspend(() => {
-              const { modelId: selected, language } = this.#preferences.get();
-              if (selected !== modelId || this.#isLoaded(modelId)) return Effect.void;
-              return this.#request(new Uint8Array(0), modelId, language).pipe(
-                Effect.tap(() =>
-                  Effect.sync(() => logger.info(`Dictation model loaded in advance in ${Date.now() - startedAt}ms.`)),
-                ),
-                Effect.catch((error) =>
-                  Effect.sync(() =>
-                    logger.warn("Could not load the dictation model in advance.", errorCategory(error.cause)),
-                  ),
-                ),
-              );
-            }),
-          () =>
-            Effect.sync(() => {
-              this.#busy = false;
-            }),
-        ),
-      )
-      .pipe(Effect.forkIn(this.#scope, { startImmediately: true }), Effect.asVoid);
+      ),
+    );
   }
 
   #isLoaded(modelId: LocalVoiceModelId): boolean {
@@ -685,20 +669,16 @@ export class VoiceTranscriptionService extends EventEmitter<VoiceTranscriptionEv
   }
 
   #hasSpeech(pcm: Uint8Array): Effect.Effect<boolean> {
+    return speechUnlessRefused(this.#askSpeech(pcm));
+  }
+
+  #askSpeech(pcm: Uint8Array): Effect.Effect<boolean, VoiceOperationError> {
     if (!existsSync(this.#addonPath) || !existsSync(this.#speechDetector)) return Effect.succeed(true);
     return this.#ask(
       { addonPath: this.#addonPath, speechDetector: this.#speechDetector, pcm },
       null,
       Math.max(SPEECH_CHECK_TIMEOUT_MS, (pcm.byteLength / BYTES_PER_SECOND) * SPEECH_CHECK_TIMEOUT_PER_AUDIO_SECOND_MS),
-    ).pipe(
-      Effect.map((answer) => !("speech" in answer) || answer.speech),
-      Effect.tapError((error) =>
-        Effect.sync(() =>
-          logger.warn("The speech check failed, so the recording counts as speech.", errorCategory(error.cause)),
-        ),
-      ),
-      Effect.orElseSucceed(() => true),
-    );
+    ).pipe(Effect.map((answer) => !("speech" in answer) || answer.speech));
   }
 
   #ask(
@@ -708,7 +688,7 @@ export class VoiceTranscriptionService extends EventEmitter<VoiceTranscriptionEv
   ): Effect.Effect<HostAnswer, VoiceOperationError> {
     return Effect.callback<HostAnswer, VoiceOperationError>((resume) => {
       this.#cancelIdleStop();
-      if (modelId !== null && this.#hostModelId !== modelId) this.#stopHost();
+      if (modelId !== null && this.#hostModelId !== null && this.#hostModelId !== modelId) this.#stopHost();
       const host = this.#ensureHost();
       if (modelId !== null) this.#hostModelId = modelId;
       const id = this.#nextRequestId++;
@@ -794,6 +774,17 @@ export class VoiceTranscriptionService extends EventEmitter<VoiceTranscriptionEv
     this.#hostModelId = null;
     host?.kill();
   }
+}
+
+function speechUnlessRefused(check: Effect.Effect<boolean, VoiceOperationError>): Effect.Effect<boolean> {
+  return check.pipe(
+    Effect.tapError((error) =>
+      Effect.sync(() =>
+        logger.warn("The speech check failed, so the recording counts as speech.", errorCategory(error.cause)),
+      ),
+    ),
+    Effect.orElseSucceed(() => true),
+  );
 }
 
 function groqRefusal(status: number): string | null {

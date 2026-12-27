@@ -523,8 +523,6 @@ export const messages = {
   "settings.telemetryOff.confirm": "إيقاف",
   "settings.tab.general.title": "عام",
   "settings.tab.general.description": "اختر كيف تعمل المحادثات وما يشاركه OpenBot.",
-  "settings.tab.agents.title": "الوكلاء",
-  "settings.tab.agents.description": "اختر ما يمكن للوكلاء على هذا الحاسوب فعله عندما لا تحدده لوكيل.",
   "settings.tab.notifications.title": "الإشعارات",
   "settings.tab.notifications.description": "اختر كيف ينبّهك OpenBot.",
   "settings.tab.voice.title": "الصوت",
@@ -560,8 +558,6 @@ export const messages = {
   "settings.preferences.loadFailed": "تعذّر تحميل إعداداتك.",
   "settings.preferences.saveFailed": "تعذّر حفظ هذا الإعداد. حاول مرة أخرى.",
   "settings.agentSelect.placeholder": "اختر وكيلًا",
-  "settings.agentSelect.empty": "لا وكلاء محليين",
-  "settings.agentSelect.label": "التثبيت في",
   "settings.disconnect.action": "قطع الاتصال",
   "settings.disconnect.pending": "جارٍ قطع الاتصال…",
   "settings.mobileConnect.phones.title": "هواتفك",
@@ -751,11 +747,12 @@ export const messages = {
   },
   "settings.profile.deletion.sharedServers": {
     zero: "لا تملك أي خادم يستخدمه أشخاص آخرون.",
-    one: "تملك خادمًا واحدًا يستخدمه أشخاص آخرون. أزِل الأشخاص الآخرين، أو انقل الخادم إلى مالك جديد.",
-    two: "تملك خادمين يستخدمهما أشخاص آخرون. أزِل الأشخاص الآخرين، أو انقل الخادمين إلى مالكين جدد.",
-    few: "تملك {count} خوادم يستخدمها أشخاص آخرون. أزِل الأشخاص الآخرين، أو انقل الخوادم إلى مالكين جدد.",
-    many: "تملك {count} خادمًا يستخدمها أشخاص آخرون. أزِل الأشخاص الآخرين، أو انقل الخوادم إلى مالكين جدد.",
-    other: "تملك {count} خادم يستخدمها أشخاص آخرون. أزِل الأشخاص الآخرين، أو انقل الخوادم إلى مالكين جدد.",
+    one: "تملك خادمًا واحدًا يستخدمه أشخاص آخرون. أزِل الأشخاص الآخرين في إعدادات الخادم > الأعضاء. إذا ظهر هناك «نقل الملكية»، فيمكنك بدلًا من ذلك نقل الخادم إلى مالك جديد.",
+    two: "تملك خادمين يستخدمهما أشخاص آخرون. أزِل الأشخاص الآخرين من كل خادم في إعدادات الخادم > الأعضاء. إذا ظهر هناك «نقل الملكية»، فيمكنك بدلًا من ذلك نقل ذلك الخادم إلى مالك جديد.",
+    few: "تملك {count} خوادم يستخدمها أشخاص آخرون. أزِل الأشخاص الآخرين من كل خادم في إعدادات الخادم > الأعضاء. إذا ظهر هناك «نقل الملكية»، فيمكنك بدلًا من ذلك نقل ذلك الخادم إلى مالك جديد.",
+    many: "تملك {count} خادمًا يستخدمها أشخاص آخرون. أزِل الأشخاص الآخرين من كل خادم في إعدادات الخادم > الأعضاء. إذا ظهر هناك «نقل الملكية»، فيمكنك بدلًا من ذلك نقل ذلك الخادم إلى مالك جديد.",
+    other:
+      "تملك {count} خادم يستخدمها أشخاص آخرون. أزِل الأشخاص الآخرين من كل خادم في إعدادات الخادم > الأعضاء. إذا ظهر هناك «نقل الملكية»، فيمكنك بدلًا من ذلك نقل ذلك الخادم إلى مالك جديد.",
   },
   "settings.profile.deletion.openBilling": "فتح الفوترة",
   "settings.profile.deletion.action": "حذف الحساب",
@@ -884,9 +881,6 @@ export const messages = {
   "settings.hostedSites.deleting": "جارٍ الحذف…",
   "settings.hostedSites.loadFailed": "تعذّر تحميل المواقع المستضافة.",
   "settings.hostedSites.deleteFailed": "تعذّر حذف الموقع.",
-  "settings.hostedSites.reloadFailed": "تعذّرت إعادة تحميل المواقع المستضافة.",
-  "settings.hostedServers.title": "خوادمك",
-  "settings.hostedServers.description": "لكل خادم وكلاؤه وملفاته ومهامه الدورية.",
   "settings.hostedServers.add": "إضافة خادم",
   "settings.hostedServers.planSpec": "{plan} · {vcpu} vCPU، وذاكرة {memory} GB، وتخزين {disk} GB",
   "settings.hostedServers.creating": "جارٍ الإنشاء…",
@@ -984,11 +978,11 @@ export const messages = {
   "settings.voice.language.modelLanguages":
     "اللغة التي تتحدث بها. يعرف هذا النموذج هذه اللغات فقط، ولا يكتشف اللغة بنفسه.",
   "settings.voice.language.parakeetChoose":
-    "يتعرّف Parakeet على اللغة المنطوقة بنفسه. إذا كتب بلغة خاطئة، فاختر لغتك هنا. يستخدم الإملاء الصوتي بعد ذلك Whisper large-v3 turbo ({size})، ولا يظهر النص إلا بعد أن تتوقف.",
+    "يتعرّف Parakeet على اللغة المنطوقة بنفسه. إذا كتب بلغة خاطئة، فاختر لغتك هنا. تستخدم الإنجليزية Parakeet Unified EN ({englishSize}). وتستخدم اللغات الأخرى Whisper large-v3 turbo ({size})، الذي لا يُظهر النص إلا بعد أن تتوقف.",
   "settings.voice.language.englishOnly":
     "يتعرّف Bark على الإنجليزية فقط. لتحديد لغة، استخدم Whisper أو Cohere أو ElevenLabs.",
-  "settings.voice.language.parakeetUnifiedEnglishOnly":
-    "يتعرّف Parakeet Unified على الإنجليزية فقط. لتحديد لغة، استخدم Whisper أو Cohere أو ElevenLabs.",
+  "settings.voice.language.parakeetEnglish":
+    "يتعرّف Parakeet Unified على الإنجليزية فقط. يستخدم الخيار «تلقائي» Parakeet TDT ({automaticSize}). وتستخدم اللغات الأخرى Whisper large-v3 turbo ({size})، الذي لا يُظهر النص إلا بعد أن تتوقف.",
   "settings.voice.language.automatic": "تلقائي",
   "settings.voice.pause.title": "التوقف قبل الإرسال",
   "settings.voice.pause.description":
@@ -1160,6 +1154,7 @@ export const messages = {
   "settings.voice.model.results": "النتائج",
   "settings.voice.model.noMatches": "لا يوجد نموذج يطابق البحث.",
   "settings.voice.model.noSuggested": "لا يوجد هنا نموذج يعرف كل لغاتك جيدًا.",
+  "settings.voice.model.noneKnowsWell": "لا يوجد هنا بعد نموذج يعرف هذه اللغات جيدًا: {languages}.",
   "settings.voice.model.gradeHelp":
     "الدرجات هي تقدير OpenBot لمدى معرفة النموذج بكل لغة من لغاتك، من A (الأفضل) إلى C. مع 3 لغات أو أكثر، يعرض الصف أضعف درجة. تعني الشرطة أن النموذج لا يدعم اللغة.",
   "settings.voice.model.parakeetUltra.description":

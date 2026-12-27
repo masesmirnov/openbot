@@ -10,14 +10,12 @@ import {
   TURN_FAILURE_NOTICE_ITEM_TYPE,
 } from "@openbot/contracts/ipc";
 import { sourceText } from "@openbot/i18n/source";
-import { Effect } from "effect";
 import { projectChatMessages } from "../apps/mobile/src/features/chat/model/chat-messages";
 import { AcpAgentClient } from "../src/backend/acp-client";
 import { type AcpFlavor, CURSOR_ACP_FLAVOR, customAgentFlavor, HERMES_ACP_FLAVOR } from "../src/backend/acp-flavor";
 import { turnAnswerOrAnnouncement } from "../src/backend/agent/next-step-note";
 import { generateTextWithoutTools } from "../src/backend/agent/profile-generation";
 import { isMissingProviderSessionError } from "../src/backend/agent/thread-items";
-import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
 import type { AgentClient } from "../src/backend/agent-client";
 import { AgentService } from "../src/backend/agent-service";
 import { AgentStore } from "../src/backend/agent-store";
@@ -28,6 +26,7 @@ import { type AppServerNotification, getRecord, getString, isRecord } from "../s
 import { requireProviderDriver } from "../src/backend/provider-drivers";
 import { CustomAgentStore } from "../src/main/custom-agent-store";
 import {
+  idleAgentBrowser,
   installFakeAgent,
   readJsonl,
   runTurn,
@@ -132,6 +131,23 @@ const CURSOR_CONNECTION_CASES = [
   ["quoted SSL error", `SAY:The last run stopped with Error: ${CURSOR_SSL_ERROR}`, false],
   ["explained SSL error", `SAY:Error: ${CURSOR_SSL_ERROR}\nThis means that the connection broke.`, false],
 ] as const;
+const CURSOR_FAILED = sourceText("error.provider.acpProviderFailed", { provider: "Cursor" });
+const CURSOR_MISSING_RESOURCE =
+  "NonRetriableError: Provider Error We're having trouble finding the resource you requested. If the problem persists, please contact support.";
+const CURSOR_DISK_FULL = "NonRetriableError: Out of disk space. Free some space and try again.";
+const CURSOR_PROVIDER_CASES = [
+  ["provider error reply", `SAY:Error: ${CURSOR_MISSING_RESOURCE}`, "provider_internal_error", CURSOR_FAILED],
+  ["provider error refusal", `REFUSE:${CURSOR_MISSING_RESOURCE}`, "provider_internal_error", CURSOR_FAILED],
+  ["quoted provider error", `SAY:The last run stopped with Error: ${CURSOR_MISSING_RESOURCE}`, null, null],
+  ["disk-full reply", `SAY:Error: ${CURSOR_DISK_FULL}`, null, null],
+  [
+    "disk-full refusal",
+    `REFUSE:${CURSOR_DISK_FULL}`,
+    "provider_internal_error",
+    `RequestError: Internal error: ${CURSOR_DISK_FULL}`,
+  ],
+] as const;
+const CURSOR_FOLLOW_UP = "The background build passed.";
 const {
   mcpServersLoadWithSession: _waitsForMcpServers,
   enableMcpServers: _changesCursorSettings,
@@ -553,6 +569,14 @@ interface RelayPlanContinuation {
   teammateResult: { status: string; teammateWorks: boolean; errors: string[] } | null;
   nextSteps: NextStepNotes[];
   chatAppAnswers: (string | null)[];
+  shortReplies: ShortReplyChat[];
+}
+
+interface ShortReplyChat {
+  requests: string[];
+  status: string;
+  shown: string[];
+  errors: string[];
 }
 
 const NOTHING_CONTINUED: RelayPlanContinuation = {
@@ -564,6 +588,7 @@ const NOTHING_CONTINUED: RelayPlanContinuation = {
   teammateResult: null,
   nextSteps: [],
   chatAppAnswers: [],
+  shortReplies: [],
 };
 
 interface Report {
@@ -589,6 +614,7 @@ interface Report {
   cursorPlanContinuation: RelayPlanContinuation | null;
   cursorLateSteps: Record<string, string | null>;
   checkedRelay: RelayPlanContinuation | null;
+  checkedOpenCode: RelayPlanContinuation | null;
   antigravityStepList: RelayPlanContinuation | null;
 }
 
@@ -600,31 +626,9 @@ const CURSOR_VERSION = "2026.12.02-5c6ebdc";
 const ANTIGRAVITY_VERSION = "1.6.1";
 const SETTLED = ["completed", "failed", "interrupted", "cancelled"];
 
-const unusedBrowserCall = () => Effect.die(new Error("Not used by this check."));
-const noBrowser: AgentBrowserHost = {
-  listTabs: () => [],
-  toolCanUseTab: () => false,
-  beginTakeover: unusedBrowserCall,
-  endTakeover: () => {},
-  userControlTabFor: () => null,
-  awaitUserControlRelease: unusedBrowserCall,
-  resolveUploadTarget: unusedBrowserCall,
-  handleDynamicTool: unusedBrowserCall,
-  onChanged: () => () => {},
-  onControlChanged: () => () => {},
-  onDocumentChanged: () => () => {},
-  clearControls: () => {},
-  endControl: () => {},
-  close: () => Effect.void,
-  clearAgentSession: () => Effect.void,
-  shareTab: () => undefined,
-  unshareThread: () => undefined,
-  agentTab: () => null,
-};
-
 async function runRelayPlanContinuation(
   parent: string,
-  provider: "acp" | "cursor" | "antigravity",
+  provider: "acp" | "cursor" | "antigravity" | "opencode",
   model: string,
   finishCheck = false,
 ): Promise<RelayPlanContinuation> {
@@ -640,6 +644,7 @@ async function runRelayPlanContinuation(
   });
   process.env.OPENBOT_CURSOR_PATH = executable;
   process.env.OPENBOT_ANTIGRAVITY_PATH = executable;
+  process.env.OPENBOT_OPENCODE_PATH = executable;
   process.env.GEMINI_HOME = join(root, "gemini");
   process.env.CURSOR_DATA_DIR = join(root, "cursor-data");
   const customAgents = new CustomAgentStore({ path: join(root, "agents.json"), cipher: xorCipher });
@@ -652,7 +657,7 @@ async function runRelayPlanContinuation(
   const agents = new AgentService({
     store,
     mailbox: new MailboxStore(userData, store.sharedRoot, store.database),
-    browser: noBrowser,
+    browser: idleAgentBrowser,
     preferredProvider: provider,
     offProviders: AGENT_PROVIDERS.filter((other) => other !== provider),
     credentials: {
@@ -746,6 +751,74 @@ async function runRelayPlanContinuation(
         ),
       };
     };
+    const readShortReplies = async (
+      requests: readonly { text: string; ends: string }[],
+      inThread = false,
+    ): Promise<ShortReplyChat> => {
+      const texts = requests.map(({ text }) => text);
+      const writer = await createAgent(texts.join(", "));
+      let threadId = store.list().find((item) => item.id === writer.id)?.threadId ?? "";
+      let taskId: string | undefined;
+      const errorsBefore = errors.length;
+      const shownAfter = (request: string) => {
+        const saved = database.readConversationPage(writer.id, threadId, { type: "latest" }, 200).messages;
+        const sentAt = saved.findLastIndex((message) => message.author === "user" && message.text === request);
+        const shown = saved
+          .slice(sentAt + 1)
+          .flatMap(({ itemType, text }) => (itemType === "commentary" || !text ? [] : [`${itemType}: ${text}`]));
+        return { status: saved[sentAt]?.delivery?.status ?? saved[sentAt]?.status ?? "", shown };
+      };
+      for (const { text, ends } of requests) {
+        if (inThread && taskId === undefined) {
+          const task = await runCauseEffect(agents.startTask({ agentId: writer.id, text }));
+          taskId = task.id;
+          threadId = task.threadId;
+        } else await runCauseEffect(agents.sendMessage({ agentId: writer.id, text, ...(taskId ? { taskId } : {}) }));
+        await waitForProvider(`the request "${text}" to end with "${ends}"`, () => {
+          const { status, shown } = shownAfter(text);
+          return shown.at(-1)?.endsWith(ends) && SETTLED.includes(status) && idle(writer.id);
+        });
+      }
+      const last = texts.at(-1) ?? "";
+      return { requests: texts, ...shownAfter(last), errors: errors.slice(errorsBefore) };
+    };
+    const readRepeatedResult = async (): Promise<ShortReplyChat> => {
+      const [lead, helper] = [await createAgent("Lead"), await createAgent("Helper")];
+      const threadId = store.list().find((item) => item.id === lead.id)?.threadId ?? "";
+      const errorsBefore = errors.length;
+      const results = () => agents.listQueue(lead.id).deliveries.filter((delivery) => delivery.sender.kind === "agent");
+      const settled = (count: number) =>
+        results().length === count && results().every(({ status }) => SETTLED.includes(status)) && idle(lead.id);
+      await runCauseEffect(agents.sendMessage({ agentId: lead.id, text: `DELEGATE ${helper.id} ${lead.id}` }));
+      await waitForProvider("the lead to answer the first result", () => settled(1));
+      await writeFile(release, "");
+      await waitForProvider("the second result to settle", () => settled(2) && idle(helper.id));
+      const saved = database.readConversationPage(lead.id, threadId, { type: "latest" }, 200).messages;
+      return {
+        requests: results().map(({ text }) => text),
+        status: results().at(-1)?.status ?? "",
+        shown: saved.flatMap(({ itemType, text }) =>
+          itemType === "no-answer-notice" || itemType === "turn-failure-notice" ? [`${itemType}: ${text}`] : [],
+        ),
+        errors: errors.slice(errorsBefore),
+      };
+    };
+    if (provider === "opencode") {
+      const work = { text: "DOT WORK", ends: "The report is ready." };
+      const sent = "The report was sent.";
+      const noAnswer = sourceText("error.provider.opencodeReasoningWithoutAnswer");
+      const shortReplies: ShortReplyChat[] = [];
+      for (const requests of [
+        [{ text: "DOT FIRST", ends: noAnswer }],
+        [work, { text: "DOT NEXT", ends: sent }],
+        [work, { text: "DOT DONE", ends: noAnswer }],
+        [{ text: "DOT STEP", ends: sent }],
+      ])
+        shortReplies.push(await readShortReplies(requests));
+      shortReplies.push(await readShortReplies([work, { text: "DOT DONE", ends: noAnswer }], true));
+      shortReplies.push(await readRepeatedResult());
+      return { ...NOTHING_CONTINUED, shortReplies };
+    }
     const nextSteps: NextStepNotes[] = [];
     if (finishCheck) {
       for (const kind of ["NOTES", "QUOTE", "PLAN", "PRICE"]) nextSteps.push(await readNotesTurns(kind));
@@ -836,6 +909,7 @@ async function runRelayPlanContinuation(
       unansweredErrors,
       teammateResult,
       nextSteps,
+      shortReplies: [],
       chatAppAnswers,
       notes: shown
         .slice(turnStart + 1)
@@ -869,6 +943,7 @@ const report: Report = {
   cursorPlanContinuation: null,
   cursorLateSteps: {},
   checkedRelay: null,
+  checkedOpenCode: null,
   antigravityStepList: null,
 };
 const clients: AgentClient[] = [];
@@ -1314,6 +1389,26 @@ try {
     assert.equal(result.reply.trim(), lost ? "" : text.slice("SAY:".length), `Cursor ${name}: the agent's reply.`);
   }
 
+  for (const [name, text, cause, error] of CURSOR_PROVIDER_CASES) {
+    cursorCause = null;
+    const result = await runTurn(cursorClient, cursorThread, { text, timeoutMs: 10_000 });
+    report.cursorConnection.push({ name, cause: cursorCause, ...result });
+    assert.equal(result.status, cause ? "failed" : "completed", `Cursor ${name}: the turn status.`);
+    assert.equal(cursorCause, cause, `Cursor ${name}: the failure cause.`);
+    assert.equal(result.error, error, `Cursor ${name}: the turn error.`);
+    assert.equal(result.reply.trim(), cause ? "" : text.slice("SAY:".length), `Cursor ${name}: the agent's reply.`);
+  }
+
+  cursorCause = null;
+  const followUp = await runTurn(cursorClient, cursorThread, {
+    text: `SAY:Error: ${CURSOR_MISSING_RESOURCE}THEN:${CURSOR_FOLLOW_UP}`,
+    timeoutMs: 10_000,
+  });
+  report.cursorConnection.push({ name: "follow-up after a provider error", cause: cursorCause, ...followUp });
+  assert.equal(followUp.status, "completed", "Cursor follow-up after a provider error: the turn completes.");
+  assert.equal(followUp.error, null, "Cursor follow-up after a provider error: no turn error.");
+  assert.equal(followUp.reply.trim(), CURSOR_FOLLOW_UP, "Cursor follow-up after a provider error: the agent's reply.");
+
   for (const kind of ["OPENREAD", "DONEREAD"]) {
     const lateStepThread = await startThread(cursorClient, { cwd: workspace });
     await runTurn(cursorClient, lateStepThread, { text: `READ ${kind}`, timeoutMs: 10_000 });
@@ -1326,6 +1421,7 @@ try {
 
   report.relayPlanContinuation = await runRelayPlanContinuation(root, "acp", RELAY_MODEL);
   report.checkedRelay = await runRelayPlanContinuation(root, "acp", RELAY_MODEL, true);
+  report.checkedOpenCode = await runRelayPlanContinuation(root, "opencode", "relay", true);
   report.cursorPlanContinuation = await runRelayPlanContinuation(root, "cursor", "relay");
   report.antigravityStepList = await runRelayPlanContinuation(root, "antigravity", "relay");
   for (const { kind, desktop, phone, preview } of report.antigravityStepList.nextSteps) {
@@ -1361,6 +1457,36 @@ try {
     report.cursorPlanContinuation.teammateResult,
     { status: "completed", teammateWorks: true, errors: [] },
     "Cursor: an empty turn for a teammate result ends quietly while another teammate still works.",
+  );
+
+  const noAnswer = sourceText("error.provider.opencodeReasoningWithoutAnswer");
+  const continued = { status: "completed", shown: ["final_answer: The report was sent."], errors: [] };
+  assert.deepEqual(
+    report.checkedOpenCode.shortReplies,
+    [
+      { requests: ["DOT FIRST"], status: "failed", shown: [`turn-failure-notice: ${noAnswer}`], errors: [noAnswer] },
+      { requests: ["DOT WORK", "DOT NEXT"], ...continued },
+      {
+        requests: ["DOT WORK", "DOT DONE"],
+        status: "completed",
+        shown: [`no-answer-notice: ${noAnswer}`],
+        errors: [noAnswer],
+      },
+      { requests: ["DOT STEP"], ...continued, shown: ["final_answer: .", ...continued.shown] },
+      {
+        requests: ["DOT WORK", "DOT DONE"],
+        status: "completed",
+        shown: [`no-answer-notice: ${noAnswer}`],
+        errors: [],
+      },
+      {
+        requests: ["The first part is done.", "All parts are done."],
+        status: "completed",
+        shown: [],
+        errors: [],
+      },
+    ],
+    "OpenCode: a reply of only punctuation continues through the finish check, or shows the no-answer notice, which a thread does not report to the main chat. It ends quietly for a second result of a handled request.",
   );
 
   const lateReads = new Map(report.cursorPlanContinuation.nextSteps.map((found) => [found.kind, found]));

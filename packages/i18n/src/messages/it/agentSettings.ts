@@ -180,7 +180,7 @@ export const messages = {
     "L’agente viene eseguito con accesso completo al computer dal suo workspace e dalla cartella condivisa.",
 
   "agentSettings.runtime.askNote":
-    "Ti chiede prima di usare un tool di OpenBot o pubblicare un sito, e quando il suo provider chiede un'approvazione.",
+    "Ti chiede prima di azioni delicate, come pubblicare un sito, e quando il suo provider chiede un'approvazione.",
   "agentSettings.runtime.fullNote": "Agisce senza chiedere, tranne per le domande che ti rivolge.",
   "agentSettings.access.workspace": "Limitato al workspace",
 
@@ -215,7 +215,7 @@ export const messages = {
   "agentSettings.deleteHistory.button": "Elimina",
   "agentSettings.deleteHistory.confirmTitle": "Eliminare la cronologia della chat con {name}?",
   "agentSettings.deleteHistory.confirmDescription":
-    "Tutti i messaggi e i file di questa chat vengono eliminati da OpenBot e l'agente li dimentica. Non puoi annullare. Thread secondari, istruzioni, modello, strumenti, memorie, spazio di lavoro e browser non cambiano.",
+    "Tutti i messaggi e i file di questa chat vengono eliminati da OpenBot e l'agente li dimentica. Non puoi annullare. Thread secondari, istruzioni, modello, strumenti, memorie, spazio di lavoro e browser non cambiano. OpenBot elimina anche la cronologia salvata dal provider CLI. Una parte può restare: Codex archivia soltanto le sue chat, alcuni provider non possono eliminare la propria e un server con una versione precedente la conserva.",
   "agentSettings.deleteHistory.confirm": "Elimina cronologia",
   "agentSettings.deleteHistory.failed": "Impossibile eliminare la cronologia.",
   "agentSettings.deleteAgent.title": "Elimina agente",

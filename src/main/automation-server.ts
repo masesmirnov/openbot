@@ -45,7 +45,7 @@ import {
   requireRunnableChange,
 } from "../backend/agent/model-tools";
 import { ProviderUnavailableError } from "../backend/agent/provider-unavailable";
-import type { AgentLifecycleFailed, AgentService } from "../backend/agent-service";
+import type { AgentActivity, AgentLifecycleFailed, AgentService } from "../backend/agent-service";
 import { writeFileAtomically } from "../backend/atomic-json-file";
 import { AUTOMATION_HEADERS_FILE, AUTOMATION_TOKEN_FILE, AUTOMATION_URL_FILE } from "../backend/automation-command";
 import { causeHelpers, runCauseEffect } from "../backend/effect-boundary";
@@ -63,6 +63,7 @@ const HOUR_MS = 60 * 60 * 1000;
 const BODY_LIMIT_BYTES = 32 * 1024;
 const RUN_PATH = /^\/v1\/agents\/([^/]+)\/routines\/([^/]+)\/run$/;
 const INSTRUCTIONS_BODY_LIMIT_BYTES = 256 * 1024;
+const LONG_TEXT_BODY_LIMIT_BYTES = 1024 * 1024;
 const AGENT_PATH =
   /^\/v1\/agents\/([^/]+)\/(messages|pending|settings|profile|instructions|agents|routines|context\/clear|deliveries\/([^/]+)|prompts\/([^/]+)\/answer|approvals\/([^/]+)\/respond|routines\/([^/]+)\/delete|routines\/([^/]+))$/;
 type DeliveryState = Pick<QueueDelivery, "recipientAgentId" | "turnId" | "error" | "status">;
@@ -120,8 +121,8 @@ export interface AutomationServerOptions {
     payload: string;
     waitId?: string;
   }) => Effect.Effect<Pick<RoutineRun, "id" | "deliveryId" | "status" | "error">, AgentLifecycleFailed>;
-  now?: () => number;
   sendMessage: AgentService["sendQueuedMessage"];
+  agentActivity: AgentService["agentActivity"];
   getLocalAttention: AgentService["getLocalAttention"];
   respondToLocalAttention: AgentService["respondToLocalAttention"];
   delivery: (deliveryId: string) => DeliveryState | null;
@@ -132,7 +133,6 @@ export interface AutomationServerOptions {
 
 export class AutomationServer {
   readonly #options: AutomationServerOptions;
-  readonly #now: () => number;
   readonly #runs = new Map<string, number[]>();
   #server: Server | null = null;
   #port = 0;
@@ -144,7 +144,6 @@ export class AutomationServer {
 
   constructor(options: AutomationServerOptions) {
     this.#options = options;
-    this.#now = options.now ?? Date.now;
   }
 
   readonly sync = Effect.fn("AutomationServer.sync")(function* (this: AutomationServer) {
@@ -310,7 +309,7 @@ export class AutomationServer {
     if (request.method === "GET" && route === "instructions")
       return send(response, 200, await this.#options.readInstructions(agentId));
     if (request.method === "GET" && route === "routines")
-      return send(response, 200, this.#options.listRoutines(agentId));
+      return send(response, 200, this.#options.listRoutines(agentId).map(routineWithHiddenFields));
     if (request.method !== "POST") return send(response, 405, { error: "method not allowed" });
     if (route === "context/clear") return this.#resetConversation(agentId, response);
     const routineId = route.startsWith("routines/") ? decodeRequestId(encodedRequestId) : null;
@@ -319,7 +318,7 @@ export class AutomationServer {
       logger.info(`A local script deleted routine ${routineId} of agent ${agentId}.`);
       return send(response, 200, { ok: true });
     }
-    const value = await readJson(request, route === "instructions" ? INSTRUCTIONS_BODY_LIMIT_BYTES : BODY_LIMIT_BYTES);
+    const value = await readJson(request, agentBodyLimit(route));
     const agent = this.#requireAgent(agentId);
     if (route === "profile") {
       const updated = await runCauseEffect(this.#options.updateAgent({ agentId, ...profileRequest(value) }));
@@ -338,7 +337,7 @@ export class AutomationServer {
       if (value.expected !== undefined && !isString(value.expected)) throw new HttpError(400, "expected is invalid.");
       const current = (await this.#options.readInstructions(agentId)).text;
       const shown = shownText(current);
-      if (hiddenMasks(current, shown).some((mask) => text.includes(mask)))
+      if (losesHiddenValue(current, text))
         throw new HttpError(409, sourceText("error.agent.instructionsHiddenSecrets"));
       const expected = value.expected === undefined || value.expected === shown ? current : value.expected;
       const file = await this.#options.saveInstructions({ agentId, text, expected });
@@ -353,7 +352,11 @@ export class AutomationServer {
       return send(response, 201, routine);
     }
     if (routineId !== null) {
-      const routine = this.#options.updateRoutine(decodeInput(parseUpdateRoutine, { ...value, agentId, routineId }));
+      const change = decodeInput(parseUpdateRoutine, { ...value, agentId, routineId });
+      const stored = this.#options.listRoutines(agentId).find((routine) => routine.id === routineId);
+      if (stored && ROUTINE_TEXT_FIELDS.some((field) => losesHiddenValue(stored[field], change[field])))
+        throw new HttpError(409, sourceText("error.agent.routineHiddenText"));
+      const routine = this.#options.updateRoutine(change);
       logger.info(`A local script changed routine ${routineId} of agent ${agentId}.`);
       return send(response, 200, routine);
     }
@@ -523,7 +526,7 @@ export class AutomationServer {
   }
 
   #takeSlot(agentId: string, routine = false): number {
-    const now = this.#now();
+    const now = Date.now();
     const recent = (this.#runs.get(agentId) ?? []).filter((time) => now - time < HOUR_MS);
     this.#runs.set(agentId, recent);
     const limit = this.#options.agentDefaults().automationRunsPerHour;
@@ -541,12 +544,14 @@ export class AutomationServer {
   }
 
   #listAgents() {
+    const activity = this.#options.agentActivity();
     return this.#options
       .listAgents()
       .filter((agent) => agentAutomationAllowed(agent, this.#options.agentDefaults()))
       .map((agent) => ({
         id: agent.id,
         name: agent.name,
+        ...agentStatus(activity.get(agent.id), this.#options.getLocalAttention(agent.id)),
         routines: this.#options
           .listRoutines(agent.id)
           .map((routine) => ({ id: routine.id, name: routine.name, active: routine.active })),
@@ -583,11 +588,6 @@ function decodePathPart(value: string): string | null {
   }
 }
 
-async function readBody(request: IncomingMessage, limit: number): Promise<string | null> {
-  const body = await readBodyWithin(request, limit);
-  return body === null ? null : body.toString("utf8");
-}
-
 const ROUTING_ID_KEYS: ReadonlySet<string> = new Set([
   "id",
   "agentId",
@@ -606,6 +606,19 @@ function send(response: ServerResponse, status: number, body: unknown): void {
   response.end(JSON.stringify(responseValue(body)));
 }
 
+function agentStatus(
+  activity: AgentActivity | undefined,
+  { prompts, approvals, browserTakeovers }: ReturnType<AgentService["getLocalAttention"]>,
+) {
+  const queuedMessages = activity?.queuedMessages ?? 0;
+  const needsPerson = approvals.length > 0 || browserTakeovers.length > 0 || prompts.some((prompt) => !prompt.detached);
+  return {
+    status: needsPerson ? "needs-person" : activity?.working ? "working" : queuedMessages > 0 ? "queued" : "ready",
+    turnStartedAt: activity?.turnStartedAt ? new Date(activity.turnStartedAt).toISOString() : null,
+    queuedMessages,
+  };
+}
+
 function responseValue(value: unknown, key?: string): LogValue {
   if (key !== undefined && ROUTING_ID_KEYS.has(key) && isString(value)) return value;
   if (Array.isArray(value)) return value.map((entry) => responseValue(entry));
@@ -614,15 +627,26 @@ function responseValue(value: unknown, key?: string): LogValue {
   return toLogValue(value);
 }
 
+function agentBodyLimit(route: string): number {
+  if (route === "instructions") return INSTRUCTIONS_BODY_LIMIT_BYTES;
+  const takesLongText =
+    route === "messages" ||
+    route === "agents" ||
+    route === "routines" ||
+    route.startsWith("routines/") ||
+    route.startsWith("prompts/");
+  return takesLongText ? LONG_TEXT_BODY_LIMIT_BYTES : BODY_LIMIT_BYTES;
+}
+
 async function readJson(request: IncomingMessage, limit = BODY_LIMIT_BYTES): Promise<DynamicRecord> {
   if (request.headers["content-type"]?.split(";", 1)[0]?.trim() !== "application/json") {
     throw new HttpError(415, "Content-Type must be application/json.");
   }
-  const body = await readBody(request, limit);
-  if (body === null) throw new HttpError(413, "The request body is too large.");
+  const body = await readBodyWithin(request, limit);
+  if (body === null) throw new HttpError(413, `The request body is too large. The limit is ${limit / 1024} KiB.`);
   let value: unknown;
   try {
-    value = body.length === 0 ? {} : JSON.parse(body);
+    value = body.length === 0 ? {} : JSON.parse(body.toString("utf8"));
   } catch {
     throw new HttpError(400, "The request body is not JSON.");
   }
@@ -698,8 +722,33 @@ function shownText(text: string): string {
   return isString(shown) ? shown : "";
 }
 
-function hiddenMasks(current: string, shown: string): string[] {
-  return [...new Set(shown.match(REDACTION_MASK) ?? [])].filter((mask) => !current.includes(mask));
+function hiddenValueCounts(text: string): Map<string, number> {
+  const shown = shownText(text);
+  const masks = new Set(shown.match(REDACTION_MASK) ?? []);
+  return new Map([...masks].map((mask) => [mask, occurrences(shown, mask) - occurrences(text, mask)]));
+}
+
+function occurrences(text: string, part: string): number {
+  return text.split(part).length - 1;
+}
+
+function losesHiddenValue(stored: string, sent: string | undefined): boolean {
+  if (sent === undefined) return false;
+  const kept = hiddenValueCounts(sent);
+  return [...hiddenValueCounts(stored)].some(([mask, hidden]) => {
+    const sentMasks = occurrences(sent, mask);
+    if (hidden <= 0 || sentMasks === 0) return false;
+    return sentMasks > occurrences(stored, mask) || (kept.get(mask) ?? 0) < hidden;
+  });
+}
+
+const ROUTINE_TEXT_FIELDS = ["name", "instruction"] as const;
+
+function routineWithHiddenFields(routine: Routine) {
+  const hiddenFields = ROUTINE_TEXT_FIELDS.filter((field) =>
+    [...hiddenValueCounts(routine[field]).values()].some((hidden) => hidden > 0),
+  );
+  return hiddenFields.length > 0 ? { ...routine, hiddenFields } : routine;
 }
 
 function decodeRequestId(encoded: string | undefined): string {

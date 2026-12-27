@@ -1,22 +1,14 @@
+import { BILLING_SUBSCRIPTION_STATUSES } from "@openbot/contracts/billing";
 import { licensePeriodAmount, licensePlanFromPrice } from "@openbot/contracts/license";
+import { isOneOf } from "@openbot/contracts/runtime-values";
 import { Effect, Schema } from "effect";
 import { readBillingCohortCounts } from "./billing-cohorts";
 import { BillingUsd, type BillingUsdCurrency } from "./billing-usd";
-import { SalesAnalyticsDelivery, SalesAnalyticsDeliveryError } from "./sales-analytics-delivery";
+import { SalesAnalyticsDelivery } from "./sales-analytics-delivery";
 import { isLicensePrice, STRIPE_API_VERSION } from "./stripe-client";
 
 const STRIPE_API_ORIGIN = "https://api.stripe.com";
 const STRIPE_TIMEOUT_MS = 10_000;
-const KNOWN_STRIPE_SUBSCRIPTION_STATUSES = new Set([
-  "active",
-  "past_due",
-  "canceled",
-  "unpaid",
-  "trialing",
-  "incomplete",
-  "incomplete_expired",
-  "paused",
-]);
 
 const StripeCoupon = Schema.Struct({
   amount_off: Schema.optional(Schema.NullOr(Schema.Int)),
@@ -386,13 +378,7 @@ export const captureBillingSnapshot = Effect.fn("captureBillingSnapshot")(functi
       },
       timestamp,
     )
-    .pipe(
-      Effect.mapError((error) =>
-        error instanceof SalesAnalyticsDeliveryError
-          ? new BillingSnapshotError({ code: "delivery" })
-          : snapshotError("delivery"),
-      ),
-    );
+    .pipe(Effect.mapError(() => snapshotError("delivery")));
   yield* deleteSnapshotProgress(bindings.DB, day).pipe(
     Effect.catch(() => Effect.sync(() => console.warn("billing snapshot: progress cleanup failed", { day }))),
   );
@@ -583,7 +569,7 @@ function subscriptionSample(
     const subscription = yield* readStripeSubscription(row.stripe_subscription_id, secretKey, fetcher);
     const status = subscription.status;
     if (status !== "active" && status !== "past_due" && status !== "trialing") {
-      if (!KNOWN_STRIPE_SUBSCRIPTION_STATUSES.has(status))
+      if (!isOneOf(BILLING_SUBSCRIPTION_STATUSES, status))
         return yield* new BillingSnapshotError({ code: "invalid_subscription" });
       return null;
     }
@@ -704,11 +690,9 @@ function inferInterval(
   items: readonly StripeSubscriptionItem[],
 ): Effect.Effect<"month" | "year" | null, BillingSnapshotError> {
   let result: "month" | "year" | null = null;
-  let sawRecurring = false;
   for (const item of items) {
     const recurring = item.price.recurring;
     if (!recurring) continue;
-    sawRecurring = true;
     const interval = recurring.interval;
     const count = recurring.interval_count ?? 1;
     if (count !== 1 || (interval !== "month" && interval !== "year"))
@@ -716,7 +700,7 @@ function inferInterval(
     if (result && result !== interval) return Effect.fail(new BillingSnapshotError({ code: "invalid_subscription" }));
     result = interval;
   }
-  return Effect.succeed(sawRecurring ? result : null);
+  return Effect.succeed(result);
 }
 
 function subscriptionAmountAfterDiscount(

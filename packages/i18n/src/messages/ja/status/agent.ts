@@ -38,9 +38,17 @@ export const messages = {
   "status.agent.routineSkippedUsageLimit": "スキップ: 使用量の上限に達しました",
   "status.agent.routineSkippedNotRunning": "スキップ: OpenBot が起動していませんでした",
   "status.agent.modelSwitchedForError": "プロバイダーのエラーが発生しました。{model} に切り替えました。",
+  "status.agent.modelSwitchedForErrorReason": "プロバイダーのエラーのため、{model} に切り替えました。{reason}",
+  "status.agent.modelSwitchCauseOutputLimit": "モデルの応答が出力上限を3回超えました。",
+  "status.agent.modelSwitchCauseContextFull":
+    "このチャットがモデルのコンテキストウィンドウを使い切ったため、モデルが応答する余地がありませんでした。",
+  "status.agent.modelSwitchCauseStalled": "{provider} が応答しなくなりました。",
+  "status.agent.modelSwitchCauseConnectionLost": "{provider} の接続が切れました。",
   "status.agent.modelSwitchedForNoAnswer": "{previous} が回答なしでターンを終了しました。{model} に切り替えました。",
   "status.agent.modelSwitchedForSpentBalance":
     "{previous} のクレジットがなくなりました。{model} に切り替えました。再び使うには、クレジットを追加してから選択してください。",
+  "status.agent.modelSwitchedForDisabledAccount":
+    "Google がこの Google アカウントでの Gemini の利用を停止しました。{model} に切り替えました。アカウントの再有効化を Google に依頼するには: {link}",
   "status.agent.modelSwitchedForNoLicense":
     "Google によると、このアカウントでは {previous} を使えません。{model} に切り替えました。もう一度試すには、選択してください。",
   "status.agent.modelReturnedAfterError": "プロバイダーのエラーの後、{model} に戻しました。",
@@ -165,6 +173,7 @@ export const messages = {
   "status.agent.browserActing": "Web ページを操作しています…",
   "status.agent.browserPaying": "支払いを送信しています…",
   "status.agent.browserReviewing": "Web ページを確認しています…",
+  "status.agent.sharedComputerWaiting": "{computer} を待っています。そこで確認が表示されたら、操作を許可してください。",
   "status.agent.memoriesSearching": "メモリーを検索しています…",
   "status.agent.chatsSearching": "過去のチャットを検索しています…",
   "status.agent.memoriesSearched": { other: "メモリーを検索しました: {count} 件見つかりました" },
@@ -188,7 +197,12 @@ export const messages = {
   "status.agent.agentCoordinating": "別のエージェントと連携しています…",
   "status.agent.agentResponseReviewing": "もう一方のエージェントの応答を確認しています…",
   "status.agent.commandRunningUnnamed": "コマンドを実行しています…",
+  "status.agent.stepsRunning": { other: "{count} ステップを実行しています…" },
   "status.agent.toolStepWorking": "ツールを使う次の手順に取り組んでいます…",
+  "status.agent.toolsFinding": "適切なツールを探しています…",
+  "status.agent.toolsReading": "ツールの使い方を読んでいます…",
+  "status.agent.toolUsing": "ツール「{tool}」を使用しています…",
+  "status.agent.appToolUsing": "{app} の「{tool}」を使用しています…",
   "status.agent.webSearching": "Web で「{query}」を検索しています…",
   "status.agent.urlFetching": "{host} を開いています…",
   "status.agent.fileReading": "{name} を読んでいます…",
@@ -209,6 +223,7 @@ export const messages = {
   "status.agent.teammateAnswered": "{name}がこの質問に回答しました。",
   "status.agent.uiBlockClosedByMessage": "新しいメッセージで閉じられました",
   "status.agent.emailClosedByMessage": "メールは送信されていません。新しいメッセージで閉じられました。",
+  "status.agent.vaultPasswordNotSaved": "パスワードは Vault に保存されませんでした: {name}",
   "status.agent.apiKeyScope.label": "保存先",
   "status.agent.apiKeyScope.vault": "すべてのエージェント（Vault）",
   "status.agent.apiKeyScope.agent": "このエージェントのみ",
@@ -227,6 +242,17 @@ export const messages = {
   "status.agent.planStopped":
     "プランに未完了のステップを残してエージェントが停止しました。続けるにはメッセージを送信してください。",
   "status.agent.turnStopped": "エージェントが停止しました。",
+  "status.agent.turnStoppedVideo":
+    "エージェントは停止しましたが、開始した動画の生成は止まりません。{credits} クレジットを使い、完成するとこのチャットに表示されます。",
+  "status.agent.turnStoppedImage":
+    "エージェントは停止しましたが、開始した画像の生成は止まりません。{credits} クレジットを使い、完成するとこのチャットに表示されます。",
+  "status.agent.turnStoppedMedia":
+    "エージェントは停止しましたが、開始した動画と画像 {files} 件の生成は止まりません。{credits} クレジットを使い、完成するとこのチャットに表示されます。",
+  "status.agent.turnStoppedMediaNotMade":
+    "エージェントが停止しました。開始した動画または画像は生成されず、クレジットは使われませんでした。",
+  "status.agent.turnStoppedMediaMissing":
+    "エージェントが停止しました。OpenBot は開始した動画または画像を取得できませんでした。{reason}",
+  "status.agent.turnStoppedMediaPart": "{detail} OpenBot は、開始した別の動画または画像を受け取れませんでした。",
   "status.agent.restartStopped":
     "エージェントが終わる前に OpenBot が再起動しました。続けるにはメッセージを送信してください。",
   "status.agent.restartContinues": "エージェントが終わる前に OpenBot が再起動しました。エージェントは続行します。",

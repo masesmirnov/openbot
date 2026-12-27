@@ -57,14 +57,11 @@ import { SidebarUpdateIsland } from "../updates/SidebarUpdateIsland";
 import { useWindowPage } from "../window/window-page-context";
 import { createNeighborAgentShortcuts, createNumberedShortcuts } from "../window/workspace-shortcuts";
 import { useWrapped } from "../wrapped/wrapped-context";
-import { createCommunityCardVisibility } from "./community-card";
+import { createCardVisibility, createCommunityCardVisibility } from "./community-card";
 import { DevWorktreeLabel } from "./DevWorktreeLabel";
 import { createSidebarAlertCards, SidebarAlertCards } from "./SidebarAlertCards";
 import { ServerUpgradeOffer } from "./server-upgrade-offer";
 import { useSidebar } from "./sidebar-context";
-
-const MOBILE_APP_DISMISSED_STORAGE_KEY = "openbot:mobile-app-card-dismissed";
-const CHROME_EXTENSION_DISMISSED_STORAGE_KEY = "openbot:chrome-extension-card-dismissed";
 
 export function WorkspaceSidebar(props: { peopleEnabled: boolean; primaryAgent?: SidebarPrimaryAgent | undefined }) {
   const { t } = useText();
@@ -173,9 +170,7 @@ export function WorkspaceSidebar(props: { peopleEnabled: boolean; primaryAgent?:
     reorderSidebarPeople,
   } = useSidebar();
   const folderPinsSupported = () => activeServerSupportsCapability(SIDEBAR_FOLDER_PINS_CAPABILITY);
-  const [mobileAppDismissed, setMobileAppDismissed] = createSignal(
-    window.localStorage.getItem(MOBILE_APP_DISMISSED_STORAGE_KEY) === "true",
-  );
+  const mobileAppVisibility = createCardVisibility("openbot:mobile-app-card-dismissed");
   const orderedAgents = createMemo(() =>
     sidebarAgentOrder(agentList(), {
       layout: sidebarLayout(),
@@ -184,9 +179,7 @@ export function WorkspaceSidebar(props: { peopleEnabled: boolean; primaryAgent?:
       hiddenAgentIds: userHiddenAgentIds(),
     }).filter((agent) => !userHiddenAgentIds().has(agent.id)),
   );
-  const [chromeExtensionDismissed, setChromeExtensionDismissed] = createSignal(
-    window.localStorage.getItem(CHROME_EXTENSION_DISMISSED_STORAGE_KEY) === "true",
-  );
+  const chromeExtensionVisibility = createCardVisibility("openbot:chrome-extension-card-dismissed");
   const { centralAuth } = useAuth();
   const chromeExtensionCard: SidebarPromoCard = {
     id: "chrome-extension",
@@ -197,10 +190,7 @@ export function WorkspaceSidebar(props: { peopleEnabled: boolean; primaryAgent?:
       <SidebarChromeExtensionCard
         agents={orderedAgents()}
         onAdd={() => void appPort().openExternal("chrome-extension")}
-        onDismiss={() => {
-          window.localStorage.setItem(CHROME_EXTENSION_DISMISSED_STORAGE_KEY, "true");
-          setChromeExtensionDismissed(true);
-        }}
+        onDismiss={chromeExtensionVisibility.dismiss}
       />
     ),
   };
@@ -213,10 +203,7 @@ export function WorkspaceSidebar(props: { peopleEnabled: boolean; primaryAgent?:
       <SidebarMobileAppCard
         agents={orderedAgents()}
         onInstall={(phone) => openMobileInstall(phone)}
-        onDismiss={() => {
-          window.localStorage.setItem(MOBILE_APP_DISMISSED_STORAGE_KEY, "true");
-          setMobileAppDismissed(true);
-        }}
+        onDismiss={mobileAppVisibility.dismiss}
       />
     ),
   };
@@ -241,7 +228,7 @@ export function WorkspaceSidebar(props: { peopleEnabled: boolean; primaryAgent?:
     ),
   };
   const chromeExtensionCardShown = createMemo(
-    () => centralAuth().status === "signed_in" && !chromeExtensionDismissed(),
+    () => centralAuth().status === "signed_in" && !chromeExtensionVisibility.dismissed(),
   );
   const firstChatOpen = () => {
     const target = setup.firstChat();
@@ -254,7 +241,7 @@ export function WorkspaceSidebar(props: { peopleEnabled: boolean; primaryAgent?:
   const promoCards = createMemo(() => [
     ...(wrapped.promoShown() ? [wrappedPromoCard] : []),
     ...(chromeExtensionCardShown() ? [chromeExtensionCard] : []),
-    ...(!mobileAppDismissed() &&
+    ...(!mobileAppVisibility.dismissed() &&
     serverActions.allServers().some((server) => server.kind === "local" || server.mobileConnectAvailable)
       ? [mobileAppPromoCard]
       : []),
@@ -262,11 +249,10 @@ export function WorkspaceSidebar(props: { peopleEnabled: boolean; primaryAgent?:
   const communityCard = createCommunityCardVisibility();
   const alertCards = createSidebarAlertCards(activeServer, serverSettingsOpen);
 
-  const channelsListed = () => channels.supported();
   const sidebarChannels = () =>
     !channels.state.listed && (!serverScope.loaded() || channels.supported()) && serverScope.frameChannels().length > 0
       ? serverScope.frameChannels()
-      : channelsListed()
+      : channels.supported()
         ? channels.state.channels
         : [];
   const visibleChannels = createMemo(() =>
@@ -350,9 +336,9 @@ export function WorkspaceSidebar(props: { peopleEnabled: boolean; primaryAgent?:
         onEditChannel={(id) => void channels.editChannel(id)}
         onDeleteChannel={channels.deletionSupported() ? channels.remove : undefined}
         onRestoreChannel={channels.deletionSupported() ? channels.restore : undefined}
-        showingArchivedChannels={channelsListed() && channels.state.archived}
-        onToggleArchivedChannels={channelsListed() ? channels.toggleArchived : undefined}
-        onCreateChannel={channelsListed() ? channels.create : undefined}
+        showingArchivedChannels={channels.supported() && channels.state.archived}
+        onToggleArchivedChannels={channels.supported() ? channels.toggleArchived : undefined}
+        onCreateChannel={channels.supported() ? channels.create : undefined}
         onMarkAllRead={() => {
           void markAllAgentMessagesRead();
           void channels.markAllRead();

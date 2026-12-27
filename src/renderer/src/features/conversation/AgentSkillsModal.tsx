@@ -188,31 +188,25 @@ export function AgentSkillsModal(props: AgentSkillsModalProps) {
       setLocalSkillCount(0);
       return;
     }
-    try {
-      const localSkills = localLibrary() ? skillsPort().skills.localList() : Promise.resolve([]);
-      void localSkills.then(
-        (local) => {
-          setLocalSkillCount(local.length);
-        },
-        () => {
-          setLocalSkillCount(0);
-        },
-      );
-      const [marketplace, local] = await Promise.allSettled([catalogPort.list({ limit: 50 }), localSkills]);
-      const page = {
-        skills: [
-          ...(marketplace.status === "fulfilled" ? marketplace.value.skills : []),
-          ...(local.status === "fulfilled" ? local.value : []),
-        ],
-      };
-      const hints: Record<string, { description: string; iconUrl: string | null }> = {};
-      for (const skill of page.skills) {
-        hints[skill.id] = { description: skill.description, iconUrl: skill.iconUrl };
-      }
-      setCatalog(hints);
-    } catch {
-      setCatalog({});
+    const localSkills = localLibrary() ? skillsPort().skills.localList() : Promise.resolve([]);
+    void localSkills.then(
+      (local) => {
+        setLocalSkillCount(local.length);
+      },
+      () => {
+        setLocalSkillCount(0);
+      },
+    );
+    const [marketplace, local] = await Promise.allSettled([catalogPort.list({ limit: 50 }), localSkills]);
+    const listed = [
+      ...(marketplace.status === "fulfilled" ? marketplace.value.skills : []),
+      ...(local.status === "fulfilled" ? local.value : []),
+    ];
+    const hints: Record<string, { description: string; iconUrl: string | null }> = {};
+    for (const skill of listed) {
+      hints[skill.id] = { description: skill.description, iconUrl: skill.iconUrl };
     }
+    setCatalog(hints);
   }
 
   function closeDetail(): void {
@@ -300,7 +294,7 @@ export function AgentSkillsModal(props: AgentSkillsModalProps) {
     }
   }
 
-  async function uninstall(skill: InstalledSkill, removeModified: boolean): Promise<void> {
+  async function uninstall(skill: InstalledSkill): Promise<void> {
     const analytics = desktopAnalytics.scope();
     let operationSucceeded = false;
     setSavingId(skill.skillId);
@@ -309,7 +303,7 @@ export function AgentSkillsModal(props: AgentSkillsModalProps) {
       await calls().uninstall({
         agentId: props.agentId,
         skillId: skill.skillId,
-        ...(removeModified ? { removeModified: true } : {}),
+        ...(skill.state === "modified" ? { removeModified: true } : {}),
       });
       analytics.track("marketplace_action", { entity: "skill", action: "uninstall", result: "succeeded" });
       operationSucceeded = true;
@@ -331,7 +325,12 @@ export function AgentSkillsModal(props: AgentSkillsModalProps) {
     }
   }
 
-  async function install(skill: InstalledSkill, replaceModified: boolean): Promise<void> {
+  function update(skill: InstalledSkill): void {
+    if (skill.state === "modified") requestReplace(skill);
+    else void install(skill);
+  }
+
+  async function install(skill: InstalledSkill): Promise<void> {
     const analytics = desktopAnalytics.scope();
     let operationSucceeded = false;
     setSavingId(skill.skillId);
@@ -340,7 +339,7 @@ export function AgentSkillsModal(props: AgentSkillsModalProps) {
       await calls().install({
         agentId: props.agentId,
         skillId: skill.skillId,
-        ...(replaceModified ? { replaceModified: true } : {}),
+        ...(skill.state === "modified" ? { replaceModified: true } : {}),
       });
       analytics.track("marketplace_action", { entity: "skill", action: "update", result: "succeeded" });
       operationSucceeded = true;
@@ -366,8 +365,8 @@ export function AgentSkillsModal(props: AgentSkillsModalProps) {
   function runConfirmed(): Promise<void> | undefined {
     const request = confirm();
     if (!request) return;
-    if (request.kind === "remove") return uninstall(request.skill, request.skill.state === "modified");
-    return install(request.skill, request.skill.state === "modified");
+    if (request.kind === "remove") return uninstall(request.skill);
+    return install(request.skill);
   }
 
   function cancelConfirm(): void {
@@ -415,12 +414,7 @@ export function AgentSkillsModal(props: AgentSkillsModalProps) {
                       <SkillMoreMenu
                         skill={skill()}
                         disabled={savingId() === skill().skillId}
-                        onUpdate={() =>
-                          skill().state === "modified" ? requestReplace(skill()) : void install(skill(), false)
-                        }
-                        onRepair={() =>
-                          skill().state === "modified" ? requestReplace(skill()) : void install(skill(), false)
-                        }
+                        onUpdate={() => update(skill())}
                         onUninstall={() => requestRemove(skill())}
                       />
                       <Switch
@@ -569,11 +563,7 @@ export function AgentSkillsModal(props: AgentSkillsModalProps) {
                                                 class="agent-skill-update"
                                                 aria-label={t("skill.updateName", { name: skill().name })}
                                                 disabled={savingId() !== null}
-                                                onClick={() =>
-                                                  skill().state === "modified"
-                                                    ? requestReplace(skill())
-                                                    : void install(skill(), false)
-                                                }
+                                                onClick={() => update(skill())}
                                               >
                                                 {t("skill.update")}
                                               </Button>
@@ -581,16 +571,7 @@ export function AgentSkillsModal(props: AgentSkillsModalProps) {
                                             <SkillMoreMenu
                                               skill={skill()}
                                               disabled={savingId() === skill().skillId}
-                                              onUpdate={() =>
-                                                skill().state === "modified"
-                                                  ? requestReplace(skill())
-                                                  : void install(skill(), false)
-                                              }
-                                              onRepair={() =>
-                                                skill().state === "modified"
-                                                  ? requestReplace(skill())
-                                                  : void install(skill(), false)
-                                              }
+                                              onUpdate={() => update(skill())}
                                               onUninstall={() => requestRemove(skill())}
                                               triggerRef={(element) => {
                                                 confirmationTrigger = element;
@@ -712,7 +693,6 @@ function SkillMoreMenu(props: {
   skill: InstalledSkill;
   disabled: boolean;
   onUpdate: () => void;
-  onRepair: () => void;
   onUninstall: () => void;
   triggerRef?: (element: HTMLButtonElement) => void;
 }) {
@@ -735,7 +715,7 @@ function SkillMoreMenu(props: {
           <Show
             when={props.skill.state === "needs-repair" || (props.skill.state === "modified" && !canUpdate(props.skill))}
           >
-            <DropdownMenu.Item onSelect={props.onRepair}>{t("skill.repair")}</DropdownMenu.Item>
+            <DropdownMenu.Item onSelect={props.onUpdate}>{t("skill.repair")}</DropdownMenu.Item>
           </Show>
           <DropdownMenu.Item class="ui-action-menu-danger" onSelect={props.onUninstall}>
             <Trash2 />
@@ -801,7 +781,7 @@ function canUpdate(skill: InstalledSkill): boolean {
 
 function skillMeta(skill: InstalledSkill, t: AppTranslate): string {
   if (canUpdate(skill)) {
-    return t("skill.versionUpdate", { installed: skill.installedVersion, available: skill.availableVersion ?? "" });
+    return t("skill.versionUpdate", { installed: skill.installedVersion, available: skill.availableVersion });
   }
   return t("skill.version", { version: skill.installedVersion });
 }

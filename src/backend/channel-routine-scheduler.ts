@@ -34,7 +34,6 @@ import type { ForkRoutineRun, RoutineDueSource } from "./routine-timer";
 export interface ChannelRoutineHooks {
   changed(channelId: string): void;
   emitError(code: string, error: unknown): void;
-  excludedChannels(): ReadonlySet<string>;
   usageLimited(channelId: string): boolean;
   forkRun: ForkRoutineRun;
 }
@@ -91,7 +90,7 @@ export class ChannelRoutineScheduler implements RoutineDueSource {
     return routine;
   }
 
-  update(input: UpdateChannelRoutineInput): ChannelRoutine {
+  update(input: UpdateChannelRoutineInput & { timezone?: string }): ChannelRoutine {
     const routine = this.#routines.update({ ...input, channelId: this.#requireChannel(input.channelId) });
     this.#changed(routine.channelId);
     return routine;
@@ -187,15 +186,16 @@ export class ChannelRoutineScheduler implements RoutineDueSource {
     return run !== null && quietRoutineRun(run);
   }
 
+  scheduledRun(requestMessageId: string): boolean {
+    return this.#routines.runForRequest(requestMessageId)?.kind === "scheduled";
+  }
+
   skipMissed(now: Date, held?: RoutineHoldWindow, closedPeriod?: ClosedPeriod): void {
     this.#routines.skipMissed(now, held, closedPeriod, { excluded: this.#excluded() });
   }
 
   settleMissedOnRestore(channelId: string): void {
-    this.#routines.skipMissed(new Date(), undefined, undefined, {
-      only: channelId,
-      excluded: this.#hooks.excludedChannels(),
-    });
+    this.#routines.skipMissed(new Date(), undefined, undefined, { only: channelId });
   }
 
   clockMovedBack(now: Date): void {
@@ -273,18 +273,22 @@ export class ChannelRoutineScheduler implements RoutineDueSource {
       const pending = yield* channelRoutineStep(() => this.#routines.due(now, this.#excluded()));
       for (const due of pending) {
         if (!active()) break;
-        if (this.#excluded().has(due.routine.channelId)) continue;
+        if (this.#excluded().has(due.channelId)) continue;
         const run = yield* channelRoutineStep(() => {
-          const current = this.#routines.get(due.routine.channelId, due.routine.id);
-          if (!current?.active || current.trigger.id !== due.triggerId || current.trigger.nextRunAt !== due.nextRunAt)
+          const current = this.#routines.get(due.channelId, due.id);
+          if (
+            !current?.active ||
+            current.trigger.id !== due.trigger.id ||
+            current.trigger.nextRunAt !== due.trigger.nextRunAt
+          )
             return null;
-          changed.add(due.routine.channelId);
+          changed.add(due.channelId);
           return this.#routines.recordDue(current, now, this.#skipReason(current));
         }).pipe(
-          Effect.tap(() => Effect.sync(() => this.#busyPeriods.ended(due.routine.channelId))),
+          Effect.tap(() => Effect.sync(() => this.#busyPeriods.ended(due.channelId))),
           Effect.catch((failure) =>
             Effect.sync(() => {
-              this.#report("routine_scheduler_failed", failure.cause, due.routine.channelId);
+              this.#report("routine_scheduler_failed", failure.cause, due.channelId);
               return null;
             }),
           ),
@@ -463,7 +467,7 @@ export class ChannelRoutineScheduler implements RoutineDueSource {
   }
 
   #excluded(): ReadonlySet<string> {
-    return new Set([...this.#channels.store.archivedIds(), ...this.#hooks.excludedChannels()]);
+    return this.#channels.store.archivedIds();
   }
 
   #requireChannel(channelId: string): string {

@@ -33,9 +33,16 @@ export const messages = {
   "status.agent.routineSkippedUsageLimit": "已跳过：已达到使用额度上限",
   "status.agent.routineSkippedNotRunning": "已跳过：OpenBot 当时未在运行",
   "status.agent.modelSwitchedForError": "服务商出错。已切换到 {model}。",
+  "status.agent.modelSwitchedForErrorReason": "服务商出错，已切换到 {model}：{reason}",
+  "status.agent.modelSwitchCauseOutputLimit": "模型的回复三次超出了输出上限。",
+  "status.agent.modelSwitchCauseContextFull": "该对话已占满模型的上下文窗口，模型没有空间回复。",
+  "status.agent.modelSwitchCauseStalled": "{provider} 停止了响应。",
+  "status.agent.modelSwitchCauseConnectionLost": "{provider} 的连接已断开。",
   "status.agent.modelSwitchedForNoAnswer": "{previous} 结束本轮对话时没有给出回答。已切换到 {model}。",
   "status.agent.modelSwitchedForSpentBalance":
     "{previous} 的额度已用完。已切换到 {model}。要再次使用它，请添加额度，然后选择它。",
+  "status.agent.modelSwitchedForDisabledAccount":
+    "Google 已停用此 Google 账户的 Gemini 使用权限。已切换到 {model}。要请 Google 重新启用该账户：{link}",
   "status.agent.modelSwitchedForNoLicense":
     "Google 表示你的账户无法使用 {previous}。已切换到 {model}。要再次尝试，请选择它。",
   "status.agent.modelReturnedAfterError": "服务商出错后，已切换回 {model}。",
@@ -146,6 +153,7 @@ export const messages = {
   "status.agent.browserActing": "正在使用网页…",
   "status.agent.browserPaying": "正在发送付款…",
   "status.agent.browserReviewing": "正在查看网页…",
+  "status.agent.sharedComputerWaiting": "正在等待 {computer}。如果它询问，请在那台电脑上允许此操作。",
   "status.agent.memoriesSearching": "正在搜索它的记忆…",
   "status.agent.chatsSearching": "正在搜索以往的对话…",
   "status.agent.memoriesSearched": {
@@ -171,7 +179,12 @@ export const messages = {
   "status.agent.agentCoordinating": "正在与另一个智能体协调…",
   "status.agent.agentResponseReviewing": "正在查看另一个智能体的回复…",
   "status.agent.commandRunningUnnamed": "正在运行命令…",
+  "status.agent.stepsRunning": { other: "正在运行 {count} 个步骤…" },
   "status.agent.toolStepWorking": "正在处理下一个借助工具的步骤…",
+  "status.agent.toolsFinding": "正在查找合适的工具…",
+  "status.agent.toolsReading": "正在阅读工具的用法…",
+  "status.agent.toolUsing": "正在使用工具“{tool}”…",
+  "status.agent.appToolUsing": "正在使用 {app} 中的“{tool}”…",
   "status.agent.webSearching": "正在网上搜索“{query}”…",
   "status.agent.urlFetching": "正在打开 {host}…",
   "status.agent.fileReading": "正在读取 {name}…",
@@ -204,6 +217,7 @@ export const messages = {
   "status.agent.vaultAdded": "已存入保险库：{name}",
   "status.agent.vaultUpdated": "保险库中已更改：{name}",
   "status.agent.vaultDeleted": "已从保险库中移除：{name}",
+  "status.agent.vaultPasswordNotSaved": "密码未存入保险库：{name}",
   "status.agent.vaultSave": "保存到保险库",
   "status.agent.apiKeyScope.label": "保存给",
   "status.agent.apiKeyScope.vault": "所有助手（保险库）",
@@ -240,6 +254,15 @@ export const messages = {
   "status.agent.planContinues": "计划还有未完成的步骤。助手继续工作（{current}/{limit}）。",
   "status.agent.planStopped": "助手已停止，但计划还有未完成的步骤。发送消息即可继续。",
   "status.agent.turnStopped": "助手已停止。",
+  "status.agent.turnStoppedVideo":
+    "助手已停止，但它开始生成的视频不会停止。该视频将花费 {credits} 积分，完成后会显示在此聊天中。",
+  "status.agent.turnStoppedImage":
+    "助手已停止，但它开始生成的图片不会停止。该图片将花费 {credits} 积分，完成后会显示在此聊天中。",
+  "status.agent.turnStoppedMedia":
+    "助手已停止，但它开始生成的 {files} 个视频和图片不会停止。它们将花费 {credits} 积分，完成后会显示在此聊天中。",
+  "status.agent.turnStoppedMediaNotMade": "助手已停止。它开始生成的一个视频或图片未能生成，没有花费积分。",
+  "status.agent.turnStoppedMediaMissing": "助手已停止。OpenBot 无法获取它开始生成的一个视频或图片。{reason}",
+  "status.agent.turnStoppedMediaPart": "{detail}OpenBot 没有收到它开始生成的另一个视频或图片。",
   "status.agent.restartStopped": "助手完成前 OpenBot 已重新启动。发送消息即可继续。",
   "status.agent.restartContinues": "助手完成前 OpenBot 已重新启动。助手将继续工作。",
   "status.agent.continuationLimitReached": "请求完成前助手已停止，且无法再自动继续。发送消息即可继续。",

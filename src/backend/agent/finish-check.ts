@@ -11,8 +11,9 @@ import { type DynamicRecord, isDynamicRecord, isNumber, isString } from "@openbo
 import type { UiBlockSpec } from "@openbot/contracts/ui-blocks";
 import { Schema } from "effect";
 import { isWithin } from "../workspace-paths";
-import { tagSafe } from "./developer-instructions";
+import { stoppedProgramLine, tagSafe } from "./developer-instructions";
 import { ROUTINE_NO_UPDATE_TOOL, ROUTINE_REPORT_FAILURE_TOOL } from "./routine-quiet-runs";
+import type { StoppedProgram } from "./stopped-programs";
 
 export const FINISH_CHECK_DEADLINE_MS = 30_000;
 
@@ -33,6 +34,7 @@ const FOLDER_CHARACTERS = 80;
 const INPUT_CHARACTERS = 200;
 const RESULT_CHARACTERS = 240;
 const MISSING_CHARACTERS = 600;
+const WAIT_CHARACTERS = 300;
 const EARLIER_ANSWERS = 3;
 const EARLIER_ANSWER_CHARACTERS = 2_000;
 const FORM_LINES = 10;
@@ -59,6 +61,7 @@ interface FinishCheckStep extends ConversationTraceStep {
   input?: string | undefined;
   result?: string | undefined;
   folder?: string | undefined;
+  picture?: boolean | undefined;
 }
 
 export const ROUTINE_RUN_AUTHOR = "routine run";
@@ -91,11 +94,18 @@ export interface FinishCheckInput {
   continuations: number;
   searched?: boolean;
   awaitsTeammate?: boolean;
-  awaitsEvent?: boolean;
+  openWaits?: readonly FinishCheckWait[];
   briefedThread?: boolean;
   decidesOpenPlan?: boolean;
   openStep?: string;
+  turnModel?: string;
+  stoppedPrograms?: readonly StoppedProgram[];
   clock?: FinishCheckClock;
+}
+
+interface FinishCheckWait {
+  note: string;
+  request: string;
 }
 
 interface FinishCheckClock {
@@ -129,12 +139,17 @@ function localTime(iso: string, timeZone: string): string | null {
   }
 }
 
-function waitedResults(input: Pick<FinishCheckInput, "awaitsTeammate" | "awaitsEvent">): string {
+function waitedResults(input: Pick<FinishCheckInput, "awaitsTeammate" | "openWaits">): string {
   const results = [
     ...(input.awaitsTeammate ? ["the results of these teammates, threads, subagents or workflow runs"] : []),
-    ...(input.awaitsEvent ? ["the event that the agent waits for"] : []),
+    ...(input.openWaits ? ["the event that the agent waits for"] : []),
   ];
   return results.join(" and ");
+}
+
+function waitLine({ note, request }: FinishCheckWait): string {
+  const part = (text: string) => JSON.stringify(clip(tagSafe(oneLine(text)), WAIT_CHARACTERS));
+  return `- note ${part(note)}, for the request ${part(request)}`;
 }
 
 function clockLines(clock: FinishCheckClock | undefined): string[] {
@@ -252,7 +267,7 @@ function resultPart(result: string): string {
   return text.startsWith("…") ? clipEnd(text, RESULT_CHARACTERS) : clip(text, RESULT_CHARACTERS);
 }
 
-function earlierTurnLines(answers: readonly string[], gaps: readonly string[]): string[] {
+function earlierTurnLines(answers: readonly string[], gaps: readonly string[], toolRefused: boolean): string[] {
   if (answers.length === 0 && gaps.length === 0) return [];
   return [
     "",
@@ -276,6 +291,11 @@ function earlierTurnLines(answers: readonly string[], gaps: readonly string[]): 
           "<earlier-checks>",
           ...gaps.map((gap) => `- ${clip(oneLine(gap), MISSING_CHARACTERS)}`),
           "</earlier-checks>",
+          ...(toolRefused
+            ? [
+                "When one of these lines asks to try again an item that a tool refused, and the request itself or the saved instructions exclude every other way to do that item, the line is wrong: the same command gives the same refusal. Do not repeat it.",
+              ]
+            : []),
         ]
       : []),
   ];
@@ -433,26 +453,51 @@ function withRetryInputs(steps: readonly FinishCheckStep[]): FinishCheckStep[] {
   return steps.map((step) => (failedTools.has(step.tool) ? step : { ...step, input: undefined }));
 }
 
+const PICTURE_MARK = "[returned a picture: the agent saw it, you cannot]";
+
 function stepLine(step: FinishCheckStep): string {
   const named = [step.tool, step.command].filter((part) => part !== undefined && part.trim() !== "").join(": ");
   const what = oneLine(named || (step.text ?? "tool"));
   const input = step.input ? ` with input ${clip(oneLine(step.input), INPUT_CHARACTERS)}` : "";
   const outcome = step.failed
     ? clip(` (failed${step.error ? `: ${oneLine(step.error)}` : ""})`, RESULT_CHARACTERS)
-    : step.result
-      ? ` → ${resultPart(step.result)}`
+    : step.picture || step.result
+      ? ` → ${[...(step.picture ? [PICTURE_MARK] : []), ...(step.result ? [resultPart(step.result)] : [])].join(" ")}`
       : "";
   const place = step.folder ? `[in folder ${clipEnd(oneLine(step.folder), FOLDER_CHARACTERS)}] ` : "";
   return `- ${place}${clip(what, STEP_CHARACTERS)}${input}${outcome}`;
 }
 
+function agentModelLine(turnModel: string | undefined): string {
+  const model = turnModel ? `The agent's last turn ran on the model ${oneLine(turnModel)}. ` : "";
+  return `${model}You are a separate check, not the agent. What your own instructions or environment say about your model, tools or knowledge is only about you: never use it to judge what the agent says about itself.`;
+}
+
+function stoppedProgramLines(programs: readonly StoppedProgram[]): string[] {
+  if (programs.length === 0) return [];
+  return [
+    "OpenBot stopped these programs of the agent at the time shown, because the server was almost out of memory, and told the agent:",
+    ...programs.map(stoppedProgramLine),
+    "This is a fact, also when no tool step shows it, when no log has it, or when the server has free memory now. Do not tell the agent to prove, check or take back this cause. Whether such a program runs again now is a different question: judge that from the tool steps.",
+  ];
+}
+
+const REPORTED_REFUSAL = /\b(?:error|fatal|failed|refused|rejected|denied|cannot)\b/i;
+
+const reportsRefusal = (step: FinishCheckStep) => step.failed || REPORTED_REFUSAL.test(step.result ?? "");
+
+const toolRefusedItem = (input: FinishCheckInput) =>
+  [...input.steps, ...(input.earlierSteps ?? [])].some(reportsRefusal) ||
+  [...(input.earlierAnswers ?? []), input.answer].some((answer) => REPORTED_REFUSAL.test(answer));
+
 export function finishCheckPrompt(input: FinishCheckInput): string {
   const tools = input.steps.filter((step) => step.kind === "tool");
   const shownTools = withRetryInputs(tools).slice(-STEP_LINES);
   const inputsShown = shownTools.some((step) => step.input);
+  const toolRefused = toolRefusedItem(input);
   const plan = input.plan?.steps.map((step) => `- [${step.status}] ${oneLine(step.text)}`) ?? [];
   const waitingStep = input.decidesOpenPlan && input.awaitsTeammate ? input.openStep : undefined;
-  const earlier = earlierTurnLines(input.earlierAnswers ?? [], input.earlierGaps ?? []);
+  const earlier = earlierTurnLines(input.earlierAnswers ?? [], input.earlierGaps ?? [], toolRefused);
   const forms = completedFormLines(input.completedForms ?? []);
   const skipped = input.skippedForms ?? [];
   const files = shownFileLines(input.shownFiles ?? []);
@@ -466,6 +511,7 @@ export function finishCheckPrompt(input: FinishCheckInput): string {
   const resultsShortened = shownTools.some(
     (step) => !step.failed && step.result !== undefined && oneLine(step.result).length > RESULT_CHARACTERS,
   );
+  const picturesReturned = shownTools.some((step) => step.picture && !step.failed);
   const routineRunShown = [...(input.later ?? []), ...input.context.slice(-FINISH_CHECK_CONTEXT_MESSAGES)].some(
     (message) => message.author === ROUTINE_RUN_AUTHOR,
   );
@@ -473,6 +519,8 @@ export function finishCheckPrompt(input: FinishCheckInput): string {
   const routineChanged = tools.some((step) => !step.failed && step.result?.startsWith(ACTIVE_ROUTINE));
   return [
     `${FINISH_CHECK_MARKER}. You check whether an AI agent finished the user's request. You do not do the work, and you do not talk to the user. Answer with one JSON object only.`,
+    agentModelLine(input.turnModel),
+    ...stoppedProgramLines(input.stoppedPrograms ?? []),
     "",
     "The user's request, oldest message first:",
     "<request>",
@@ -605,10 +653,12 @@ export function finishCheckPrompt(input: FinishCheckInput): string {
           "The agent sent requests to teammate agents, to its own background threads or to its own background subagents, or it started a workflow run, and they still work on them. OpenBot gives each result to the agent or shows it to the user automatically, with no step of the agent. A background subagent wakes the agent when it ends.",
         ]
       : []),
-    ...(input.awaitsEvent
+    ...(input.openWaits
       ? [
           "",
-          'The agent opened a wait for an event, such as the end of a background job, and the wait is still open. OpenBot wakes the agent with the event automatically, with no step of the agent. A part or a plan step that only waits for this event or checks for it again is "waiting". When another part can be done now without the event, choose "continue" and name only that part.',
+          "The agent opened a wait for an event, such as the end of a background job, and the wait is still open. What each open wait is for:",
+          ...input.openWaits.map(waitLine),
+          'A wait covers only its event. Work of this request that no wait covers does not wake the agent. OpenBot wakes the agent with the event of a wait automatically, with no step of the agent. A part or a plan step that only waits for such an event or checks for it again is "waiting". When another part can be done now without the event, choose "continue" and name only that part.',
         ]
       : []),
     "",
@@ -624,16 +674,23 @@ export function finishCheckPrompt(input: FinishCheckInput): string {
     '- "user": the agent needs something that only the user can give: a choice that changes the result, missing information, a sign-in step only the user can do, a payment, or approval of an action that sends, posts, publishes, buys, spends money or credits, deletes, or changes something outside the agent\'s own work. A question of this kind in the answer is "user". A question that asks to accept a cost is "user", also when the request already asked for the work. Only a question about a small detail of the work of the agent that has a sensible default, such as a file name, a format, or an order, is "continue": tell the agent to choose, say what it chose, and go on. A question about an action that deletes, sends, posts, publishes, buys, or changes something outside the work of the agent stays "user".',
     '- "blocked": the agent tried the other ways that it has, and it cannot go on for a reason that the user must fix. One failed step with no other try is "continue", not "blocked".',
     'Check the evidence before accepting a block. Choose "continue" if a safe correction, a different permitted method or independent work remains. For a website password prompt, choose "continue" if the agent skipped available sessions or saved logins. Tell it to check list_tabs and list_logins on the sign-in tab and use submit_secret with a matching loginId. Respect a cancellation, a refusal, a security restriction or a step that needs a person, such as a passkey. Never suggest another way to do a refused action.',
-    ...(input.awaitsTeammate || input.awaitsEvent
+    ...(input.awaitsTeammate || input.openWaits
       ? [
           `- "waiting": the parts that are not done need ${waitedResults(input)} first. Do not choose "continue" only to make the agent check again or say again that it waits.`,
         ]
       : []),
+    "Read what each number counts in the answer. Compare it with the request and tool results only for the same items and scope.",
+    'For example, "3 tests passed, 4 model calls" reports 3 passed tests. The number of calls is no reason to check the tests again.',
     'When the request names a number of items or asks for all or each of a list, compare that number with the items that the agent finished. Fewer is "continue". When the agent stops after a part, such as a batch, and asks whether to go on with work that the request already asked for, choose "continue", not "user". These two rules do not count things that the answer says the agent kept unchanged on purpose, with a reason, because the request did not name them.',
     'An approval in the request to commit, push, merge, send, post, publish, or delete covers only the work that the request names or describes for that action. Words such as "then start the next step" do not name the work that the agent chooses for that step. When the answer waits for the user\'s go-ahead before such an action on work that the request does not name for that action, choose "user", also when the rule for a part or a batch says "continue". In "missing", do not tell the agent to do such an action on work that the request does not name for it.',
     ...(input.searched
       ? [
           "A search is different, because it can always find one more source. When the request asks for a wide or complete search and gives no number, the search is done when the agent names at least three sources that it checked and the last ones gave nothing new. Do not ask for more sources then, but a source that the request names must still be checked.",
+        ]
+      : []),
+    ...(toolRefused
+      ? [
+          'An item that a tool refused is a special case. When the request itself or the saved instructions exclude every other way to do that item, such as force or a changed setting, and the answer names the item and the refusal, the item is done: the same command gives the same refusal, so never ask to try it again, also when an earlier check asked for it. When a way that neither of them excludes can remove the cause of the refusal, such as closing a file or leaving a branch that is in use, choose "continue" and name that way.',
         ]
       : []),
     'A number that the request sets as a target, such as a load time, is a special case. When the agent already improved and measured that number, and the answer says that the rest comes from a limit that the agent cannot change, such as a closed library or the limit of an outside service, choose "done" and do not suggest other ways. A missed target with no such limit, or with a way to improve it that the answer names and that the agent can do now without the user, is "continue". A step that failed is not such a limit.',
@@ -652,6 +709,11 @@ export function finishCheckPrompt(input: FinishCheckInput): string {
     ...(input.briefedThread
       ? [
           'In a background thread, choose "continue" only when a part of the work in the brief is not done and the agent can do it now. Do not choose "continue" to change the form, the length or the words of the answer, to add sources or dates, or to check again a result that the agent already got from a tool. When the answer says that the agent could not get an item, and why, that item is done.',
+        ]
+      : []),
+    ...(picturesReturned
+      ? [
+          `You cannot see the picture of a step marked "${PICTURE_MARK}". It shows the state at that step, not what a later step changed. When the answer gives values that the agent read from such a picture, those values are read and checked: do not choose "continue" only to read, verify, confirm or show them again, also not in different words. When the answer says that a later step, such as a click, changed something, a picture from before that step does not show it: choose "continue" to check the result, as for a step with no picture. Judge the other parts of the request as usual.`,
         ]
       : []),
     'Do not ask for more than the request asked for. When the request limits its scope or can be read in more than one way, and the answer says what the agent kept unchanged and why, keep the reading of the agent: never tell it to change, pause, stop, or delete things that the request did not name, and a question about them is "user". Do not choose "continue" for extra polish, a nice-to-have, or a risky action. When you are not sure whether the request asked for more work, choose "done".',
@@ -687,7 +749,7 @@ export function finishCheckPrompt(input: FinishCheckInput): string {
         ]
       : []),
     "",
-    `JSON shape: {${attached.length > 0 ? '"workVerb":"...","onlyFeedback":true|false,"standingFileTask":true|false,' : ""}"verdict":"done"|"continue"|"user"|"blocked"${input.awaitsTeammate || input.awaitsEvent ? '|"waiting"' : ""},"missing":"for continue only: what is not done, as at most 3 short instructions to the agent","otherSubject":true|false${input.searched ? ',"onlyMoreSources":true|false' : ""},${waitingStep === undefined ? "" : '"stepNeeds":"...","stepNeedsFrom":"running"|"user"|"agent",'}"asksApproval":true|false,"alreadyApproved":true|false${input.decidesOpenPlan ? ',"waitsForUser":true|false' : ""}}`,
+    `JSON shape: {${attached.length > 0 ? '"workVerb":"...","onlyFeedback":true|false,"standingFileTask":true|false,' : ""}"verdict":"done"|"continue"|"user"|"blocked"${input.awaitsTeammate || input.openWaits ? '|"waiting"' : ""},"missing":"for continue only: what is not done, as at most 3 short instructions to the agent","otherSubject":true|false${input.searched ? ',"onlyMoreSources":true|false' : ""},${waitingStep === undefined ? "" : '"stepNeeds":"...","stepNeedsFrom":"running"|"user"|"agent",'}"asksApproval":true|false,"alreadyApproved":true|false${input.decidesOpenPlan ? ',"waitsForUser":true|false' : ""}}`,
     'For "continue", set "otherSubject" to true when the missing work is on an earlier topic of the chat than the newest chat messages, the request does not name that earlier topic, and the agent did the request on the topic of the newest chat messages. Else set it to false.',
     ...(input.searched
       ? [

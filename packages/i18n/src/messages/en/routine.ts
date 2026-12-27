@@ -27,9 +27,18 @@ export const messages = defineMessages("routine", {
   "routine.summary.weeklySentence": "On {weekday} at {time}",
   "routine.summary.monthly": "day {day} of every month at {time}",
   "routine.summary.monthlySentence": "On day {day} of every month at {time}",
-  "routine.summary.intervalMinutes": "Every {amount} minutes",
-  "routine.summary.intervalHours": "Every {amount} hours",
-  "routine.summary.intervalDays": "Every {amount} days",
+  "routine.summary.intervalMinutes": {
+    one: "Every minute",
+    other: "Every {count} minutes",
+  },
+  "routine.summary.intervalHours": {
+    one: "Every hour",
+    other: "Every {count} hours",
+  },
+  "routine.summary.intervalDays": {
+    one: "Every day",
+    other: "Every {count} days",
+  },
   "routine.summary.advanced": "Advanced schedule",
   "routine.summary.cron": "Cron {expression}",
 
@@ -129,6 +138,13 @@ export const messages = defineMessages("routine", {
   "routine.history.nothingNew": "Nothing new",
   "routine.history.linkedFailed": "{name} failed: {reason}",
   "routine.history.linkedUnfinished": "{name} did not finish.",
+  "routine.history.linkedNotStarted": "{name} did not start",
+  "routine.history.linkedNotStartedMore": {
+    one: "{name} and {count} more did not start",
+    other: "{name} and {count} more did not start",
+  },
+  "routine.history.notStarted.noReport": "the agent before it ended without a report",
+  "routine.history.notStarted.notFinished": "the agent before it did not finish",
   "routine.history.range": "{from} – {until}",
   "routine.history.activityFailed": "Could not load the webhook requests.",
 
@@ -167,7 +183,6 @@ export const messages = defineMessages("routine", {
   "routine.card.timeZone": "{city} time",
   "routine.card.saved": "Saved",
   "routine.card.saveFailed": "Could not save the schedule.",
-  "routine.card.deleted": "This routine was deleted.",
   "routine.card.created": "Created routine",
   "routine.card.updated": "Updated routine",
   "routine.card.open": "Open routine {name}",

@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { VOICE_AUDIO_LIMITS } from "@openbot/contracts/ipc";
+import { encodeVoiceServerWav } from "@openbot/contracts/voice-server";
 import { sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger } from "@openbot/logging";
 import { Effect, Option, Schema, Semaphore } from "effect";
@@ -124,29 +125,6 @@ const DECODER_SCRIPT = `window.openbotVideo = {
   },
 };
 true`;
-
-function wav(pcm: Uint8Array): Uint8Array {
-  const file = new Uint8Array(44 + pcm.byteLength);
-  const view = new DataView(file.buffer);
-  const ascii = (offset: number, text: string) => {
-    for (let index = 0; index < text.length; index++) file[offset + index] = text.charCodeAt(index);
-  };
-  ascii(0, "RIFF");
-  view.setUint32(4, 36 + pcm.byteLength, true);
-  ascii(8, "WAVE");
-  ascii(12, "fmt ");
-  view.setUint32(16, 16, true);
-  view.setUint16(20, 1, true);
-  view.setUint16(22, 1, true);
-  view.setUint32(24, SAMPLE_RATE, true);
-  view.setUint32(28, SAMPLE_RATE * 2, true);
-  view.setUint16(32, 2, true);
-  view.setUint16(34, 16, true);
-  ascii(36, "data");
-  view.setUint32(40, pcm.byteLength, true);
-  file.set(pcm, 44);
-  return file;
-}
 
 function failure(reason: string) {
   return new VideoReadFailed({ reason: reason.slice(0, MAX_REASON_LENGTH) });
@@ -724,7 +702,7 @@ export class VideoReader implements VideoReaderHost {
         transcriptNote =
           "The video is too long for OpenBot to decode its sound, and OpenBot found no captions for it. The video page can show a transcript.";
       if (samples === 0 && !transcriptNote) transcriptNote = "The video has no sound that OpenBot can decode.";
-      duration ??= samples / SAMPLE_RATE;
+      if (samples > 0) duration ??= samples / SAMPLE_RATE;
       const heard = Math.min(samples, MAX_TRANSCRIPT_SECONDS * SAMPLE_RATE);
       const partLength = TRANSCRIPT_PART_SECONDS * SAMPLE_RATE;
       let speechNotUnderstood = false;
@@ -738,20 +716,22 @@ export class VideoReader implements VideoReaderHost {
           transcriptNote = encoded.reason;
           break;
         }
-        const heardPart = yield* this.#options.transcribe(wav(Buffer.from(encoded, "base64"))).pipe(
-          Effect.map(({ text }) => ({ text: text.trim(), note: null, speechNotUnderstood: false })),
-          Effect.catch((error) =>
-            Effect.succeed(
-              notUnderstood(error.cause)
-                ? { text: "", note: null, speechNotUnderstood: true }
-                : {
-                    text: "",
-                    note: `The sound could not be transcribed: ${error.cause instanceof Error ? error.cause.message : "the voice model failed."}`,
-                    speechNotUnderstood: false,
-                  },
+        const heardPart = yield* this.#options
+          .transcribe(encodeVoiceServerWav(Buffer.from(encoded, "base64"), SAMPLE_RATE))
+          .pipe(
+            Effect.map(({ text }) => ({ text: text.trim(), note: null, speechNotUnderstood: false })),
+            Effect.catch((error) =>
+              Effect.succeed(
+                notUnderstood(error.cause)
+                  ? { text: "", note: null, speechNotUnderstood: true }
+                  : {
+                      text: "",
+                      note: `The sound could not be transcribed: ${error.cause instanceof Error ? error.cause.message : "the voice model failed."}`,
+                      speechNotUnderstood: false,
+                    },
+              ),
             ),
-          ),
-        );
+          );
         if (heardPart.speechNotUnderstood) speechNotUnderstood = true;
         if (heardPart.note) {
           transcriptNote = heardPart.note.slice(0, MAX_REASON_LENGTH);

@@ -17,9 +17,12 @@ export const messages = {
   "error.provider.acpRefusedUntilRestart":
     "{provider} menolak pesan sehingga OpenBot mengakhiri prosesnya. Kirim ulang pesan Anda.",
   "error.provider.acpServerLost": "Koneksi {provider} terputus. Kirim ulang pesan Anda.",
+  "error.provider.accountCheckFailed": "Gagal memverifikasi {provider}. Koneksi yang ada tetap dipertahankan.",
   "error.provider.acpServerLostEnded": "Koneksi {provider} terputus sehingga OpenBot mengakhiri prosesnya.",
   "error.provider.acpModelLimited":
     "{provider} tidak dapat menjalankan model ini saat ini. Coba lagi sebentar lagi, atau pilih model lain.",
+  "error.provider.acpProviderFailed":
+    "Terjadi kesalahan di pihak {provider}, jadi balasannya berhenti. Kirim ulang pesan Anda atau pilih model lain.",
   "error.provider.acpStopUnfinished":
     "{provider} tidak menyelesaikan giliran yang dihentikan sehingga OpenBot mengakhiri prosesnya.",
   "error.provider.acpSettingsTimedOut": "{provider} tidak merespons tepat waktu. Coba lagi sebentar lagi.",
@@ -117,10 +120,16 @@ export const messages = {
     "Runtime gagal diinstal karena program lain sedang membuka filenya. Tutup program itu dan coba lagi.",
   "error.provider.runtimeInstallFailed":
     "Unduhan selesai, tetapi OpenBot gagal menginstal file. Antivirus atau program lain mungkin memblokirnya. Coba lagi.",
+  "error.provider.runtimeStartTimedOut":
+    "Unduhan selesai, tetapi program tidak mulai tepat waktu. Komputer mungkin sibuk. Coba lagi. Jika ini terjadi lagi, mulai ulang komputer yang menjalankan OpenBot.",
+  "error.provider.runtimeFilesNotInstalled":
+    "Unduhan selesai, tetapi OpenBot gagal menginstal file di komputer ini. Coba lagi. Jika kesalahan berlanjut, laporkan masalah ini ke OpenBot.",
   "error.provider.runtimeSetupFailed": "OpenBot gagal menyelesaikan penyiapan. Coba lagi.",
   "error.provider.metadataHttp": "Unduhan metadata runtime gagal dengan HTTP {status}.",
   "error.provider.metadataIntegrity": "Metadata runtime gagal dalam pemeriksaan integritas.",
   "error.provider.diskSpace": "Ruang disk yang tersedia tidak cukup untuk penyedia ini.",
+  "error.provider.storageLimit":
+    "OpenBot mencapai batas penyimpanannya di komputer ini. Kosongkan ruang, lalu coba lagi.",
   "error.provider.unexpectedVersion": "Runtime penyedia mengembalikan versi yang tidak sesuai.",
   "error.provider.metadataNoData": "Unduhan metadata runtime tidak menghasilkan data.",
   "error.provider.metadataTooLarge": "Metadata runtime terlalu besar.",
@@ -260,6 +269,8 @@ export const messages = {
   "error.provider.cliActivateFailed": "OpenBot gagal mengaktifkan CLI terkelola.",
   "error.provider.noMainlandChinaSignIn": "{provider} tidak menyediakan metode masuk untuk Tiongkok daratan.",
   "error.provider.cliNewVersionNotStarted": "Versi baru gagal dimulai.",
+  "error.provider.cliVersionNotStarted":
+    "Versi {version} tidak dapat dimulai di komputer ini. OpenBot tetap memakai versi yang berfungsi.",
   "error.provider.cliBusyReconnect":
     "CLI {provider} sedang memproses giliran. Tunggu hingga selesai, lalu hubungkan kembali.",
   "error.provider.signOutBusyAgents":
@@ -308,6 +319,8 @@ export const messages = {
     "OpenCode tidak menggunakan kunci yang Anda simpan di OpenBot. OpenCode menggunakan kunci OpenCode Go lain yang disimpannya sendiri dan OpenCode Go menolak kunci itu. Untuk menghapusnya, jalankan `opencode auth logout opencode-go` di terminal pada komputer yang menjalankan agen dan pilih kuncinya. Lalu coba lagi.",
   "error.provider.opencodeGoRequestRefused":
     "OpenCode Go menolak permintaan. Kunci API baru tidak akan mengatasinya. Paket OpenCode Go Anda mungkin tidak aktif atau OpenCode Go memblokir jaringan Anda. Beberapa layanan memblokir VPN, proksi, atau negara tertentu. Pastikan paket Anda aktif di OpenCode Console atau nonaktifkan VPN, lalu coba lagi. Anda juga dapat memilih model lain.",
+  "error.provider.opencodeGoRefusalReason":
+    "OpenCode Go menolak permintaan. Periksa paket dan kunci API Anda di OpenCode Console, atau pilih model lain.\n{detail}",
   "error.provider.opencodeServiceFailure":
     "OpenCode gagal menyelesaikan giliran ini karena layanan lokalnya bermasalah. Coba lagi. Jika kesalahan berlanjut, hubungkan kembali OpenCode di Pengaturan.",
   "error.provider.opencodeStorageFailure":
@@ -319,6 +332,10 @@ export const messages = {
     "OpenCode tidak dapat terhubung ke layanan lokalnya sendiri di komputer yang menjalankannya. Firewall, aplikasi keamanan, atau aplikasi proksi atau VPN dapat memblokirnya. Izinkan OpenCode di aplikasi tersebut, lalu coba lagi.",
   "error.provider.opencodeRateLimited":
     "Penyedia model menolak permintaan karena batas laju permintaan tercapai. Tunggu beberapa menit atau pilih model lain, lalu coba lagi.\n{detail}",
+  "error.provider.opencodeRateLimitedMinutes":
+    "Penyedia model menolak permintaan karena batas laju permintaan tercapai. Penyedia menerima permintaan lagi dalam sekitar {minutes} menit. Tunggu atau pilih model lain, lalu coba lagi.\n{detail}",
+  "error.provider.opencodeRateLimitedHours":
+    "Penyedia model menolak permintaan karena batas laju permintaan tercapai. Penyedia menerima permintaan lagi dalam sekitar {hours} jam. Tunggu atau pilih model lain, lalu coba lagi.\n{detail}",
   "error.provider.opencodeBilling":
     "Penyedia model menolak permintaan karena masalah tagihan akun. Menunggu tidak akan mengatasinya. Tambahkan metode pembayaran atau dana ke akun penyedia, atau pilih model lain.\n{detail}",
   "error.provider.opencodeInvalidUpload":
@@ -379,11 +396,15 @@ export const messages = {
     "{provider} tidak menerima ruang kerja yang Anda pilih. Masuk lagi dan pilih akun pribadi atau ruang kerja lain.",
   "error.provider.codexThreadInUse":
     "Obrolan ini terbuka di aplikasi Codex lain, seperti aplikasi desktop Codex, CLI Codex, atau ekstensi IDE. Hanya satu aplikasi yang dapat menulis ke obrolan Codex pada saat yang sama. Tutup obrolan di aplikasi itu, lalu kirim ulang pesan Anda.",
+  "error.provider.codexHistoryBusy":
+    "Codex sedang sibuk menyimpan riwayat obrolannya sehingga pesan ini tidak dimulai. Tunggu sebentar, lalu kirim ulang pesan Anda. Jika ini sering terjadi, kurangi jumlah agen Codex yang bekerja bersamaan.",
   "error.provider.codexManagedPolicyRefused":
     "Kebijakan Codex organisasi Anda tidak mengizinkan akses yang digunakan agen ini. Minta administrator mengubah kebijakan itu, atau pilih penyedia lain untuk agen ini.",
   "error.provider.realtimeLimitZero":
     "Linux menghentikan penyedia karena sistem Anda menetapkan batas CPU waktu nyata OpenBot sebesar 0. Instal dan mulai rtkit (`rtkit-daemon`), jalankan `systemctl --user restart xdg-desktop-portal`, lalu mulai ulang OpenBot. Memulai ulang xdg-desktop-portal saja tidak akan membantu jika rtkit belum terinstal.",
   "error.provider.cpuUnsupported": "Prosesor komputer ini tidak dapat menjalankan penyedia ini. Gunakan penyedia lain.",
+  "error.provider.programNotAllowed":
+    "Komputer ini tidak mengizinkan OpenBot memulai program dari folder datanya. Minta orang yang mengelola komputer ini untuk mengizinkannya.",
   "error.provider.programRefused":
     "Sistem operasi komputer ini tidak dapat memulai penyedia ini. Gunakan penyedia lain.",
   "error.provider.programRefusedUpdate":
@@ -714,6 +735,8 @@ export const messages = {
     "Gemini tidak dapat membuka file pengaturan akun ini sehingga tidak dapat masuk. Hapus akun ini dan tambahkan kembali.",
   "error.provider.geminiSettingsUnreadable":
     "Gemini tidak dapat membuka file pengaturannya di komputer ini sehingga tidak dapat masuk. Tutup aplikasi lain yang menggunakan Gemini, lalu tutup dan buka kembali OpenBot.",
+  "error.provider.geminiAccountDisabled":
+    "Google menonaktifkan akun Google ini untuk Gemini. Pemblokiran berlaku untuk akun, bukan untuk pesan Anda. Pilih model dari penyedia lain, atau minta Google mengaktifkan kembali akun ini: {link}",
   "error.provider.geminiVerificationRequired":
     "Google harus memverifikasi akun Anda sebelum Gemini dapat menjawab. Verifikasi akun Google di browser, lalu kirim ulang pesan Anda.",
   "error.provider.geminiSignInVerifyAccount":
@@ -837,6 +860,8 @@ export const messages = {
     "Akun lain berada di luar kumpulan atau mencapai batas penggunaan. Masuk lagi atau kembalikan akun ke kumpulan di Pengaturan server > Penyedia.",
   "error.provider.poolNoneReady":
     "Tidak ada akun lain yang siap di kumpulan. Masuk lagi atau periksa akun di Pengaturan server > Penyedia.",
+  "error.provider.workflowChatClaudeKey":
+    "Sesi masuk Claude Anda kedaluwarsa. Masuk lagi, atau gunakan kunci API Anda: di Pengaturan server > Penyedia, pilih Putuskan koneksi untuk akun Claude yang sudah keluar. Semua agen di akun itu lalu memakai kunci tersebut.",
   "error.provider.sessionSettingUnavailable": "Pengaturan ini tidak tersedia dalam sesi penyedia saat ini.",
   "error.provider.sessionSettingInvalid": "Nilai ini tidak tersedia untuk pengaturan tersebut.",
   "error.provider.sessionSettingsBusy": "Tunggu hingga giliran saat ini selesai sebelum mengubah pengaturan sesi.",
@@ -885,7 +910,6 @@ export const messages = {
   "error.provider.museUnexpectedProvider": "Muse Code mengembalikan penyedia model yang tidak sesuai.",
   "error.provider.museNoActiveTurn": "Muse Code tidak memiliki giliran aktif yang dapat diarahkan.",
   "error.provider.museInvalidProtocol": "Muse Code mengembalikan respons protokol yang tidak valid.",
-  "error.provider.museNotStarted": "Muse Code gagal dimulai.",
   "error.provider.museNativeWindows": "Muse Code memerlukan program asli Windows yang dapat dijalankan.",
   "error.provider.museStartTimeout": "Waktu inisialisasi Muse Code habis.",
   "error.provider.museStartStopped": "Muse Code berhenti saat inisialisasi.",

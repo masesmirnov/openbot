@@ -19,7 +19,7 @@ import { isString } from "@openbot/contracts/runtime-values";
 import { Deferred, Effect, Exit } from "effect";
 import { runCauseEffect } from "./effect-boundary";
 import { type McpOperationError, mcpCall, mcpFailure, mcpResult, mcpSync } from "./mcp-effects";
-import { type DynamicToolResult, PROVIDER_STOPPED_WAITING } from "./protocol";
+import { type DynamicToolResult, isRecord, PROVIDER_STOPPED_WAITING } from "./protocol";
 import type { ProviderClientOperationError } from "./provider-client-effects";
 
 interface DynamicToolDefinition {
@@ -34,6 +34,18 @@ export interface DynamicToolNamespace {
   name: string;
   description?: string;
   tools: DynamicToolDefinition[];
+}
+
+export function isDynamicToolNamespace(value: unknown): value is DynamicToolNamespace {
+  return (
+    isRecord(value) &&
+    value.type === "namespace" &&
+    isString(value.name) &&
+    Array.isArray(value.tools) &&
+    value.tools.every(
+      (tool) => isRecord(tool) && tool.type === "function" && isString(tool.name) && isRecord(tool.inputSchema),
+    )
+  );
 }
 
 export interface LocalMcpSession {

@@ -67,7 +67,7 @@ export const messages = {
   "mobile.channel.chat.waitLimitReset": "待機中 - {name} は {reset} まで使用上限に達しています",
   "mobile.channel.chat.waitWork": "待機中 - 今の作業が終わると {name} が開始します",
   "mobile.channel.chat.waitStart": "待機中 - {name} はまだ開始していません",
-  "mobile.channel.chat.waitRestart": "待機中 - 再起動すると {name} が開始します",
+  "mobile.channel.chat.waitRestart": "待機中 - {name} は実行中のタスクが終わると再起動します",
   "mobile.channel.chat.waitServerBusy":
     "待機中 - このコンピューターで別のスレッドを実行できるようになると {name} が開始します",
   "mobile.channel.chat.waitOneTurn": "待機中 - {name} のプロバイダーは一度に1ターンずつ実行します",
@@ -80,7 +80,7 @@ export const messages = {
   "mobile.channel.chat.waitReasonBrowser": "{holder} がブラウザーを先に使っています",
   "mobile.channel.chat.waitReasonWork": "今の作業が終わると開始します",
   "mobile.channel.chat.waitReasonStart": "まだ開始していません",
-  "mobile.channel.chat.waitReasonRestart": "再起動すると開始します",
+  "mobile.channel.chat.waitReasonRestart": "実行中のタスクが終わると再起動します",
   "mobile.channel.chat.waitReasonServerBusy": "別のスレッドを実行できるようになると開始します",
   "mobile.channel.chat.waitReasonOneTurn": "プロバイダーは一度に1ターンずつ実行します",
   "mobile.channel.chat.waitReasonLimit": "使用上限に達しています",
@@ -150,7 +150,7 @@ export const messages = {
   "mobile.channel.deleteHistory.footer": "メッセージを削除し、メンバーも忘れます。チャンネルの設定は残ります。",
   "mobile.channel.deleteHistory.confirmTitle": "{name} の履歴を削除しますか？",
   "mobile.channel.deleteHistory.confirmBody":
-    "このチャンネルのすべてのメッセージとファイルをOpenBotから削除し、メンバーも忘れます。元に戻せません。メンバー、指示、メモリー、ルーティン、タスクは変わりません。",
+    "このチャンネルのすべてのメッセージとファイルをOpenBotから削除し、メンバーも忘れます。元に戻せません。メンバー、指示、メモリー、ルーティン、タスクは変わりません。CLI プロバイダーが保存している履歴も OpenBot が削除します。一部は残ることがあります。Codex はチャットをアーカイブするだけで、履歴を削除できないプロバイダーもあり、古いバージョンのサーバーでは履歴が残ります。",
   "mobile.channel.deleteHistory.confirm": "履歴を削除",
   "mobile.channel.deleteHistory.failed": "履歴を削除できませんでした",
   "mobile.channel.deleteHistory.failedBody": "ホストは履歴を削除できませんでした。",

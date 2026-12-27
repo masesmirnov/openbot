@@ -28,9 +28,21 @@ export const messages = {
   "routine.summary.weeklySentence": "{weekday} ב-{time}",
   "routine.summary.monthly": "ב-{day} בכל חודש, ב-{time}",
   "routine.summary.monthlySentence": "ב-{day} בכל חודש, ב-{time}",
-  "routine.summary.intervalMinutes": "כל {amount} דקות",
-  "routine.summary.intervalHours": "כל {amount} שעות",
-  "routine.summary.intervalDays": "כל {amount} ימים",
+  "routine.summary.intervalMinutes": {
+    one: "כל דקה",
+    two: "כל שתי דקות",
+    other: "כל {count} דקות",
+  },
+  "routine.summary.intervalHours": {
+    one: "כל שעה",
+    two: "כל שעתיים",
+    other: "כל {count} שעות",
+  },
+  "routine.summary.intervalDays": {
+    one: "כל יום",
+    two: "כל יומיים",
+    other: "כל {count} ימים",
+  },
   "routine.summary.advanced": "תזמון מתקדם",
   "routine.summary.cron": "Cron {expression}",
 
@@ -132,6 +144,14 @@ export const messages = {
   "routine.history.nothingNew": "אין חדש",
   "routine.history.linkedFailed": "הסוכן {name} נכשל: {reason}",
   "routine.history.linkedUnfinished": "הסוכן {name} לא סיים.",
+  "routine.history.linkedNotStarted": "הסוכן {name} לא התחיל",
+  "routine.history.linkedNotStartedMore": {
+    one: "הסוכן {name} ועוד סוכן אחד לא התחילו",
+    two: "הסוכן {name} ועוד שני סוכנים לא התחילו",
+    other: "הסוכן {name} ועוד {count} סוכנים לא התחילו",
+  },
+  "routine.history.notStarted.noReport": "הסוכן הקודם סיים בלי דוח",
+  "routine.history.notStarted.notFinished": "הסוכן הקודם לא סיים",
   "routine.history.range": "{from} – {until}",
   "routine.history.activityFailed": "לא ניתן לטעון את בקשות ה-Webhook.",
 
@@ -174,7 +194,6 @@ export const messages = {
   "routine.card.timeZone": "שעון {city}",
   "routine.card.saved": "נשמר",
   "routine.card.saveFailed": "לא ניתן לשמור את התזמון.",
-  "routine.card.deleted": "השגרה הזו נמחקה.",
   "routine.card.created": "שגרה נוצרה",
   "routine.card.updated": "שגרה עודכנה",
   "routine.card.open": "פתיחת השגרה {name}",

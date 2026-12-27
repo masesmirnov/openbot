@@ -447,8 +447,6 @@ export const messages = {
   "settings.telemetryOff.confirm": "ปิด",
   "settings.tab.general.title": "ทั่วไป",
   "settings.tab.general.description": "เลือกวิธีการทำงานของแชทและสิ่งที่ OpenBot แชร์",
-  "settings.tab.agents.title": "เอเจนต์",
-  "settings.tab.agents.description": "เลือกสิ่งที่เอเจนต์บนคอมพิวเตอร์นี้ทำได้ เมื่อคุณไม่ได้ตั้งค่าไว้สำหรับเอเจนต์นั้น",
   "settings.tab.notifications.title": "การแจ้งเตือน",
   "settings.tab.notifications.description": "เลือกวิธีที่ OpenBot แจ้งเตือนคุณ",
   "settings.tab.voice.title": "เสียง",
@@ -486,8 +484,6 @@ export const messages = {
   "settings.preferences.loadFailed": "ไม่สามารถโหลดการตั้งค่าของคุณ",
   "settings.preferences.saveFailed": "ไม่สามารถบันทึกการตั้งค่านี้ ลองอีกครั้ง",
   "settings.agentSelect.placeholder": "เลือกเอเจนต์",
-  "settings.agentSelect.empty": "ไม่มีเอเจนต์ในเครื่อง",
-  "settings.agentSelect.label": "ติดตั้งไปที่",
   "settings.disconnect.action": "ยกเลิกการเชื่อมต่อ",
   "settings.disconnect.pending": "กำลังยกเลิกการเชื่อมต่อ…",
   "settings.mobileConnect.phones.title": "โทรศัพท์ของคุณ",
@@ -642,7 +638,8 @@ export const messages = {
     other: "คุณชำระเงินสำหรับ {count} แพ็กเกจ ยกเลิกแพ็กเกจในการเรียกเก็บเงิน และรอจนกว่าช่วงเวลาที่ชำระแล้วจะสิ้นสุด",
   },
   "settings.profile.deletion.sharedServers": {
-    other: "คุณเป็นเจ้าของ {count} เซิร์ฟเวอร์ที่ผู้อื่นใช้งาน นำผู้อื่นออก หรือโอนเซิร์ฟเวอร์ให้เจ้าของใหม่",
+    other:
+      "คุณเป็นเจ้าของ {count} เซิร์ฟเวอร์ที่ผู้อื่นใช้งาน ในแต่ละเซิร์ฟเวอร์ ให้นำผู้อื่นออกใน การตั้งค่าเซิร์ฟเวอร์ > สมาชิก หากมี “โอนความเป็นเจ้าของ” แสดงอยู่ที่นั่น คุณโอนเซิร์ฟเวอร์นั้นให้เจ้าของใหม่แทนได้",
   },
   "settings.profile.deletion.openBilling": "เปิดการเรียกเก็บเงิน",
   "settings.profile.deletion.action": "ลบบัญชี",
@@ -755,9 +752,6 @@ export const messages = {
   "settings.hostedSites.deleting": "กำลังลบ…",
   "settings.hostedSites.loadFailed": "ไม่สามารถโหลดเว็บไซต์ที่โฮสต์",
   "settings.hostedSites.deleteFailed": "ไม่สามารถลบเว็บไซต์",
-  "settings.hostedSites.reloadFailed": "ไม่สามารถโหลดเว็บไซต์ที่โฮสต์ใหม่",
-  "settings.hostedServers.title": "เซิร์ฟเวอร์ของคุณ",
-  "settings.hostedServers.description": "แต่ละเซิร์ฟเวอร์มีเอเจนต์ ไฟล์ และงานประจำของตัวเอง",
   "settings.hostedServers.add": "เพิ่มเซิร์ฟเวอร์",
   "settings.hostedServers.planSpec": "{plan} · {vcpu} vCPU, หน่วยความจำ {memory} GB, พื้นที่จัดเก็บ {disk} GB",
   "settings.hostedServers.creating": "กำลังสร้าง…",
@@ -841,10 +835,10 @@ export const messages = {
   "settings.voice.language.description": "ภาษาที่คุณพูด “อัตโนมัติ” จะตรวจหาจากการบันทึกเสียง",
   "settings.voice.language.modelLanguages": "ภาษาที่คุณพูด โมเดลนี้รู้จักเฉพาะภาษาเหล่านี้และตรวจหาภาษาเองไม่ได้",
   "settings.voice.language.parakeetChoose":
-    "Parakeet ตรวจหาภาษาที่พูดเองได้ หากเขียนออกมาเป็นภาษาที่ไม่ถูกต้อง ให้เลือกภาษาของคุณที่นี่ จากนั้นการพิมพ์ด้วยเสียงจะใช้ Whisper large-v3 turbo ({size}) และข้อความจะแสดงหลังจากหยุดพูดเท่านั้น",
+    "Parakeet ตรวจหาภาษาที่พูดเองได้ หากเขียนออกมาเป็นภาษาที่ไม่ถูกต้อง ให้เลือกภาษาของคุณที่นี่ ภาษาอังกฤษใช้ Parakeet Unified EN ({englishSize}) ส่วนภาษาอื่นใช้ Whisper large-v3 turbo ({size}) ซึ่งแสดงข้อความหลังจากหยุดพูดเท่านั้น",
   "settings.voice.language.englishOnly": "Bark รู้จักเฉพาะภาษาอังกฤษ หากต้องการตั้งภาษา ให้ใช้ Whisper, Cohere หรือ ElevenLabs",
-  "settings.voice.language.parakeetUnifiedEnglishOnly":
-    "Parakeet Unified รู้จักเฉพาะภาษาอังกฤษ หากต้องการตั้งภาษา ให้ใช้ Whisper, Cohere หรือ ElevenLabs",
+  "settings.voice.language.parakeetEnglish":
+    "Parakeet Unified รู้จักเฉพาะภาษาอังกฤษ ตัวเลือกอัตโนมัติใช้ Parakeet TDT ({automaticSize}) ส่วนภาษาอื่นใช้ Whisper large-v3 turbo ({size}) ซึ่งแสดงข้อความหลังจากหยุดพูดเท่านั้น",
   "settings.voice.language.automatic": "อัตโนมัติ",
   "settings.voice.pause.title": "หยุดชั่วครู่ก่อนส่ง",
   "settings.voice.pause.description":
@@ -1035,6 +1029,7 @@ export const messages = {
   "settings.voice.model.results": "ผลลัพธ์",
   "settings.voice.model.noMatches": "ไม่มีโมเดลที่ตรงกับการค้นหา",
   "settings.voice.model.noSuggested": "ไม่มีโมเดลในที่นี้ที่รู้จักทุกภาษาของคุณดี",
+  "settings.voice.model.noneKnowsWell": "ยังไม่มีโมเดลในที่นี้ที่รู้จักภาษาเหล่านี้ดี: {languages}",
   "settings.voice.model.gradeHelp":
     "เกรดตัวอักษรคือการประเมินของ OpenBot ว่าโมเดลรู้จักแต่ละภาษาของคุณดีเพียงใด จาก A (ดีที่สุด) ถึง C เมื่อมี 3 ภาษาขึ้นไป แถวจะแสดงเกรดที่ต่ำที่สุด ขีดหมายความว่าโมเดลไม่รองรับภาษานั้น",
   "settings.voice.model.parakeetUltra.description": "ผิดพลาดน้อยกว่า Parakeet TDT ใน 25 ภาษายุโรปเดียวกัน ตรวจหาภาษาที่พูดเองได้",

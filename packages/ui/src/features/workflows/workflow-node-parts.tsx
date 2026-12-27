@@ -9,6 +9,7 @@ import {
 } from "@openbot/contracts/ipc";
 import type { AppFormat, AppTextKey, AppTranslate } from "@openbot/i18n";
 import {
+  Bold,
   Button,
   buttonVariants,
   ChevronDown,
@@ -27,6 +28,7 @@ import {
   LoaderCircle,
   Lock,
   LockOpen,
+  Play,
   RotateCcw,
   Skeleton,
   Stop,
@@ -75,16 +77,14 @@ export type CanvasColor = "ink" | NoteTone;
 export type ShapeKind = "rectangle" | "circle" | "diamond" | "triangle" | "inverted" | "oval" | "star";
 type BlockKind = "trigger" | "condition" | "output" | "approval" | "note" | "shape";
 
-const readClock = () => ({ wall: Date.now() });
-
 function createSharedClock(intervalMs: number) {
-  const [now, setNow] = createSignal(readClock());
+  const [now, setNow] = createSignal(Date.now());
   let users = 0;
   let timer: ReturnType<typeof setInterval> | undefined;
   const subscribe = () => {
     users += 1;
-    setNow(readClock());
-    if (users === 1) timer = setInterval(() => setNow(readClock()), intervalMs);
+    setNow(Date.now());
+    if (users === 1) timer = setInterval(() => setNow(Date.now()), intervalMs);
     return () => {
       users -= 1;
       if (users !== 0 || timer === undefined) return;
@@ -94,7 +94,7 @@ function createSharedClock(intervalMs: number) {
   };
   const read = () => {
     const value = now();
-    return users === 0 ? readClock() : value;
+    return users === 0 ? Date.now() : value;
   };
   return { now: read, subscribe };
 }
@@ -248,7 +248,7 @@ export function ToolAction(props: {
   );
 }
 
-export function download(url: string, name: string) {
+function download(url: string, name: string) {
   const link = document.createElement("a");
   link.href = url;
   link.download = name;
@@ -609,7 +609,7 @@ function RunTime(props: { id: string }) {
   const elapsedMs = () => {
     if (clock.done) return clock.finishedMs;
     const startMs = clock.startMs;
-    return startMs === undefined ? 0 : Math.max(0, runTimeClock.now().wall - startMs);
+    return startMs === undefined ? 0 : Math.max(0, runTimeClock.now() - startMs);
   };
   return (
     <Show
@@ -618,7 +618,9 @@ function RunTime(props: { id: string }) {
         <Show when={board.status(props.id) === "failed"}>
           <span class="wfn-run-time" data-failed role="status">
             <CircleX aria-hidden="true" />
-            {t("workflow.node.failed")}
+            {board.tries(props.id) > 1
+              ? t("workflow.node.failedAttempt", { attempt: format.number(board.tries(props.id)) })
+              : t("workflow.node.failed")}
           </span>
         </Show>
       }
@@ -1005,7 +1007,7 @@ export function useElapsed(running: () => boolean, since: () => string | undefin
   const savedStart = () => savedTime(since());
   createEffect(running, (on) => {
     if (!on) {
-      setSpan((current) => current && { start: current.start, end: untrack(() => workflowClock.now().wall) });
+      setSpan((current) => current && { start: current.start, end: untrack(() => workflowClock.now()) });
       return;
     }
     setSpan({ start: untrack(savedStart) ?? Date.now(), end: undefined });
@@ -1018,7 +1020,7 @@ export function useElapsed(running: () => boolean, since: () => string | undefin
   return () => {
     const current = span();
     if (!current) return 0;
-    const end = current.end ?? workflowClock.now().wall;
+    const end = current.end ?? workflowClock.now();
     return Math.max(0, Math.floor((end - current.start) / 1000));
   };
 }
@@ -1030,7 +1032,7 @@ export function useSince(since: () => string | undefined) {
   });
   return () => {
     const at = since();
-    return at === undefined ? undefined : Math.max(0, Math.floor((workflowClock.now().wall - Date.parse(at)) / 1000));
+    return at === undefined ? undefined : Math.max(0, Math.floor((workflowClock.now() - Date.parse(at)) / 1000));
   };
 }
 
@@ -1043,7 +1045,7 @@ export function useStepRun(id: string) {
   };
 }
 
-export function RunReason(props: { reason: AppTextKey | undefined; children: JSX.Element }) {
+function RunReason(props: { reason: AppTextKey | undefined; children: JSX.Element }) {
   const { t } = useText();
   const button = children(() => props.children);
   return (
@@ -1059,7 +1061,32 @@ export function RunReason(props: { reason: AppTextKey | undefined; children: JSX
   );
 }
 
-export function stopOf(board: WfnBoard, id: string) {
+export function NodeRunButton(props: {
+  run: { running: () => boolean; start: () => void };
+  reason?: AppTextKey | undefined;
+  disabled?: boolean | undefined;
+  label?: string | undefined;
+  loadingLabel?: string | undefined;
+}) {
+  const { t } = useText();
+  return (
+    <RunReason reason={props.reason}>
+      <Button
+        class="wfn-run"
+        fullWidth
+        loading={props.run.running()}
+        loadingLabel={props.loadingLabel ?? t("workflow.node.running")}
+        disabled={props.disabled ?? props.reason !== undefined}
+        onClick={props.run.start}
+      >
+        {props.label ?? t("workflow.node.run")}
+        <Play aria-hidden="true" />
+      </Button>
+    </RunReason>
+  );
+}
+
+function stopOf(board: WfnBoard, id: string) {
   return board.status(id) === "running" && !board.running() ? board.stopStep : undefined;
 }
 
@@ -1118,7 +1145,7 @@ export const FONTS: readonly KeyedChoice<TextFont>[] = [
   { value: "mono", label: "workflow.text.font.mono" },
 ];
 
-export const ALIGNS: readonly KeyedChoice<TextAlign>[] = [
+const ALIGNS: readonly KeyedChoice<TextAlign>[] = [
   { value: "start", label: "workflow.text.align.start" },
   { value: "center", label: "workflow.text.align.center" },
   { value: "end", label: "workflow.text.align.end" },
@@ -1130,7 +1157,7 @@ export const isColor = oneOf(COLORS.map((choice) => choice.value));
 export const isFont = oneOf(FONTS.map((choice) => choice.value));
 export const isAlign = oneOf(ALIGNS.map((choice) => choice.value));
 
-export const ALIGN_ICONS: Record<TextAlign, typeof TextAlignStart> = {
+const ALIGN_ICONS: Record<TextAlign, typeof TextAlignStart> = {
   start: TextAlignStart,
   center: TextAlignCenter,
   end: TextAlignEnd,
@@ -1179,22 +1206,19 @@ export function ToolbarChoice<T extends string>(props: {
 
 export const placeKey = (connectionId: string, placeId: string) => JSON.stringify([connectionId, placeId]);
 
-export function usePlace(
-  id: () => string,
-  initial: { connectionId?: string | undefined; placeId?: string | undefined },
-) {
+export function usePlace(id: () => string) {
   const board = useBoard();
   const first = untrack(() => board.catalogs().places[0]);
   const [connectionId] = useField(
     id,
     "connectionId",
-    untrack(() => initial.connectionId ?? first?.connectionId ?? ""),
+    untrack(() => first?.connectionId ?? ""),
     asString,
   );
   const [placeId] = useField(
     id,
     "placeId",
-    untrack(() => initial.placeId ?? first?.placeId ?? ""),
+    untrack(() => first?.placeId ?? ""),
     asString,
   );
   return {
@@ -1202,4 +1226,39 @@ export function usePlace(
     placeId,
     set: (place: WorkflowPlace) => board.setFields(id(), { connectionId: place.connectionId, placeId: place.placeId }),
   };
+}
+
+export function AlignTool(props: { value: TextAlign; onChange: (align: TextAlign) => void }) {
+  const { t } = useText();
+  return (
+    <ToolbarChoice
+      name={t("workflow.text.align")}
+      value={props.value}
+      choices={translated(t, ALIGNS)}
+      icon={(value) => {
+        const Icon = ALIGN_ICONS[value];
+        return <Icon aria-hidden="true" />;
+      }}
+      onChange={props.onChange}
+    />
+  );
+}
+
+export function BoldTool(props: { value: boolean; onChange: (bold: boolean) => void }) {
+  const { t } = useText();
+  return (
+    <Hint label={t("workflow.text.bold")}>
+      <LabelTooltipTrigger
+        as={Button}
+        variant="ghost"
+        size="icon-sm"
+        class="wfn-tool-action"
+        aria-label={t("workflow.text.bold")}
+        aria-pressed={props.value ? "true" : "false"}
+        onClick={() => props.onChange(!props.value)}
+      >
+        <Bold />
+      </LabelTooltipTrigger>
+    </Hint>
+  );
 }

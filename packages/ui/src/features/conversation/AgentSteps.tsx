@@ -9,10 +9,8 @@ import { Brain, ChevronRight, Puzzle, Sparkles } from "../../icons";
 import { type TextValue, useText } from "../../text";
 import { prefersReducedMotion } from "../../utils";
 import { ActivityShine } from "./ActivityShine";
-import { useDuration } from "./RunGroup";
+import { useTurnDuration } from "./RunGroup";
 import { type TraceKeyboard, TraceWaterfallDialog } from "./TraceWaterfall";
-
-export type { AgentStep, AgentStepsFacts } from "../../data";
 
 const STEPS_MAX_HEIGHT = 220;
 
@@ -39,14 +37,6 @@ export function AgentStepList(props: {
     observer.observe(element);
     return () => observer.disconnect();
   });
-  createEffect(
-    () => props.focus,
-    (focus) => {
-      if (!focus) return;
-      const step = content?.querySelector(`[data-step-id="${CSS.escape(focus.id)}"]`);
-      step?.scrollIntoView({ block: "center", behavior: prefersReducedMotion() ? "auto" : "smooth" });
-    },
-  );
   const capped = () => contentHeight() > STEPS_MAX_HEIGHT;
   const scrolls = () => !props.live && capped();
   const offset = () => (props.live && capped() ? STEPS_MAX_HEIGHT - contentHeight() : 0);
@@ -208,6 +198,7 @@ export interface AgentStepsTrace {
 export interface AgentStepsControl {
   open: () => boolean;
   setOpen: (open: boolean) => void;
+  openedByReader: () => boolean;
   traceUsed: () => boolean;
   traceOpenedAt: () => number | null;
   openTrace: () => void;
@@ -221,6 +212,7 @@ export function createAgentStepsControl(defaultOpen: () => boolean): AgentStepsC
   return {
     open: () => choice() ?? defaultOpen(),
     setOpen: (open) => setChoice(open),
+    openedByReader: () => choice() === true,
     traceUsed,
     traceOpenedAt,
     openTrace: () => {
@@ -231,14 +223,58 @@ export function createAgentStepsControl(defaultOpen: () => boolean): AgentStepsC
   };
 }
 
+async function openingSettled(panel: HTMLElement): Promise<void> {
+  await Promise.allSettled(panel.getAnimations().map(({ finished }) => finished));
+}
+
+function centerStep(panel: HTMLElement, id: string): void {
+  const step = panel.querySelector(`[data-step-id="${CSS.escape(id)}"]`);
+  const viewport = step?.closest(".agent-steps-viewport");
+  if (!step || !viewport) return;
+  const { top, height } = step.getBoundingClientRect();
+  const offset = top - viewport.getBoundingClientRect().top - (viewport.clientHeight - height) / 2;
+  viewport.scrollBy({ top: offset, behavior: prefersReducedMotion() ? "auto" : "smooth" });
+}
+
+function AgentStepsTotal(props: { steps: readonly AgentStep[]; durationMs: number }) {
+  const text = useText();
+  const turnTime = useTurnDuration();
+  return (
+    <div class="agent-steps-total">
+      <span class="agent-steps-duration">
+        {text.t("chat.trace.duration")} {turnTime(props.durationMs)}
+      </span>
+      <span aria-hidden="true">·</span>
+      <span class="agent-steps-summary">{stepsSummary(props.steps, text)}</span>
+    </div>
+  );
+}
+
 export function MessageAgentSteps(props: {
   steps: readonly AgentStep[];
   control: AgentStepsControl;
   list: boolean;
+  onReveal?: ((steps: HTMLElement) => void) | undefined;
   trace?: AgentStepsTrace | undefined;
+  facts?: AgentStepsFacts | undefined;
   panelId?: string | undefined;
 }) {
   const [focus, setFocus] = createSignal<{ id: string } | null>(null);
+  let panel: HTMLDivElement | undefined;
+  const finishedFacts = () => (props.facts?.closesTurn ? props.facts : undefined);
+  const openedByReader = createMemo(() => props.list && props.control.openedByReader());
+  createEffect(
+    () => ({ opened: openedByReader(), focus: focus() }),
+    ({ opened, focus }) => {
+      const shown = panel;
+      if (!opened || !shown) return;
+      void openingSettled(shown).then(() => {
+        if (!shown.isConnected) return;
+        props.onReveal?.(shown);
+        if (focus) centerStep(shown, focus.id);
+      });
+    },
+  );
   const isStep = (id: string) => props.steps.some((step) => step.id === id);
   const canSelectSpan = (id: string) => (props.list && isStep(id)) || (props.trace?.canSelectSpan?.(id) ?? false);
   const selectSpan = (id: string) => {
@@ -277,7 +313,10 @@ export function MessageAgentSteps(props: {
         }}
       </Show>
       <Show when={props.list && props.control.open()}>
-        <div class="agent-steps-panel">
+        <div class="agent-steps-panel" ref={panel}>
+          <Show when={finishedFacts()}>
+            {(facts) => <AgentStepsTotal steps={props.steps} durationMs={facts().durationMs} />}
+          </Show>
           <AgentStepList id={props.panelId} steps={props.steps} live={false} focus={focus()} />
         </div>
       </Show>
@@ -288,16 +327,20 @@ export function MessageAgentSteps(props: {
 export function AgentStepsDisclosure(props: {
   steps: readonly AgentStep[];
   defaultOpen: boolean;
+  onReveal?: ((steps: HTMLElement) => void) | undefined;
   trace?: AgentStepsTrace | undefined;
   facts?: AgentStepsFacts | undefined;
 }) {
   const text = useText();
-  const duration = useDuration();
-  const turnTime = (ms: number) => duration(Math.round(ms / 1_000) * 1_000);
+  const turnTime = useTurnDuration();
   const panelId = createUniqueId();
   const control = createAgentStepsControl(() => props.defaultOpen);
+  let disclosure: HTMLDivElement | undefined;
+  const reveal = () => {
+    if (disclosure) props.onReveal?.(disclosure);
+  };
   return (
-    <div class="agent-steps" data-open={control.open() ? "" : undefined}>
+    <div ref={disclosure} class="agent-steps" data-open={control.open() ? "" : undefined}>
       <div class="agent-steps-bar">
         <Button
           type="button"
@@ -335,7 +378,14 @@ export function AgentStepsDisclosure(props: {
           </Button>
         </Show>
       </div>
-      <MessageAgentSteps steps={props.steps} control={control} list trace={props.trace} panelId={panelId} />
+      <MessageAgentSteps
+        steps={props.steps}
+        control={control}
+        list
+        onReveal={reveal}
+        trace={props.trace}
+        panelId={panelId}
+      />
     </div>
   );
 }

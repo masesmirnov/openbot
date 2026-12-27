@@ -13,8 +13,10 @@ export const messages = defineMessages("error.import", {
   "error.import.routineLimit": "{name}: only the first {limit} routines are imported.",
   "error.import.routineInvalid":
     '{name}: routine "{routine}" is skipped because its name, text, or schedule is invalid.',
-  "error.import.memoriesSkipped":
-    "{name}: {skipped} memories are skipped because they are empty or longer than {limit} characters.",
+  "error.import.memoriesSkipped": {
+    one: "{name}: {count} memory is skipped because it is empty or longer than {limit} characters.",
+    other: "{name}: {count} memories are skipped because they are empty or longer than {limit} characters.",
+  },
   "error.import.memoryLimit": "{name}: only the first {limit} memories are imported.",
   "error.import.memoryInclusionReset":
     "{name}: OpenBot could not restore which memories are used in every chat, so it chose them again.",
@@ -40,8 +42,10 @@ export const messages = defineMessages("error.import", {
   "error.import.zipInvalid":
     "The selected file is not a valid .zip. If Grok Bot is still saving it, wait and choose it again.",
   "error.import.entryDamaged": "The file is damaged in the export.",
-  "error.import.foldersSkipped":
-    "{number} files in .git and node_modules folders are left out. A tool can make them again.",
+  "error.import.foldersSkipped": {
+    one: "{count} file in .git and node_modules folders is left out. A tool can make it again.",
+    other: "{count} files in .git and node_modules folders are left out. A tool can make them again.",
+  },
   "error.import.fullPathsSkipped": {
     one: "{count} file is left out because its name is a full computer path.",
     other: "{count} files are left out because their names are full computer paths.",
@@ -92,6 +96,8 @@ export const messages = defineMessages("error.import", {
   "error.import.transferSettingsInvalid": "The app settings in the file are invalid, so they are not imported.",
   "error.import.transferModelMissing":
     '{name}: the model "{model}" is not available here yet, so the agent uses the default model. Choose the model again when its provider is ready.',
+  "error.import.transferModelWaits":
+    '{name}: the agent keeps its model "{model}". Connect {provider} to use the agent.',
   "error.import.transferAgentSettingSkipped": "{name}: a setting of the agent is not applied. {reason}",
   "error.import.transferChannelInstructionsCut":
     "{name}: only the first {limit} characters of the channel instructions are in the file, because a new channel can have {limit}.",
@@ -119,7 +125,10 @@ export const messages = defineMessages("error.import", {
     "An older OpenBot version imports only the first {limit} skills of each agent.",
   "error.import.transferSkillLimit":
     "{name}: only the first {limit} of its {total} skills are in the file, because an agent can have {limit} skills.",
-  "error.import.transferFilesGone": "{number} files were deleted while the export ran, so they are not in the file.",
+  "error.import.transferFilesGone": {
+    one: "{count} file was deleted while the export ran, so it is not in the file.",
+    other: "{count} files were deleted while the export ran, so they are not in the file.",
+  },
   "error.import.transferFileBusy":
     "Another program uses “{item}”, so the export cannot read it. Close that program, then try again.",
   "error.import.transferFileNoAccess":
@@ -136,8 +145,10 @@ export const messages = defineMessages("error.import", {
     "{name}: the app is added turned off. Connect it again and turn it on in Marketplace, Apps.",
   "error.import.transferValuesCleared":
     "{name}: values that can hold a secret were removed from its arguments or address. Enter them again in Settings.",
-  "error.import.transferSharedKept":
-    "{number} files in the Shared folder are already here, so they are kept as they are.",
+  "error.import.transferSharedKept": {
+    one: "{count} file in the Shared folder is already here, so it is kept as it is.",
+    other: "{count} files in the Shared folder are already here, so they are kept as they are.",
+  },
   "error.import.transferPartSkipped":
     "Some parts of the file could not be imported. The other parts are on this server, so do not import the file again.",
   "error.import.transferChannelInvalid": "Channel {number} in the file is invalid, so it is skipped.",
@@ -165,12 +176,20 @@ export const messages = defineMessages("error.import", {
     "{name}: “Agent starts new chats” was on for this agent. Turn it on again in its settings if you trust the file.",
   "error.import.transferAlwaysAllow":
     "{name}: you always allowed this agent on the other computer. Here it asks first until you allow it again.",
-  "error.import.transferFolders":
-    "{name}: it used {number} folders outside its workspace. Add them again in its settings, in Folders.",
+  "error.import.transferFolders": {
+    one: "{name}: it used {count} folder outside its workspace. Add it again in its settings, in Folders.",
+    other: "{name}: it used {count} folders outside its workspace. Add them again in its settings, in Folders.",
+  },
   "error.import.transferPartsClosed": "The transfer with the server stopped. Try again.",
   "error.import.transferPartInvalid": "Part of the transfer file did not arrive correctly. Try again.",
   "error.import.transferStalled":
     "The upload stopped because the server did not answer. Check the connection and try again.",
   "error.import.transferStepFailed": "This server did not save it.",
   "error.import.transferNoSpace": "There is not enough free disk space on the server for this transfer file.",
+  "error.import.transferDiskFull":
+    "There is not enough free disk space on the server for the transfer file. Free up space on the server, then try again.",
+  "error.import.transferQuotaReached":
+    "The server reached its storage limit, so it cannot save the transfer file. Free up space on the server, then try again.",
+  "error.import.transferStillPreparing":
+    "The server is still preparing the file. Wait a few minutes, then try again with the same choices.",
 });

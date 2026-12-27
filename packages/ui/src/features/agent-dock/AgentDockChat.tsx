@@ -44,6 +44,7 @@ import { CardAgent } from "../conversation/CardAgent";
 import { ComposerEditor, type ComposerPasteResult, type ComposerSelection } from "../conversation/ComposerEditor";
 import { ApprovalCard, BrowserTakeoverCard } from "../conversation/ConversationPrompts";
 import { createComposerRowsResize } from "../conversation/createComposerRowsResize";
+import { createHeldApproval } from "../conversation/held-approval";
 import { MarkdownMessageText } from "../conversation/MarkdownMessageText";
 import type { MediaApprovalControls } from "../conversation/MediaApprovalCard";
 import type { SendShortcut } from "../conversation/send-shortcut";
@@ -72,6 +73,7 @@ export interface AgentDockChatModel {
   prompt?: AgentDockPrompt | null | undefined;
   takeover?: AgentDockTakeover | null | undefined;
   usageLimit?: AgentDockUsageLimit | null | undefined;
+  loadFailed?: boolean | undefined;
 }
 
 export interface AgentDockChatAnswers {
@@ -79,10 +81,10 @@ export interface AgentDockChatAnswers {
   prompt: (prompt: AgentDockPrompt, answers: Record<string, string[]>) => Promise<boolean>;
   takeover: (takeover: AgentDockTakeover, decision: "complete" | "cancel") => Promise<boolean>;
   takeoverDone?: ((takeover: AgentDockTakeover) => boolean) | undefined;
-  openTakeover?: ((takeover: AgentDockTakeover) => void) | undefined;
+  openTakeover?: ((takeover: AgentDockTakeover) => void | Promise<void>) | undefined;
   secret: (takeover: AgentDockTakeover, input: LocalBrowserSecretResponse) => Promise<void>;
   usageLimitSend: (limit: AgentDockUsageLimit, option: AgentDockBackupModel, remember: boolean) => Promise<void>;
-  usageLimitWait: (limit: AgentDockUsageLimit) => void;
+  usageLimitWait: (limit: AgentDockUsageLimit) => void | Promise<void>;
   media?: MediaApprovalControls | undefined;
 }
 
@@ -215,6 +217,7 @@ export function AgentDockChat(props: {
   onOpenWindow?: (() => void) | undefined;
   onOpenThread?: ((id: string) => void) | undefined;
   onNewThread?: (() => void) | undefined;
+  onRetryLoad?: (() => void) | undefined;
   voice?: AgentDockChatVoice | undefined;
   agents: ComposerAgent[];
   onSelectAgent?: ((agentId: string) => void) | undefined;
@@ -267,8 +270,12 @@ export function AgentDockChat(props: {
     return chatBubbleColor(null, { kind: "agent", agent });
   };
   const approval = () => (props.answers ? (props.chat.approval ?? undefined) : undefined);
+  const answeredApproval = createHeldApproval<NonNullable<AgentDockChatModel["approval"]>>(
+    () => props.chat.thread?.taskId ?? "",
+  );
+  const shownApproval = () => approval() ?? answeredApproval.held() ?? undefined;
   const approvalKey = () => {
-    const current = approval();
+    const current = shownApproval();
     return current ? `${current.approval.agentId}:${current.approval.requestId}:${current.attempt}` : undefined;
   };
   const prompt = () => (props.answers ? (props.chat.prompt ?? undefined) : undefined);
@@ -317,8 +324,6 @@ export function AgentDockChat(props: {
   });
   const sendOnBackup = (current: AgentDockUsageLimit, option: AgentDockBackupModel, remember: boolean) =>
     props.answers ? props.answers.usageLimitSend(current, option, remember) : Promise.resolve();
-  const usageLimitModel = (current: AgentDockUsageLimit) => current.model ?? undefined;
-  const usageLimitAgent = (current: AgentDockUsageLimit) => current.agentName ?? undefined;
 
   let thumb: HTMLDivElement | undefined;
   let holdEnd = true;
@@ -506,7 +511,23 @@ export function AgentDockChat(props: {
           <div class="agent-dock-messages-content" ref={(element) => sizes.observe(element)}>
             <Show
               when={messages().length > 0 || pending().length > 0}
-              fallback={<p class="agent-dock-empty">{t("agent.dock.empty", { name: name() })}</p>}
+              fallback={
+                <Show
+                  when={props.chat.loadFailed}
+                  fallback={<p class="agent-dock-empty">{t("agent.dock.empty", { name: name() })}</p>}
+                >
+                  <div class="agent-dock-empty agent-dock-load-failed">
+                    <p>{t("conversation.direct.loadFailed")}</p>
+                    <Show when={props.onRetryLoad}>
+                      {(retry) => (
+                        <Button variant="secondary" size="sm" onClick={() => retry()()}>
+                          {t("common.tryAgain")}
+                        </Button>
+                      )}
+                    </Show>
+                  </div>
+                </Show>
+              }
             >
               <For each={messages()}>
                 {(message) => {
@@ -588,8 +609,8 @@ export function AgentDockChat(props: {
                       <div class="agent-dock-card">
                         <UsageLimitAskCard
                           provider={current().provider}
-                          model={usageLimitModel(current())}
-                          agentName={usageLimitAgent(current())}
+                          model={current().model ?? undefined}
+                          agentName={current().agentName ?? undefined}
                           resetsAt={current().resetsAt}
                           options={current().options}
                           rememberable={current().rememberable}
@@ -648,7 +669,7 @@ export function AgentDockChat(props: {
             </Show>
             <Show when={approvalKey()} keyed>
               {(_key) => (
-                <Show when={approval()}>
+                <Show when={shownApproval()}>
                   {(current) => (
                     <CardAgent agent={askingAgent(current().approval.agentId)}>
                       <div class="agent-dock-card">
@@ -657,6 +678,7 @@ export function AgentDockChat(props: {
                           onApprove={() => respond(current().approval, "accept")}
                           onReject={() => respond(current().approval, "decline")}
                           media={props.answers?.media}
+                          onHold={answeredApproval.hold(current())}
                         />
                       </div>
                     </CardAgent>
@@ -669,7 +691,7 @@ export function AgentDockChat(props: {
                 <BubbleContent>
                   <span class="agent-dock-typing" role="status">
                     <TypingDots class="agent-dock-typing-dots" />
-                    <span class="agent-dock-sr">
+                    <span class="sr-only">
                       {channel() ? t("agent.dock.working") : t("agent.dock.writing", { name: name() })}
                     </span>
                   </span>

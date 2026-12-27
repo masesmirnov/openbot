@@ -12,7 +12,7 @@ export const messages = {
   "error.agent.toolRequestInvalid":
     "Argomenti di individuazione dello strumento non validi. Usa lo schema dichiarato e un nome di strumento qualificato originale.",
   "error.agent.mcpTaskToolsOff":
-    "Il tool non è stato eseguito. I tool di OpenBot sono disattivati in un’attività inviata da un altro server o da un’app. Funziona solo la delega, quando l’accesso del mittente la consente. Non provare altri tool di OpenBot in questa attività. Dai la risposta come testo. Se un tool del server che ha inviato l’attività accetta file, puoi inviare file con quel tool.",
+    "Il tool non è stato eseguito. I tool di OpenBot sono disattivati in un’attività inviata da un altro server o da un’app. Funziona solo la delega, quando l’accesso del mittente la consente. Non provare altri tool di OpenBot in questa attività. Dai la risposta come testo.",
   "error.agent.toolCallArgumentsNotObject":
     "Il tool non è stato eseguito. In tool_call, arguments deve essere un oggetto JSON, non testo. Invia di nuovo la chiamata con arguments come oggetto.",
   "error.agent.toolCallDiscoveryTool":
@@ -59,6 +59,8 @@ export const messages = {
   "error.agent.instructionsReadFailed": "Impossibile leggere il file delle istruzioni.",
   "error.agent.instructionsSaveFailed": "Impossibile salvare il file delle istruzioni.",
   "error.agent.profileGenerationBusy": "Il sistema di generazione del profilo è occupato. Riprova a breve.",
+  "error.agent.routineHiddenText":
+    "Questa routine contiene parti che gli script non possono vedere, come indirizzi email o chiavi, e la modifica le cancellerebbe. Invia il testo con i valori reali o modifica la routine in OpenBot.",
   "error.agent.instructionsChanged":
     "L'agente ha modificato il file delle istruzioni. L'ultima modifica non è stata salvata. Ripetila.",
   "error.agent.initialMessageRequired": "Il messaggio iniziale è obbligatorio.",
@@ -197,6 +199,10 @@ export const messages = {
     "Un altro programma usa ancora la cartella di questo agente, per esempio un programma avviato dall'agente. Chiudi quel programma o riavvia il computer su cui funziona questo agente, poi elimina di nuovo l'agente.",
   "error.agent.deleteFolderNoPermission":
     "OpenBot non ha il permesso di rimuovere alcuni file nella cartella di questo agente. Chiedi all'amministratore del computer su cui funziona questo agente di rimuoverli, poi elimina di nuovo l'agente.",
+  "error.agent.deletedFolderHeld":
+    "Un altro programma usa ancora la cartella di un agente eliminato. Chiudi quel programma e OpenBot rimuoverà la cartella da solo.",
+  "error.agent.deletedFolderRefused":
+    "Windows ha rifiutato di rimuovere alcuni file di un agente eliminato. Chiudi i programmi avviati dall'agente o riavvia il suo computer, e OpenBot rimuoverà i file da solo. Se restano file nella cartella Agents di OpenBot, chiedi all'amministratore di rimuoverli.",
   "error.agent.deleteWhenFolderFree":
     "Un altro lavoro in OpenBot usa ancora la cartella di questo agente. OpenBot elimina questo agente quando quel lavoro finisce. Se OpenBot si chiude o si riavvia prima, elimina di nuovo questo agente.",
   "error.agent.duplicationBusy": "Questo agente è già in corso di duplicazione.",
@@ -238,6 +244,19 @@ export const messages = {
     "Nessun modello di riserva può subentrare: su Windows e Linux, quelli di questo agente non funzionano con Solo workspace. Imposta Permessi su Accesso completo nelle impostazioni dell'agente, aggiungi un modello di riserva di Claude o ChatGPT, oppure attendi il ripristino.",
   "error.agent.backupModelsProviderPaused":
     "Nessun modello di riserva può subentrare ora: il provider di un modello di riserva non si è avviato più volte di seguito. OpenBot prova ad avviarlo di nuovo. Quando si avvia, invia di nuovo il messaggio. Se non si avvia, aggiorna i provider o attendi il ripristino.",
+  "error.agent.backupNoteAtLimit":
+    "{detail}\n\nNessun modello di riserva è subentrato: ognuno è al suo limite o ha avuto un errore poco fa. Aggiungine uno di un altro provider nelle impostazioni dell'agente.",
+  "error.agent.backupNoteWorkspaceOnly":
+    "{detail}\n\nNessun modello di riserva è subentrato: un modello di riserva non funziona qui con Solo workspace. Aggiungine uno di Claude o ChatGPT nelle impostazioni dell'agente.",
+  "error.agent.backupNoteProviderPaused":
+    "{detail}\n\nNessun modello di riserva è subentrato: il provider di un modello di riserva non si è avviato più volte di seguito. OpenBot prova ad avviarlo di nuovo.",
+  "error.agent.backupNoteStarting":
+    "{detail}\n\nNessun modello di riserva è subentrato: il provider di un modello di riserva si stava ancora avviando. Riprova tra un momento.",
+  "error.agent.backupNoteSignIn":
+    "{detail}\n\nNessun modello di riserva è subentrato: devi accedere al provider di un modello di riserva. Accedi, poi riprova.",
+  "error.agent.backupNoteShort": "{detail}\n\nNessun modello di riserva era pronto.",
+  "error.agent.backupNoteUnavailable":
+    "{detail}\n\nNessun modello di riserva è subentrato: al momento nessuno è disponibile. Controlla Modelli di riserva nelle impostazioni dell'agente.",
   "error.agent.taskLimitLocalOnly": "Il limite di attività si può impostare solo sul computer che esegue l'agente.",
   "error.agent.localScriptsOff": "Questo agente non consente script locali.",
   "error.agent.localScriptsRateLimited":
@@ -286,6 +305,8 @@ export const messages = {
   "error.agent.creditMediaNotSaved": "Il file è stato creato, ma OpenBot non è riuscito a salvarlo nella chat.",
   "error.agent.mcpToolDeclined":
     "L'utente non ha permesso questa chiamata allo strumento MCP. Lo strumento non è stato eseguito.",
+  "error.agent.mcpServerNotForAgent":
+    "L'app {name} non è attiva per questo agente. L'utente può scegliere gli agenti che possono usarla in Marketplace, App, {name}, Agenti.",
   "error.agent.screenCaptureWindowMissing":
     "Quella finestra ora non è aperta. Chiama list_capture_sources per ottenere gli id attuali delle finestre.",
   "error.agent.screenCaptureDisplayMissing":

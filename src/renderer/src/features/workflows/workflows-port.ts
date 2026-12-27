@@ -1,18 +1,19 @@
 import { ATTACHMENT_LIMITS } from "@openbot/contracts/input-limits";
 import {
   type AgentAccessLevels,
+  type AgentEvent,
   type AgentTaskInput,
   type ConversationSnapshot,
   type DraftAttachment,
   type EmailOverview,
   type EmailSettings,
+  isWorkflowBuilderAgentId,
   MESSAGING_LIMITS,
   type OpenBotDesktopApi,
   type ServerSummary,
   STORAGE_CAPABILITY,
   type StorageUsage,
   type StoredFileRow,
-  telegramChatIsDirect,
   WORKFLOW_ASSET_TYPES,
   WORKFLOW_PICTURE_TYPES,
   type WorkflowFileMediaKind,
@@ -52,6 +53,7 @@ import type {
   WorkflowTelegramChat,
 } from "@openbot/ui/features/workflows/workflow-model";
 import { currentText } from "@openbot/ui/text";
+import { onServerReconnect } from "../../server-reconnect";
 import {
   type GitHubConnectorPort,
   githubConnectorPort,
@@ -59,19 +61,34 @@ import {
 } from "../connectors/github-connector-port";
 import { serverCanAdminister, serverRoleCanAdminister, serverSupportsCapability } from "../servers/server-capabilities";
 import { isTaskEvent, type TaskEvent } from "../tasks/tasks-port";
+import { workflowPlaces, workflowSlackWorkspaces, workflowTelegramChats } from "./workflow-option-lists";
 
 type WorkflowsApi = OpenBotDesktopApi["workflows"];
-type NoInputMethod = "list" | "githubCatalog" | "mediaProviders" | "mediaCredits" | "mediaCatalog" | "folders";
+type NoInputMethod = "list" | "githubCatalog" | "mediaProviders" | "mediaCredits" | "mediaCatalog";
+type UnboundMethod = "run" | "keepPicture" | "folders" | "folderAction" | "setSpot";
 type BoundWorkflowsApi = {
-  [Name in Exclude<keyof WorkflowsApi, NoInputMethod>]: (
+  [Name in Exclude<keyof WorkflowsApi, NoInputMethod | UnboundMethod>]: (
     input: Parameters<WorkflowsApi[Name]>[0],
   ) => ReturnType<WorkflowsApi[Name]>;
 } & { [Name in NoInputMethod]: () => ReturnType<WorkflowsApi[Name]> };
 
+export type WorkflowBuilderEvent = TaskEvent | Extract<AgentEvent, { type: "error" }>;
+
+export function isWorkflowBuilderEvent(event: {
+  type: string;
+  code?: unknown;
+  agentId?: string | null;
+}): event is WorkflowBuilderEvent {
+  return (
+    isTaskEvent(event) ||
+    (event.type === "error" && event.code === "delivery_start_failed" && isWorkflowBuilderAgentId(event.agentId))
+  );
+}
+
 interface WorkflowBuilderPort {
   read(input: AgentTaskInput): Promise<ConversationSnapshot>;
   stop(input: AgentTaskInput): Promise<void>;
-  onEvent(apply: (event: TaskEvent) => void, reload: () => void): () => void;
+  onEvent(apply: (event: WorkflowBuilderEvent) => void, reload: () => void): () => void;
   importFiles(files: readonly File[]): Promise<DraftAttachment[]>;
   discardFile(attachmentId: string): Promise<void>;
 }
@@ -253,7 +270,6 @@ export function desktopWorkflowHost(serverId: string, server: () => ServerSummar
       retryStep: (input) => api().retryStep(input, serverId),
       decide: (input) => api().decide(input, serverId),
       runs: (input) => api().runs(input, serverId),
-      run: (runId) => api().run(runId, serverId),
       queue: (input) => api().queue(input, serverId),
       runQueued: (input) => api().runQueued(input, serverId),
       removeQueued: (input) => api().removeQueued(input, serverId),
@@ -264,14 +280,10 @@ export function desktopWorkflowHost(serverId: string, server: () => ServerSummar
       githubOptions: (input) => api().githubOptions(input, serverId),
       githubHistory: (workflowId) => api().githubHistory(workflowId, serverId),
       githubRunLastEvent: (input) => api().githubRunLastEvent(input, serverId),
-      keepPicture: (draftId) => api().keepPicture(draftId, serverId),
       mediaProviders: () => api().mediaProviders(serverId),
       mediaCredits: () => api().mediaCredits(serverId),
       mediaCatalog: () => api().mediaCatalog(serverId),
       mediaPrice: (input) => api().mediaPrice(input, serverId),
-      folders: () => api().folders(serverId),
-      folderAction: (action) => api().folderAction(action, serverId),
-      setSpot: (input) => api().setSpot(input, serverId),
       builderOpen: (input) => api().builderOpen(input, serverId),
       builderSend: (input) => api().builderSend(input, serverId),
       builderRuntime: (input) => api().builderRuntime(input, serverId),
@@ -282,14 +294,9 @@ export function desktopWorkflowHost(serverId: string, server: () => ServerSummar
       stop: (input) => window.openbot.agent.stopTask(input, serverId),
       onEvent(apply, reload) {
         const unsubscribe = window.openbot.agent.onScopedEvent((scoped) => {
-          if (scoped.serverId === serverId && isTaskEvent(scoped.event)) apply(scoped.event);
+          if (scoped.serverId === serverId && isWorkflowBuilderEvent(scoped.event)) apply(scoped.event);
         });
-        let online = true;
-        const reconnect = window.openbot.servers.onEvent((servers) => {
-          const now = servers.some((entry) => entry.id === serverId && entry.state === "online");
-          if (now && !online) reload();
-          online = now;
-        });
+        const reconnect = onServerReconnect(serverId, reload);
         return () => {
           unsubscribe();
           reconnect();
@@ -316,12 +323,7 @@ export function desktopWorkflowHost(serverId: string, server: () => ServerSummar
       const synced = window.openbot.agent.onSyncChanged((change) => {
         if (change.serverId === serverId && change.name === WORKFLOWS_SYNC_COLLECTION.name) changed(null);
       });
-      let online = true;
-      const reconnect = window.openbot.servers.onEvent((servers) => {
-        const now = servers.some((server) => server.id === serverId && server.state === "online");
-        if (now && !online) changed(null);
-        online = now;
-      });
+      const reconnect = onServerReconnect(serverId, () => changed(null));
       return () => {
         unsubscribe();
         synced();
@@ -348,17 +350,7 @@ export function desktopWorkflowHost(serverId: string, server: () => ServerSummar
       }),
     async places() {
       if (!placesSupported()) return [];
-      const connections = await options();
-      return connections.flatMap((connection) =>
-        connection.places.map((place) => ({
-          connectionId: connection.connectionId,
-          placeId: place.id,
-          label: `${connection.connectionName} · ${place.name}`,
-          platform: connection.platform,
-          connection: connection.connectionName,
-          name: place.name,
-        })),
-      );
+      return workflowPlaces(await options());
     },
     async channels() {
       if (!channelsSupported()) return [];
@@ -392,23 +384,11 @@ export function desktopWorkflowHost(serverId: string, server: () => ServerSummar
     },
     async telegramChats() {
       if (!chatsSupported()) return [];
-      return (await options())
-        .filter((option) => option.platform === "telegram")
-        .map((option) => ({
-          connectionId: option.connectionId,
-          name: option.connectionName,
-          direct: telegramChatIsDirect(option.places),
-        }));
+      return workflowTelegramChats(await options());
     },
     async slackWorkspaces() {
       if (!chatsSupported()) return [];
-      return (await options())
-        .filter((option) => option.platform === "slack")
-        .map((option) => ({
-          connectionId: option.connectionId,
-          name: option.connectionName,
-          channels: option.places.map((place) => ({ id: place.id, name: place.name.replace(/^#/u, "") })),
-        }));
+      return workflowSlackWorkspaces(await options());
     },
     async emailMailboxes() {
       if (!serverCanAdminister(server(), WORKFLOWS_EMAIL_CAPABILITY)) return [];

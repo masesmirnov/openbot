@@ -34,24 +34,6 @@ import { markdownPreviewText } from "@openbot/contracts/markdown-preview-text";
 import { sourceText } from "@openbot/i18n/source";
 import { avatarImageDataUrl } from "@openbot/ui/avatar-image";
 
-function storedPicture(channel: Channel | undefined): Pick<Channel, "icon" | "imageUrl"> {
-  return {
-    ...(channel?.icon === undefined ? {} : { icon: channel.icon }),
-    ...(channel?.imageUrl === undefined ? {} : { imageUrl: channel.imageUrl }),
-  };
-}
-
-function storedBrowser(channel: Channel | undefined): Pick<Channel, "browser"> {
-  return channel?.browser === undefined ? {} : { browser: channel.browser };
-}
-
-function storedLimits(channel: Channel | undefined): Pick<Channel, "parallelLimit" | "assignmentLimit"> {
-  return {
-    ...(channel?.parallelLimit === undefined ? {} : { parallelLimit: channel.parallelLimit }),
-    ...(channel?.assignmentLimit === undefined ? {} : { assignmentLimit: channel.assignmentLimit }),
-  };
-}
-
 function isListed(channel: Channel): boolean {
   return channel.parentChannelId === undefined;
 }
@@ -170,16 +152,13 @@ export function createMockChannels(
       let channel: Channel =
         input.type === "save"
           ? {
-              retryRule: channels.get(input.channelId)?.retryRule ?? "wait",
-              ...storedLimits(channels.get(input.channelId)),
-              ...storedPicture(channels.get(input.channelId)),
-              ...(channels.get(input.channelId)?.isolated ? { isolated: true } : {}),
-              ...storedBrowser(channels.get(input.channelId)),
+              retryRule: "wait",
+              revision: 0,
+              archived: false,
+              createdAt: new Date().toISOString(),
+              ...channels.get(input.channelId),
               ...input.draft,
               id: input.channelId,
-              revision: channels.get(input.channelId)?.revision ?? 0,
-              archived: channels.get(input.channelId)?.archived ?? false,
-              createdAt: channels.get(input.channelId)?.createdAt ?? new Date().toISOString(),
             }
           : requireChannel(input.channelId);
       if (input.type === "archive" && (tasks.get(input.channelId) ?? []).some((task) => task.state === "running"))
@@ -242,35 +221,18 @@ export function createMockChannels(
           ]),
         ];
         const routed = !recipients.length && channel.members.length > 1 && channel.leadAgentId !== null;
-        work.push({
-          id: taskId,
-          channelId: channel.id,
-          rootTaskId: taskId,
-          parentTaskId: null,
-          ownerAgentId: recipients[0] ?? channel.leadAgentId,
-          requestMessageId: id,
-          instruction: input.text,
-          attachmentDraftIds: input.attachmentDraftIds,
-          expectedResult: "Complete the requested work and report the result.",
-          sourceMessageIds: [id],
-          dependencies: [],
-          resources: ["host"],
-          state: "queued",
-          revision: 0,
-          assignmentCount: 0,
-          error: null,
-        });
-        for (const agentId of recipients.slice(1)) {
-          const siblingId = crypto.randomUUID();
+        const owners = [recipients[0] ?? channel.leadAgentId, ...recipients.slice(1)];
+        for (const [index, ownerAgentId] of owners.entries()) {
+          const workId = index === 0 ? taskId : crypto.randomUUID();
           work.push({
-            id: siblingId,
+            id: workId,
             channelId: channel.id,
-            rootTaskId: siblingId,
+            rootTaskId: workId,
             parentTaskId: null,
-            ownerAgentId: agentId,
+            ownerAgentId,
             requestMessageId: id,
             instruction: input.text,
-            attachmentDraftIds: [],
+            attachmentDraftIds: index === 0 ? input.attachmentDraftIds : [],
             expectedResult: "Complete the requested work and report the result.",
             sourceMessageIds: [id],
             dependencies: [],
@@ -337,7 +299,7 @@ export function createMockChannels(
     },
     clearChannelContext: async (channelId: string): Promise<void> => {
       const channel = requireChannel(channelId);
-      if ((tasks.get(channelId) ?? []).some((task) => ["queued", "running", "waiting"].includes(task.state)))
+      if (continuesWithoutPerson(tasks.get(channelId) ?? []))
         throw new Error(sourceText("error.backend.channelWaitBeforeNewConversation"));
       const list = messages.get(channelId) ?? [];
       const last = list.at(-1);
@@ -372,7 +334,7 @@ export function createMockChannels(
     },
     deleteChannelHistory: async (channelId: string): Promise<void> => {
       const channel = requireChannel(channelId);
-      if ((tasks.get(channelId) ?? []).some((task) => ["queued", "running", "waiting"].includes(task.state)))
+      if (continuesWithoutPerson(tasks.get(channelId) ?? []))
         throw new Error(sourceText("error.backend.channelWaitBeforeDeleteHistory"));
       messages.set(channelId, []);
       changed(channel.id, channel.revision);
@@ -521,6 +483,23 @@ export function createMockChannels(
     listChannelRoutineRuns: async (input: ListChannelRoutineRunsInput): Promise<ChannelRoutineRun[]> =>
       structuredClone((routineRuns.get(input.routineId) ?? []).slice(0, input.limit ?? 50)),
   };
+}
+
+function continuesWithoutPerson(tasks: readonly ChannelTask[]): boolean {
+  const heldByStoppedWork = (task: ChannelTask, seen: readonly string[] = [task.id]): boolean =>
+    task.dependencies.some((id) => {
+      const dependency = seen.includes(id) ? undefined : tasks.find((item) => item.id === id);
+      if (!dependency) return false;
+      return (
+        ["paused", "failed", "cancelled"].includes(dependency.state) || heldByStoppedWork(dependency, [...seen, id])
+      );
+    });
+  return tasks.some(
+    (task) =>
+      task.state === "running" ||
+      (task.state === "waiting" && task.retry?.at != null) ||
+      (task.state === "queued" && !heldByStoppedWork(task)),
+  );
 }
 
 function nextTrigger(routineId: string, schedule: RoutineSchedule, now: string): RoutineTrigger {

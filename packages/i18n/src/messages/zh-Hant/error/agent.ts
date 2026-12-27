@@ -12,7 +12,7 @@ export const messages = {
     "歷史記錄引數不正確：{detail} 請更正引數後重試。openbot.tool_describe 可提供架構。",
   "error.agent.toolRequestInvalid": "工具發現的引數無效。請使用宣告的結構和原始的限定工具名稱。",
   "error.agent.mcpTaskToolsOff":
-    "工具未執行。在其他伺服器或應用傳送的任務中，OpenBot 工具已關閉。只有傳送方的存取權限允許時，委派才會執行。不要在該任務中嘗試其他 OpenBot 工具。以文字給出你的回答。如果傳送該任務的伺服器有接受檔案的工具，你可以用它傳送檔案。",
+    "工具未執行。在其他伺服器或應用傳送的任務中，OpenBot 工具已關閉。只有傳送方的存取權限允許時，委派才會執行。不要在該任務中嘗試其他 OpenBot 工具。以文字給出你的回答。",
   "error.agent.toolCallArgumentsNotObject":
     "工具未執行。在 tool_call 中，arguments 必須是 JSON 物件，而不是文字。請將 arguments 作為物件，再次傳送呼叫。",
   "error.agent.toolCallDiscoveryTool":
@@ -52,6 +52,8 @@ export const messages = {
   "error.agent.instructionsReadFailed": "無法讀取指令檔案。",
   "error.agent.instructionsSaveFailed": "無法儲存指令檔案。",
   "error.agent.profileGenerationBusy": "資料生成正忙，請稍後再試。",
+  "error.agent.routineHiddenText":
+    "這個自動化任務包含指令碼看不到的內容，例如電子郵件地址或金鑰，此次更改會將其抹掉。請傳送包含真實值的文字，或在 OpenBot 中更改該任務。",
   "error.agent.instructionsChanged": "智慧體已更改指令檔案。你的最後一次更改未儲存。請重新更改。",
   "error.agent.initialMessageRequired": "需要初始訊息。",
   "error.agent.initialMessageTooLong": "初始訊息太長。",
@@ -163,6 +165,9 @@ export const messages = {
     "另一個程式（例如助手啟動的程式）仍在使用此助手的資料夾。請關閉該程式或重新啟動執行此助手的電腦，然後再次刪除此助手。",
   "error.agent.deleteFolderNoPermission":
     "OpenBot 沒有權限刪除此助手資料夾中的部分檔案。請讓執行此助手的電腦的管理員刪除這些檔案，然後再次刪除此助手。",
+  "error.agent.deletedFolderHeld": "另一個程式仍在使用已刪除助手的資料夾。請關閉該程式，OpenBot 會自動刪除該資料夾。",
+  "error.agent.deletedFolderRefused":
+    "Windows 拒絕刪除已刪除助手的部分檔案。請關閉該助手啟動的程式，或重新啟動執行過它的電腦，OpenBot 會自動刪除這些檔案。如果 OpenBot 的 Agents 資料夾中仍有檔案，請讓管理員刪除它們。",
   "error.agent.deleteWhenFolderFree":
     "OpenBot 中的其他工作仍在使用此助手的資料夾。該工作結束後，OpenBot 會刪除此助手。如果 OpenBot 在此之前關閉或重新啟動，請再次刪除此助手。",
   "error.agent.duplicationBusy": "該智慧體正在複製中。",
@@ -196,6 +201,17 @@ export const messages = {
     "現在沒有備用模型可以接手：在 Windows 和 Linux 上，此智慧體的備用模型不支援「僅工作區」。要現在繼續，請在智慧體設定中將權限改為「完全訪問」，新增來自 Claude 或 ChatGPT 的備用模型，或等待上限重置。",
   "error.agent.backupModelsProviderPaused":
     "現在沒有備用模型可以接手：一個備用模型的供應商連續多次啟動失敗。OpenBot 會再次嘗試啟動它。啟動後，請重新發送你的訊息。如果仍無法啟動，請重新整理供應商或等待重置。",
+  "error.agent.backupNoteAtLimit":
+    "{detail}\n\n沒有備用模型接手：每個備用模型都已到上限，或剛剛失敗。請在智慧體設定中新增其他供應商的備用模型。",
+  "error.agent.backupNoteWorkspaceOnly":
+    "{detail}\n\n沒有備用模型接手：一個備用模型在此處不支援「僅工作區」。請在智慧體設定中新增來自 Claude 或 ChatGPT 的備用模型。",
+  "error.agent.backupNoteProviderPaused":
+    "{detail}\n\n沒有備用模型接手：一個備用模型的供應商連續多次啟動失敗。OpenBot 會再次嘗試啟動它。",
+  "error.agent.backupNoteStarting": "{detail}\n\n沒有備用模型接手：一個備用模型的供應商仍在啟動。請稍後再試。",
+  "error.agent.backupNoteSignIn": "{detail}\n\n沒有備用模型接手：需要登入一個備用模型的供應商。請先登入，然後再試。",
+  "error.agent.backupNoteShort": "{detail}\n\n沒有備用模型處於就緒狀態。",
+  "error.agent.backupNoteUnavailable":
+    "{detail}\n\n沒有備用模型接手：目前沒有可用的備用模型。請在智慧體設定中檢視「備用模型」。",
   "error.agent.taskLimitLocalOnly": "任務上限只能在執行該助手的電腦上設定。",
   "error.agent.localScriptsOff": "該助手不允許本機指令碼。",
   "error.agent.localScriptsRateLimited":
@@ -238,6 +254,8 @@ export const messages = {
   "error.agent.creditMediaNotSaved": "檔案已生成，但 OpenBot 無法將其儲存到聊天中。",
   "error.agent.mcpServerDeclined": "使用者沒有允許此次 MCP 伺服器更改。未做任何更改。",
   "error.agent.mcpToolDeclined": "使用者未允許這次 MCP 工具呼叫，工具沒有執行。",
+  "error.agent.mcpServerNotForAgent":
+    "應用 {name} 沒有為該助手開啟。使用者可以在「市場 > 應用 > {name} > 智慧體」中選擇可以使用它的助手。",
   "error.agent.mcpServerNotSaved": "MCP 伺服器沒有響應，因此未儲存。{error}",
   "error.agent.mcpServerKeysMove":
     "MCP 伺服器 {name} 儲存著其目前伺服器的金鑰。請讓使用者在「市場 > 應用 > {name}」中更改它的地址、命令、引數或傳輸方式。",

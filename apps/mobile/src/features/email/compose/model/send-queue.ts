@@ -1,7 +1,7 @@
 import type { EmailDraftRef, EmailSendInput, EmailSendResult } from "@openbot/contracts/ipc";
+import { EMAIL_ERROR_KEYS } from "@openbot/user-errors/email";
 import type { useToast } from "heroui-native";
 import { AppState } from "react-native";
-import { EMAIL_ERROR_KEYS } from "@/features/email/accounts/email-account-text";
 import type { MobileEmailHost } from "@/features/email/api/email-host";
 import { clearSendStatus, recipientsOf, showSending, showSent } from "@/features/email/model/send-status";
 import { currentText } from "@/shared/lib/text";

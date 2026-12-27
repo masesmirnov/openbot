@@ -99,7 +99,6 @@ import { composerUploadFiles } from "./stores/attachment-upload-store";
 import { conversationOwnerId, currentConversationTarget } from "./stores/composer-store";
 import type { KeptVoiceRecording } from "./stores/voice-store";
 import { VoiceLanguageChoice } from "./VoiceLanguageChoice";
-import { voiceStopNoticeText } from "./voice-status";
 
 const [dismissedCompactions, setDismissedCompactions] = createSignal<Record<string, string>>({});
 const [dismissedUsageLimits, setDismissedUsageLimits] = createStore<Record<string, Record<string, string>>>({});
@@ -190,7 +189,6 @@ export function ConversationComposer() {
     dismissVoiceStopNotice,
     voiceLanguageNotice,
     dismissVoiceLanguageNotice,
-    otherVoiceLanguageModelId,
     chooseOtherVoiceLanguage,
     voiceLiveText,
     voicePhase: sharedVoicePhase,
@@ -313,6 +311,10 @@ export function ConversationComposer() {
       !voiceConversationOpen()
       ? reading
       : null;
+  };
+  const awaitingSpeech = () => {
+    const current = speaking();
+    return current !== null && current.waiting && !current.paused;
   };
   const speakingAgent = () => (channel ? channel.voiceAgent() : props.agent);
   const context = () =>
@@ -750,6 +752,7 @@ export function ConversationComposer() {
               agent={agent()}
               caption={speaking()?.part ?? ""}
               levels={speaking()?.levels ?? []}
+              waiting={awaitingSpeech()}
               onStop={stopSpokenReply}
             />
           )}
@@ -914,7 +917,7 @@ export function ConversationComposer() {
           <ComposerStackCard when={shownVoiceStopNotice()}>
             {(notice) => (
               <ComposerNotice
-                body={voiceStopNoticeText(notice())}
+                body={notice()}
                 onDismiss={() => {
                   dismissVoiceStopNotice();
                   setComposerFocusRequest((current) => current + 1);
@@ -927,12 +930,13 @@ export function ConversationComposer() {
               <ComposerNotice
                 tone="info"
                 body={t("composer.voice.languageNotice", {
-                  size: format.fileSize(localVoiceModelBytes(otherVoiceLanguageModelId())),
+                  size: format.fileSize(localVoiceModelBytes("whisper-turbo")),
                 })}
                 action={
-                  <Button type="button" size="sm" onClick={() => void chooseOtherVoiceLanguage()}>
-                    {t("composer.voice.languageNotice.action")}
-                  </Button>
+                  <VoiceLanguageChoice
+                    disabled={false}
+                    onChoose={(language) => void chooseOtherVoiceLanguage(language)}
+                  />
                 }
                 onDismiss={() => {
                   dismissVoiceLanguageNotice();

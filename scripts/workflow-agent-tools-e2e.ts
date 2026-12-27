@@ -21,11 +21,15 @@ import { WorkflowStore } from "../src/backend/workflows/workflow-store";
 import { handleWorkflowTool } from "../src/backend/workflows/workflow-tools";
 import { workflowScheduleDueAt } from "../src/backend/workflows/workflow-triggers";
 import { createWorkflows, type WorkflowsHandle } from "../src/backend/workflows/workflows";
+import { makeCheck } from "./e2e-report";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/workflow-agent-tools-e2e");
 const WAIT_MS = 5_000;
 const AGENTS = new Set(["agent-research"]);
 const TITLE_ANSWER = "A red bicycle at dawn";
+const DEFAULT_MODEL = "model-default";
+const NOT_OFFERED_MODEL = "model-not-offered";
+const LOOP_RULE = "The title needs one more pass.";
 const CALLER = "agent-builder";
 const REQUESTER_TIMEZONE = "Europe/Warsaw";
 
@@ -104,10 +108,7 @@ interface Report {
 }
 
 const report: Report = { checks: [], bytes: {}, changed: [], passed: false };
-const check = (name: string, ok: boolean, detail?: unknown) => {
-  assert.ok(ok, `${name}${detail === undefined ? "" : `: ${JSON.stringify(detail)}`}`);
-  report.checks.push(name);
-};
+const check = makeCheck(report.checks);
 
 const params = (tool: string, args: unknown): DynamicToolCallParams => ({
   threadId: "thread-e2e",
@@ -159,6 +160,7 @@ async function layoutProblems(label: string, workflowId: string) {
 }
 
 let calls = 0;
+let loopChecks = 0;
 
 async function call(
   label: string,
@@ -207,7 +209,16 @@ try {
       generateText: (request) =>
         request.prompt.includes("Write a title")
           ? Effect.succeed(TITLE_ANSWER)
-          : Effect.fail({ message: "Only the title step runs a model in this test." }),
+          : request.prompt.includes(LOOP_RULE)
+            ? Effect.sync(() => (loopChecks++ === 0 ? "yes" : "no"))
+            : Effect.fail({ message: "Only the title step runs a model in this test." }),
+      chooseTextModel: ({ provider, model, effort }) =>
+        Effect.succeed({
+          provider: provider ?? "codex",
+          model: model && model !== NOT_OFFERED_MODEL ? model : DEFAULT_MODEL,
+          effort: effort ?? "medium",
+        }),
+      generateMedia: () => Effect.fail({ message: "No media step makes a file in this test." }),
       notify: () => {},
       connectionOn: () => false,
       post: () => Effect.die(new Error("No output step runs in this test.")),
@@ -508,36 +519,34 @@ try {
   const tidy = await layoutProblems("read-layout-tidy", workflowId);
   check("tidy lays the graph out again with room for each connection", tidied.ok && tidy.problems.length === 0, tidy);
 
+  const refusedWith = (result: { ok: boolean; value: unknown }, text: string) =>
+    !result.ok && JSON.stringify(result.value).includes(text);
   const badEdge = await call("failure-edge", "edit_workflow", {
     workflowId,
     ops: [{ op: "connect", from: ids.news, to: ids.tell, branch: "no" }],
   });
   check(
     "a branch edge from an agent is refused with the reason",
-    !badEdge.ok && JSON.stringify(badEdge.value).includes("only an edge from a condition"),
+    refusedWith(badEdge, "only an edge from a condition"),
     badEdge.value,
   );
   const badAgent = await call("failure-agent", "edit_workflow", {
     workflowId,
     ops: [{ op: "update", node: ids.news, fields: { agentId: "agent-gone" } }],
   });
-  check(
-    "an unknown agent is refused",
-    !badAgent.ok && JSON.stringify(badAgent.value).includes("agent-gone"),
-    badAgent.value,
-  );
+  check("an unknown agent is refused", refusedWith(badAgent, "agent-gone"), badAgent.value);
   const badModel = await call("failure-model", "edit_workflow", {
     workflowId,
     ops: [{ op: "update", node: ids.news, fields: { provider: "grok", model: "grok-4.7" } }],
   });
+  const newsAfterModel = (await runCauseEffect(workflows.get(workflowId))).graph.nodes.find(
+    (node) => node.id === ids.news,
+  );
   const clearedModel = await call("clear-model", "edit_workflow", {
     workflowId,
     ops: [{ op: "update", node: ids.news, fields: { provider: null, model: "", effort: null } }],
   });
   check("an empty or null model on an agent step is accepted as a clear", clearedModel.ok, clearedModel.value);
-  const newsAfterModel = (await runCauseEffect(workflows.get(workflowId))).graph.nodes.find(
-    (node) => node.id === ids.news,
-  );
   check(
     "a model on an agent step is refused, with the llm step as the way, and is not saved",
     !badModel.ok &&
@@ -555,7 +564,7 @@ try {
     "a field name that a step does not have is refused with the valid names, and nothing is saved",
     !wrongField.ok &&
       JSON.stringify(wrongField.value).includes("instructions is not a field of agent steps") &&
-      JSON.stringify(wrongField.value).includes("Use: agentId, task, answer, stepName.") &&
+      JSON.stringify(wrongField.value).includes("Use: agentId, task, answer, runIn, stepName.") &&
       (await runCauseEffect(workflows.get(workflowId))).revision === beforeWrongField,
     wrongField.value,
   );
@@ -576,7 +585,7 @@ try {
     title: "Renamed by mistake",
     ops: [{ op: "move", node: ids.start, at: { x: 900, y: 900 } }],
   });
-  check("a locked node does not move", !locked.ok && JSON.stringify(locked.value).includes("locked"), locked.value);
+  check("a locked node does not move", refusedWith(locked, "locked"), locked.value);
   const unchanged = await runCauseEffect(workflows.get(workflowId));
   check(
     "a refused edit saves nothing, also not its rename",
@@ -599,8 +608,6 @@ try {
   });
 
   const notes = (count: number) => Array.from({ length: count }, () => ({ op: "add", kind: "note" }));
-  const refusedWith = (result: { ok: boolean; value: unknown }, text: string) =>
-    !result.ok && JSON.stringify(result.value).includes(text);
   const board = await call("board", "edit_workflow", {
     title: "Board",
     ops: [...notes(INPUT_LIMITS.workflowNodes - 1), { op: "add", ref: "last", kind: "prompt" }],
@@ -830,7 +837,7 @@ try {
   });
   check(
     "an image node with an unknown model is refused with the models to use",
-    !badMediaModel.ok && JSON.stringify(badMediaModel.value).includes("gpt-image"),
+    refusedWith(badMediaModel, "gpt-image"),
     badMediaModel.value,
   );
   const videoModel = await call("failure-media-kind", "edit_workflow", {
@@ -839,18 +846,14 @@ try {
   });
   check(
     "an image model that cannot make video is refused for a video node",
-    !videoModel.ok && JSON.stringify(videoModel.value).includes("grok-imagine"),
+    refusedWith(videoModel, "grok-imagine"),
     videoModel.value,
   );
   const badMedia = await call("failure-media", "edit_workflow", {
     workflowId,
     ops: [{ op: "add", kind: "image", fields: { prompt: "A song", media: "audio" } }],
   });
-  check(
-    "an unknown media kind is refused",
-    !badMedia.ok && JSON.stringify(badMedia.value).includes("video"),
-    badMedia.value,
-  );
+  check("an unknown media kind is refused", refusedWith(badMedia, "video"), badMedia.value);
   const badEffort = await call("failure-effort", "edit_workflow", {
     workflowId,
     ops: [{ op: "add", kind: "llm", fields: { prompt: "Say hi.", effort: "turbo" } }],
@@ -866,11 +869,7 @@ try {
     workflowId,
     ops: [{ op: "add", kind: "output", fields: { target: "discord", action: "edit" } }],
   });
-  check(
-    "an unknown output action is refused",
-    !badAction.ok && JSON.stringify(badAction.value).includes("Set action to one of: "),
-    badAction.value,
-  );
+  check("an unknown output action is refused", refusedWith(badAction, "Set action to one of: "), badAction.value);
   const media = await call("media", "edit_workflow", {
     workflowId,
     ops: [
@@ -1009,7 +1008,7 @@ try {
   const kept = await call("read-after-decline", "read_workflow", { workflowId });
   check(
     "a declined delete_workflow is a tool failure and keeps the workflow",
-    !declined.ok && JSON.stringify(declined.value).includes("declined") && kept.ok && deleteAsked.length === 1,
+    refusedWith(declined, "declined") && kept.ok && deleteAsked.length === 1,
     declined.value,
   );
   deleteAnswer = true;
@@ -1045,6 +1044,199 @@ try {
     titled = await plainTitle();
   }
   check("each step of a run with no trigger runs", titled.output === TITLE_ANSWER, titled);
+
+  const ranStep = z.object({
+    stepId: z.string(),
+    nodeId: z.string(),
+    status: z.string(),
+    label: z.string().optional(),
+    settings: z.record(z.string(), z.unknown()).optional(),
+  });
+  const readRun = async (workflow: string, node: string | undefined, runId?: string) => {
+    const read = await call("named-read", "read_workflow_runs", {
+      workflowId: workflow,
+      ...(runId ? { runId } : { limit: 1 }),
+    });
+    const value = runId ? read.value : z.object({ runs: z.array(z.unknown()) }).parse(read.value).runs[0];
+    return z
+      .object({ steps: z.array(ranStep) })
+      .parse(value)
+      .steps.filter((step) => step.nodeId === node);
+  };
+  const endedSteps = async (count: number, read: () => Promise<z.infer<typeof ranStep>[]>) => {
+    const deadline = Date.now() + WAIT_MS;
+    let steps = await read();
+    while (steps.length < count || steps.some((step) => step.status === "running")) {
+      if (Date.now() > deadline) throw new Error(`The named step did not end: ${JSON.stringify(steps)}`);
+      await new Promise((done) => setImmediate(done));
+      steps = await read();
+    }
+    return steps;
+  };
+  const shown = (steps: readonly z.infer<typeof ranStep>[]) =>
+    steps.map((step) => `${step.label}/${step.settings?.model}`).join(", ");
+  const editNode = async (
+    workflow: string,
+    node: string | undefined,
+    fields: { stepName: string; prompt?: string; model?: string; duration?: null },
+  ) => {
+    const edited = await call("named-edit", "edit_workflow", {
+      workflowId: workflow,
+      ops: [{ op: "update", node, fields }],
+    });
+    assert.ok(edited.ok, JSON.stringify(edited.value));
+  };
+  const newRun = async (workflow: string, fromNodeId?: string) =>
+    runStarted.parse(
+      (await call("named-run", "run_workflow", { workflowId: workflow, ...(fromNodeId ? { fromNodeId } : {}) })).value,
+    ).runId;
+
+  const draft = created.parse(
+    (
+      await call("named-create", "edit_workflow", {
+        title: "Slogan draft",
+        ops: [
+          {
+            op: "add",
+            ref: "draft",
+            kind: "llm",
+            fields: { stepName: "Draft A", provider: "codex", model: "model-a", prompt: "Draft a slogan." },
+          },
+        ],
+      })
+    ).value,
+  );
+  const draftNode = draft.ids.draft;
+  const draftRun = await newRun(draft.workflowId);
+  const readDraft = () => readRun(draft.workflowId, draftNode, draftRun);
+  const [failedDraft] = await endedSteps(1, readDraft);
+  assert.ok(failedDraft?.status === "failed");
+  await editNode(draft.workflowId, draftNode, { stepName: "Draft B", model: "model-b" });
+  const afterRename = [...(await readDraft()), ...(await readRun(draft.workflowId, draftNode))];
+  check(
+    "an earlier run keeps the step name that ran with its model, in one run and in the run list",
+    shown(afterRename) === "Draft A/model-a, Draft A/model-a",
+    afterRename,
+  );
+  const retryDraft = async (stepId: string, attempts: number) => {
+    assert.ok(workflows);
+    await runCauseEffect(workflows.retryStep({ stepId, requestId: `named-retry-${attempts}` }));
+    const last = (await endedSteps(attempts, readDraft)).at(-1);
+    assert.ok(last);
+    return last.stepId;
+  };
+  const secondId = await retryDraft(failedDraft.stepId, 2);
+  await editNode(draft.workflowId, draftNode, { stepName: "Draft C", model: NOT_OFFERED_MODEL });
+  const thirdId = await retryDraft(secondId, 3);
+  await editNode(draft.workflowId, draftNode, { stepName: "Draft D" });
+  await retryDraft(thirdId, 4);
+  await editNode(draft.workflowId, draftNode, { stepName: "Draft E", model: "model-e" });
+  const attempts = await readDraft();
+  check(
+    "each retry keeps its own name: after a new edit, with a model that is not offered, and after only a rename",
+    shown(attempts) === `Draft A/model-a, Draft B/model-b, Draft C/${DEFAULT_MODEL}, Draft D/${DEFAULT_MODEL}`,
+    attempts,
+  );
+  const contractSettings = await runCauseEffect(workflows.stepSettings(secondId));
+  check(
+    "the step settings that clients read do not have the saved name",
+    contractSettings.settings !== null && !("stepName" in contractSettings.settings),
+    contractSettings,
+  );
+
+  await editNode(draft.workflowId, draftNode, { stepName: "", prompt: "Draft a motto." });
+  const unnamedRun = await newRun(draft.workflowId);
+  const readUnnamed = () => readRun(draft.workflowId, draftNode, unnamedRun);
+  await endedSteps(1, readUnnamed);
+  await editNode(draft.workflowId, draftNode, { stepName: "Motto", prompt: "Draft a rhyme." });
+  const unnamed = await readUnnamed();
+  check(
+    "a step with no name keeps the prompt that it ran with as its label",
+    unnamed[0]?.label === "Draft a motto.",
+    unnamed,
+  );
+
+  database.connection
+    .prepare("UPDATE workflow_steps SET settings_json = json_remove(settings_json, '$.stepName') WHERE run_id = ?")
+    .run(draftRun);
+  const older = await readDraft();
+  check(
+    "a run saved by an earlier version names a first attempt from its own graph, and a retry from the workflow",
+    shown(older) === `Draft A/model-a, Motto/model-b, Motto/${DEFAULT_MODEL}, Motto/${DEFAULT_MODEL}`,
+    older,
+  );
+
+  const chain = created.parse(
+    (
+      await call("named-chain", "edit_workflow", {
+        title: "Title chain",
+        ops: [
+          { op: "add", ref: "topic", kind: "prompt", fields: { text: "A bicycle." } },
+          {
+            op: "add",
+            ref: "title",
+            kind: "llm",
+            from: "topic",
+            fields: { stepName: "Title A", provider: "codex", model: "model-a", prompt: "Write a title for it." },
+          },
+          { op: "add", ref: "again", kind: "condition", from: "title", fields: { rule: LOOP_RULE } },
+          { op: "connect", from: "again", to: "title", branch: "yes" },
+        ],
+      })
+    ).value,
+  );
+  const titleNode = chain.ids.title;
+  const loopRun = await newRun(chain.workflowId);
+  const readLoop = () => readRun(chain.workflowId, titleNode, loopRun);
+  await endedSteps(2, readLoop);
+  await editNode(chain.workflowId, titleNode, { stepName: "Title B", model: "model-b" });
+  const passes = await readLoop();
+  check("each pass of a loop keeps its name", shown(passes) === "Title A/model-a, Title A/model-a", passes);
+
+  const only = (node: string | undefined) =>
+    call("named-only", "run_workflow", { workflowId: chain.workflowId, fromNodeId: node, only: true });
+  const readAlone = async () =>
+    z
+      .object({ steps: z.array(ranStep).default([]) })
+      .parse((await call("named-alone", "read_workflow_runs", { workflowId: chain.workflowId, limit: 5 })).value)
+      .steps.filter((step) => step.nodeId === titleNode);
+  const alone = await only(titleNode);
+  assert.ok(alone.ok, JSON.stringify(alone.value));
+  await endedSteps(1, readAlone);
+  await editNode(chain.workflowId, titleNode, { stepName: "Title C", model: "model-c" });
+  const aloneSteps = await readAlone();
+  check("a step that ran alone keeps its name after a rename", shown(aloneSteps) === "Title B/model-b", aloneSteps);
+  const reusedRun = await newRun(chain.workflowId, chain.ids.again);
+  const reused = await endedSteps(1, () => readRun(chain.workflowId, titleNode, reusedRun));
+  check("a step whose answer a new run uses again keeps its name", shown(reused) === "Title B/model-b", reused);
+
+  const clip = created.parse(
+    (
+      await call("named-clip", "edit_workflow", {
+        title: "Clip",
+        ops: [
+          {
+            op: "add",
+            ref: "clip",
+            kind: "image",
+            fields: { stepName: "Clip A", media: "video", model: "grok-imagine", prompt: "A bicycle.", duration: 10 },
+          },
+        ],
+      })
+    ).value,
+  );
+  const clipRun = await newRun(clip.workflowId);
+  const readClip = () => readRun(clip.workflowId, clip.ids.clip, clipRun);
+  const [failedClip] = await endedSteps(1, readClip);
+  assert.ok(failedClip);
+  await editNode(clip.workflowId, clip.ids.clip, { stepName: "Clip B", duration: null });
+  await runCauseEffect(workflows.retryStep({ stepId: failedClip.stepId, requestId: "named-clip-retry" }));
+  const clips = await endedSteps(2, readClip);
+  check(
+    "a retried video step keeps its name when the run writes the duration that it used",
+    clips.map((step) => `${step.label}/${step.settings?.duration}`).join(", ") === "Clip A/10, Clip B/6",
+    clips,
+  );
 
   report.passed = true;
 } catch (error) {

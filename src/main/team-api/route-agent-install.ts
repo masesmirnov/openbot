@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { isDynamicRecord } from "@openbot/contracts/runtime-values";
+import type { DynamicRecord } from "@openbot/contracts/runtime-values";
 import { AGENT_INSTALL_CAPABILITY, AGENT_INSTALL_ROUTES } from "@openbot/contracts/team-protocol/agent-install-v1";
 import { AGENT_UPDATE_CAPABILITY, AGENT_UPDATE_ROUTES } from "@openbot/contracts/team-protocol/agent-update-v1";
 import { matchingSourceKeys, sourceText } from "@openbot/i18n/source";
@@ -14,7 +14,7 @@ import { parseInstallMarketplaceAgent } from "../ipc/app-inputs";
 import type { TeamApiAdmin } from "./dependencies";
 import { HttpError } from "./http-error";
 import type { RouteOutcome, TeamApiRequestContext } from "./request-context";
-import { readJson, requireAdmin, requireVisibleBodyAgent } from "./request-helpers";
+import { parsedInput, readJson, requireAdmin, requireVisibleBodyAgent } from "./request-helpers";
 
 const KINDS_WITH_INSTALL_ADVICE: ReadonlySet<UserErrorKind> = new Set([
   "network",
@@ -81,29 +81,26 @@ type Install = () => Effect.Effect<
   AgentMarketplaceFailure | AgentTemplateFailure
 >;
 
-function parsed<T>(parse: (value: unknown) => T, body: unknown): T {
-  try {
-    return parse(body);
-  } catch (error) {
-    throw new HttpError(400, error instanceof Error ? error.message : "Invalid agent installation.");
-  }
-}
-
 function addFromMarketplace(service: NonNullable<TeamApiAdmin["marketplaceAgents"]>, body: unknown): Install {
-  const { listingId, timezone, receiptId } = parsed(parseInstallMarketplaceAgent, body);
+  const { listingId, timezone, receiptId } = parsedInput(
+    parseInstallMarketplaceAgent,
+    body,
+    "Invalid agent installation.",
+  );
   return () => service.install({ listingId, timezone, receiptId });
 }
 
-function updateFromMarketplace(service: NonNullable<TeamApiAdmin["marketplaceAgents"]>, body: unknown): Install {
-  const input = parsed(parseInstallMarketplaceAgent, {
-    ...(isDynamicRecord(body) ? body : {}),
-    receiptId: randomUUID(),
-  });
+function updateFromMarketplace(service: NonNullable<TeamApiAdmin["marketplaceAgents"]>, body: DynamicRecord): Install {
+  const input = parsedInput(
+    parseInstallMarketplaceAgent,
+    { ...body, receiptId: randomUUID() },
+    "Invalid agent installation.",
+  );
   if (input.agentId === undefined) throw new HttpError(400, sourceText("error.team.agentUpdateTargetRequired"));
   return () => service.install(input);
 }
 
 function addFromTemplate(service: NonNullable<TeamApiAdmin["agentTemplates"]>, body: unknown): Install {
-  const input = parsed(parseInstallAgentTemplate, body);
+  const input = parsedInput(parseInstallAgentTemplate, body, "Invalid agent installation.");
   return () => service.install(input);
 }

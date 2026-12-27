@@ -376,7 +376,7 @@ export class RoutineCards {
           const file = yield* this.#mailbox.resolveAttachment(attachment.id).pipe(Effect.orElseSucceed(() => null));
           if (!file) continue;
           const copy = yield* this.#mailbox
-            .stageGeneratedCopy({
+            .stageGenerated({
               sourcePath: file.path,
               name: file.name,
               mimeType: file.mimeType,

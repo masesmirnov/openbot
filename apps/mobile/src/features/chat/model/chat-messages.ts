@@ -368,14 +368,10 @@ const projectedBubbles = new WeakMap<
   ConversationMessage,
   { readerKey: string; replaced: boolean; bubble: ChatMessage }
 >();
+const projectedEvents = new WeakMap<ConversationMessage, ChatMessage>();
 const projectedExchanges = new WeakMap<ConversationMessage, ChatMessage>();
-const projectedQuestions = new WeakMap<ConversationMessage, ChatMessage>();
-const projectedMemoryChanges = new WeakMap<ConversationMessage, ChatMessage>();
 const projectedRoutines = new WeakMap<ConversationMessage, ChatMessage>();
 const projectedQuietRoutines = new WeakMap<ConversationMessage, { key: string; item: ChatMessage }>();
-const projectedResets = new WeakMap<ConversationMessage, ChatMessage>();
-const projectedNoAnswers = new WeakMap<ConversationMessage, ChatMessage>();
-const projectedPlanStops = new WeakMap<ConversationMessage, ChatMessage>();
 const projectedUpdates = new WeakMap<ConversationMessage, ChatMessage>();
 
 export interface ProgressUpdates {
@@ -472,13 +468,6 @@ function progressBubble(id: string, message: ConversationMessage): Extract<ChatM
     progress: true,
   };
 }
-
-const projectedSuggestions = new WeakMap<ConversationMessage, ChatMessage>();
-const projectedProactivity = new WeakMap<ConversationMessage, ChatMessage>();
-const projectedSignIns = new WeakMap<ConversationMessage, ChatMessage>();
-const projectedWidgets = new WeakMap<ConversationMessage, ChatMessage>();
-const projectedDashboardPages = new WeakMap<ConversationMessage, ChatMessage>();
-const projectedUsageReadings = new WeakMap<ConversationMessage, ChatMessage>();
 
 function suggestedApp(message: ConversationMessage): string | null {
   const appId = marketplaceSuggestionEvent(message)?.appId;
@@ -638,7 +627,6 @@ function projectRoutineMarker(
 }
 const aliasedMessages = new WeakMap<ChatMessage, ChatMessage>();
 
-const projectedEvents = new WeakMap<ConversationMessage, ChatMessage>();
 const projectedSkillSuggestions = new WeakMap<ConversationMessage, SkillSuggestionRow>();
 
 type SkillSuggestionRow = Extract<ChatMessage, { kind: "skill-suggestion" }>;
@@ -927,19 +915,19 @@ export function projectChatMessages(
     if (message.routine) continue;
     if (isContextResetMarker(message)) {
       result.push(
-        projectedMarker(projectedResets, message, () => ({ id: `context-reset:${message.id}`, kind: "context-reset" })),
+        projectedMarker(projectedEvents, message, () => ({ id: `context-reset:${message.id}`, kind: "context-reset" })),
       );
       continue;
     }
     if (isNoAnswerNotice(message) || isTurnFailureNotice(message)) {
       result.push(
-        projectedMarker(projectedNoAnswers, message, () => ({ id: message.id, kind: "no-answer", text: message.text })),
+        projectedMarker(projectedEvents, message, () => ({ id: message.id, kind: "no-answer", text: message.text })),
       );
       continue;
     }
     if (isPlanStoppedNotice(message)) {
       result.push(
-        projectedMarker(projectedPlanStops, message, () => ({
+        projectedMarker(projectedEvents, message, () => ({
           id: message.id,
           kind: "plan-stopped",
           text: message.text,
@@ -951,7 +939,7 @@ export function projectChatMessages(
       const appId = suggestedApp(message);
       if (appId)
         result.push(
-          projectedMarker(projectedSuggestions, message, () => ({ id: message.id, kind: "app-suggestion", appId })),
+          projectedMarker(projectedEvents, message, () => ({ id: message.id, kind: "app-suggestion", appId })),
         );
       continue;
     }
@@ -963,7 +951,7 @@ export function projectChatMessages(
     const signIn = mcpSignInEvent(message);
     if (signIn) {
       result.push(
-        projectedMarker(projectedSignIns, message, () => ({
+        projectedMarker(projectedEvents, message, () => ({
           id: message.id,
           kind: "mcp-sign-in",
           mcpServerId: signIn.mcpServerId,
@@ -974,7 +962,7 @@ export function projectChatMessages(
     const widget = customWidgetEvent(message);
     if (widget) {
       result.push(
-        projectedMarker(projectedWidgets, message, () => ({
+        projectedMarker(projectedEvents, message, () => ({
           id: message.id,
           kind: "custom-widget",
           action: widget.action,
@@ -986,15 +974,13 @@ export function projectChatMessages(
     }
     const usage = usageReadingEvent(message);
     if (usage) {
-      result.push(
-        projectedMarker(projectedUsageReadings, message, () => ({ id: message.id, kind: "usage-reading", usage })),
-      );
+      result.push(projectedMarker(projectedEvents, message, () => ({ id: message.id, kind: "usage-reading", usage })));
       continue;
     }
     const dashboardPage = dashboardPageEvent(message);
     if (dashboardPage) {
       result.push(
-        projectedMarker(projectedDashboardPages, message, () => ({
+        projectedMarker(projectedEvents, message, () => ({
           id: message.id,
           kind: "dashboard-page",
           ...dashboardPage,
@@ -1021,9 +1007,7 @@ export function projectChatMessages(
       continue;
     }
     if (settingLinkEvent(message)?.settingId === "proactivity.enabled") {
-      result.push(
-        projectedMarker(projectedProactivity, message, () => ({ id: message.id, kind: "proactivity-setting" })),
-      );
+      result.push(projectedMarker(projectedEvents, message, () => ({ id: message.id, kind: "proactivity-setting" })));
       continue;
     }
     if (desktopOnlyCard(message)) continue;
@@ -1044,7 +1028,7 @@ export function projectChatMessages(
     if (message.questionPrompt) {
       const prompt = message.questionPrompt;
       result.push(
-        projectedMarker(projectedQuestions, message, () => ({
+        projectedMarker(projectedEvents, message, () => ({
           id: message.id,
           kind: "question",
           turnId: message.turnId,
@@ -1062,7 +1046,7 @@ export function projectChatMessages(
     ) {
       const changes = message.memoryChanges;
       result.push(
-        projectedMarker(projectedMemoryChanges, message, () => ({ id: message.id, kind: "memory-changes", changes })),
+        projectedMarker(projectedEvents, message, () => ({ id: message.id, kind: "memory-changes", changes })),
       );
       continue;
     }
@@ -1243,12 +1227,7 @@ function standaloneBubble(message: ConversationMessage): boolean {
     message.itemType !== ROUTINE_QUIET_ANSWER_ITEM_TYPE &&
     message.delivery?.status !== "queued" &&
     message.delivery?.status !== "cancelled" &&
-    Boolean(message.text.trim() || message.attachments?.length || message.imageGeneration || message.videoGeneration) &&
-    routineMarker(message) === null &&
-    !isContextResetMarker(message) &&
-    !isNoAnswerNotice(message) &&
-    !marketplaceSuggestionEvent(message) &&
-    !mcpSignInEvent(message)
+    Boolean(message.text.trim() || message.attachments?.length || message.imageGeneration || message.videoGeneration)
   );
 }
 

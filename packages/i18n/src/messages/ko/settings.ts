@@ -465,9 +465,6 @@ export const messages = {
   "settings.telemetryOff.confirm": "끄기",
   "settings.tab.general.title": "일반",
   "settings.tab.general.description": "채팅 동작과 OpenBot이 공유하는 내용을 설정해요.",
-  "settings.tab.agents.title": "에이전트",
-  "settings.tab.agents.description":
-    "에이전트별로 따로 설정하지 않았을 때 이 컴퓨터의 에이전트가 할 수 있는 일을 선택해요.",
   "settings.tab.notifications.title": "알림",
   "settings.tab.notifications.description": "OpenBot이 알려주는 방식을 선택해요.",
   "settings.tab.voice.title": "음성",
@@ -503,8 +500,6 @@ export const messages = {
   "settings.preferences.loadFailed": "설정을 불러올 수 없어요.",
   "settings.preferences.saveFailed": "이 설정을 저장할 수 없어요. 다시 시도해 주세요.",
   "settings.agentSelect.placeholder": "에이전트 선택",
-  "settings.agentSelect.empty": "로컬 에이전트 없음",
-  "settings.agentSelect.label": "설치 대상",
   "settings.disconnect.action": "연결 해제",
   "settings.disconnect.pending": "연결 해제 중…",
   "settings.mobileConnect.phones.title": "내 휴대폰",
@@ -668,7 +663,7 @@ export const messages = {
   },
   "settings.profile.deletion.sharedServers": {
     other:
-      "다른 사람이 사용하는 서버를 {count}개 소유하고 있어요. 다른 사람을 제거하거나 서버를 새 소유자에게 넘겨주세요.",
+      "다른 사람이 사용하는 서버를 {count}개 소유하고 있어요. 각 서버의 서버 설정 > 멤버에서 다른 사람을 제거하세요. 그곳에 “소유권 이전”이 표시되면 대신 그 서버를 새 소유자에게 넘겨줄 수 있어요.",
   },
   "settings.profile.deletion.openBilling": "결제 열기",
   "settings.profile.deletion.action": "계정 삭제",
@@ -786,9 +781,6 @@ export const messages = {
   "settings.hostedSites.deleting": "삭제 중…",
   "settings.hostedSites.loadFailed": "호스팅 사이트를 불러올 수 없어요.",
   "settings.hostedSites.deleteFailed": "사이트를 삭제할 수 없어요.",
-  "settings.hostedSites.reloadFailed": "호스팅 사이트를 다시 불러올 수 없어요.",
-  "settings.hostedServers.title": "내 서버",
-  "settings.hostedServers.description": "각 서버는 자체 에이전트, 파일, 루틴을 가져요.",
   "settings.hostedServers.add": "서버 추가",
   "settings.hostedServers.planSpec": "{plan} · vCPU {vcpu}개, 메모리 {memory}GB, 저장소 {disk}GB",
   "settings.hostedServers.creating": "생성 중…",
@@ -872,11 +864,11 @@ export const messages = {
   "settings.voice.language.description": "말하는 언어예요. 자동을 선택하면 녹음에서 언어를 찾아내요.",
   "settings.voice.language.modelLanguages": "말하는 언어예요. 이 모델은 이 언어들만 알고, 언어를 스스로 찾지 않아요.",
   "settings.voice.language.parakeetChoose":
-    "Parakeet는 말하는 언어를 스스로 찾아내요. 다른 언어로 적힌다면 여기에서 언어를 선택해 주세요. 그러면 받아쓰기는 Whisper large-v3 turbo({size})를 사용하고, 텍스트는 멈춘 뒤에만 나타나요.",
+    "Parakeet는 말하는 언어를 스스로 찾아내요. 다른 언어로 적힌다면 여기에서 언어를 선택해 주세요. 영어는 Parakeet Unified EN({englishSize})을 사용해요. 다른 언어는 Whisper large-v3 turbo({size})를 사용하고, 텍스트는 멈춘 뒤에만 나타나요.",
   "settings.voice.language.englishOnly":
     "Bark는 영어만 인식해요. 언어를 지정하려면 Whisper, Cohere 또는 ElevenLabs를 사용해 주세요.",
-  "settings.voice.language.parakeetUnifiedEnglishOnly":
-    "Parakeet Unified는 영어만 인식해요. 언어를 지정하려면 Whisper, Cohere 또는 ElevenLabs를 사용해 주세요.",
+  "settings.voice.language.parakeetEnglish":
+    "Parakeet Unified는 영어만 인식해요. 자동을 선택하면 Parakeet TDT({automaticSize})를 사용해요. 다른 언어는 Whisper large-v3 turbo({size})를 사용하고, 텍스트는 멈춘 뒤에만 나타나요.",
   "settings.voice.language.automatic": "자동",
   "settings.voice.pause.title": "보내기 전 멈춤",
   "settings.voice.pause.description":
@@ -1024,6 +1016,7 @@ export const messages = {
   "settings.voice.model.results": "결과",
   "settings.voice.model.noMatches": "검색과 일치하는 모델이 없습니다.",
   "settings.voice.model.noSuggested": "여기에는 모든 언어를 잘 아는 모델이 없습니다.",
+  "settings.voice.model.noneKnowsWell": "아직 이 언어를 잘 아는 모델이 여기에 없어요: {languages}",
   "settings.voice.model.gradeHelp":
     "등급은 모델이 각 언어를 얼마나 잘 아는지에 대한 OpenBot의 추정치로, A(최고)부터 C까지입니다. 언어가 3개 이상이면 행에 가장 낮은 등급이 표시됩니다. 대시는 모델이 그 언어를 지원하지 않는다는 뜻입니다.",
   "settings.voice.model.parakeetUltra.description":

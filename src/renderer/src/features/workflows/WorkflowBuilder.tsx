@@ -253,7 +253,6 @@ function BuilderModel(props: {
             reasoningEffort={current().reasoningEffort}
             modelOptions={options()}
             agentStatus={props.status}
-            disabled={props.session.working()}
             onReasoningEffortChange={(reasoningEffort) => props.session.setRuntime({ ...current(), reasoningEffort })}
             onChange={(model, provider, _account, reasoningEffort) =>
               props.session.setRuntime({
@@ -320,8 +319,10 @@ function BuilderComposer(props: { session: WorkflowBuilderSessionApi; selected: 
     rows.observe(element);
   };
   const submit = () => {
-    void props.session.send(context());
-    setRemoved(new Set<string>());
+    const left = removed();
+    void props.session.send(context()).then((sent) => {
+      if (sent && removed() === left) setRemoved(new Set<string>());
+    });
   };
   const sendLabel = () => t("workflow.builder.send");
   return (
@@ -494,6 +495,7 @@ function ChatLog(props: { session: WorkflowBuilderSessionApi }) {
             <For each={props.session.entries()} keyed={(entry) => entry.key}>
               {(entry) => <BuilderEntryView session={props.session} entry={entry()} />}
             </For>
+            <Show when={props.session.failure()}>{(reason) => <p class="wfb-event wfb-failure">{reason()}</p>}</Show>
           </Show>
         </div>
       </div>

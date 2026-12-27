@@ -3,7 +3,7 @@ import { existsSync } from "node:fs";
 import { lstat, mkdir, open, readdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, dirname, join, relative, sep } from "node:path";
-import { type AgentProviderId, MANAGED_SKILL_FOLDERS } from "@openbot/contracts/agent-providers";
+import { type AgentProviderId, agentProviderName, MANAGED_SKILL_FOLDERS } from "@openbot/contracts/agent-providers";
 import { AVATAR_IMAGE_LIMITS, INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import {
   AGENT_IMPORT_LIMITS,
@@ -100,6 +100,7 @@ import { copyManifestBytes, copyTail, ZIP_TAIL_BYTES, zipDirectory } from "@open
 import { Cause, Deferred, Effect, Result } from "effect";
 import { zipSync } from "fflate";
 import { isMissingFileError } from "../backend/file-errors";
+import { SKILL_OWNERSHIP_MARKER } from "../backend/home-skills";
 import type { ImportedRoutineRun } from "../backend/routine-store";
 import { diskSpace } from "../backend/storage-usage";
 import {
@@ -122,11 +123,10 @@ import {
   installedRevisionOf,
   withdrawUnusedSkills,
 } from "./agent-import-service";
-import { validTimezone } from "./agent-marketplace-service";
 import { type ArchiveOperationError, archiveCall, archiveFailure, archiveSync } from "./archive-effects";
 import { FREE_SPACE_MARGIN_BYTES, InstanceTransferChunks } from "./instance-transfer-chunks";
 import {
-  decodeChannelFiles,
+  decodeFiles,
   exportChannelMessages,
   exportHistory,
   importChannelMessages,
@@ -171,7 +171,6 @@ import { checkImportSpace, isSharedData, sharedFileTarget, type TransferStorage 
 import { exportWorkflows, importWorkflows, type TransferWorkflowPort } from "./instance-transfer-workflows";
 import { parseAvatarImage } from "./ipc/avatar-inputs";
 import { parseHostIdentity } from "./ipc/server-inputs";
-import { OWNERSHIP_MARKER } from "./managed-skill-service";
 import {
   type CatalogSkillEntry,
   isCatalogSkillEntry,
@@ -179,13 +178,15 @@ import {
   readPackFolders,
   type SkillMarketplaceFailure,
 } from "./skill-marketplace-service";
-import { isUnsafeArchivePath, normalizedFiles, MAX_BYTES as SKILL_MAX_BYTES, sameSkillFiles } from "./skill-package";
+import { isUnsafeArchivePath, readSkillArchive, MAX_BYTES as SKILL_MAX_BYTES, sameSkillFiles } from "./skill-package";
 import {
+  fullDiskError,
   type TransferZipEntry,
   TransferZipWriter,
   transferFileLabel,
   unreadableTransferFile,
 } from "./transfer-zip-writer";
+import { validTimezone } from "./valid-timezone";
 
 const ARCHIVE: ArchiveLimits = {
   files: INSTANCE_TRANSFER_LIMITS.files,
@@ -251,8 +252,9 @@ interface InstanceTransferAgents extends TransferPreferenceAgents, TransferHisto
   restoreMemorySelection(agentId: string, selections: readonly Omit<AgentMemorySelection, "revision">[]): void;
   resolveAvatar(agentId: string): { path: string; mimeType: AvatarImageInput["mimeType"] } | null;
   listModels(): Array<Pick<AgentModelOption, "provider" | "id">>;
+  modelListPending(provider: AgentProviderId): boolean;
   createAgentProfile(
-    input: Omit<CreateAgentInput, "initialMessage"> & { title?: string },
+    input: Omit<CreateAgentInput, "initialMessage"> & { title?: string; keepUnlistedModel?: boolean },
   ): Effect.Effect<AgentSummary, unknown>;
   updateAgent(input: UpdateAgentInput): Effect.Effect<AgentSummary, unknown>;
   setMarketplaceSource(agentId: string, source: NonNullable<AgentSummary["marketplaceSource"]>): AgentSummary;
@@ -311,6 +313,7 @@ interface InstanceTransferSkills extends AgentImportSkills {
     agentId: string;
     entry: CatalogSkillEntry;
     files: Record<string, Uint8Array>;
+    executable: ReadonlySet<string>;
   }): Effect.Effect<void, SkillMarketplaceFailure>;
 }
 
@@ -359,9 +362,8 @@ export interface InstanceTransferOptions extends TransferStorage {
     save(input: SaveEventRoutineInput): Effect.Effect<{ routine: Pick<EventRoutine, "id"> }, unknown>;
   };
   appVersion: string;
-  uploadDirectory?: string;
+  uploadDirectory: string;
   timezone?: () => string;
-  now?: () => Date;
 }
 
 interface FileEntry {
@@ -388,20 +390,14 @@ export class InstanceTransferService {
   readonly #isOwner = (person: string | undefined) =>
     person === undefined || person === LOCAL_OWNER || (person !== "" && person === this.options.ownerMemberId?.());
   readonly #timezone: () => string;
-  readonly #now: () => Date;
   #uploadDirectory: Effect.Effect<string, ArchiveOperationError> | undefined;
   #summaryRead: Deferred.Deferred<InstanceTransferSummary, ArchiveOperationError> | null = null;
   readonly chunks: InstanceTransferChunks;
 
   constructor(private readonly options: InstanceTransferOptions) {
     this.#timezone = options.timezone ?? (() => Intl.DateTimeFormat().resolvedOptions().timeZone);
-    this.#now = options.now ?? (() => new Date());
     this.chunks = new InstanceTransferChunks({
-      directory: () => {
-        const directory = options.uploadDirectory;
-        if (!directory) return Effect.fail(archiveFailure(new Error("Instance transfer uploads are not available.")));
-        return this.#prepareUploadDirectory(directory);
-      },
+      directory: () => this.#prepareUploadDirectory(options.uploadDirectory),
       stage: (path, owner) => this.#stageFile(path, owner, true, ARCHIVE),
       staged: (token) => this.#staged.has(token),
       exportTo: (path, input, exporter, size) =>
@@ -481,7 +477,7 @@ export class InstanceTransferService {
       return yield* archiveFailure(new Error(sourceText("error.import.agentNotInExport")));
     const agents = selected.filter((agent): agent is AgentSummary => agent !== undefined);
 
-    const entries: ZipEntry[] = [];
+    const entries: TransferZipEntry[] = [];
     const warnings: string[] = [];
     const keys = new Map<string, string>();
     const manifestAgents: TransferAgent[] = [];
@@ -517,7 +513,12 @@ export class InstanceTransferService {
         skills.push(folder);
         for (const file of skill.files) {
           bytes += file.size;
-          entries.push({ name: `${folder}/${file.name}`, describe: file.describe, path: file.path });
+          entries.push({
+            name: `${folder}/${file.name}`,
+            describe: file.describe,
+            path: file.path,
+            executable: file.executable,
+          });
         }
       }
 
@@ -643,14 +644,14 @@ export class InstanceTransferService {
     });
     for (const channelId of channelPort.store.listedIds()) {
       const channel = channelPort.store.get(channelId);
-      if (channelPort.store.threadIds(channelId).length > 0)
-        warnings.push(sourceText("error.import.transferChannelThreadsLeftOut", { name: channel.name }));
       const members = channel.members.flatMap((member) => keys.get(member.agentId) ?? []);
       if (members.length === 0) continue;
       if (channels.length === TRANSFER_CHANNELS) {
         warnings.push(sourceText("error.import.transferChannelLimit", { limit: TRANSFER_CHANNELS }));
         break;
       }
+      if (channelPort.store.threadIds(channelId).length > 0)
+        warnings.push(sourceText("error.import.transferChannelThreadsLeftOut", { name: channel.name }));
       if (channel.instructions.length > INPUT_LIMITS.agentDescription)
         warnings.push(
           sourceText("error.import.transferChannelInstructionsCut", {
@@ -734,7 +735,7 @@ export class InstanceTransferService {
     const manifest: TransferManifestFile = {
       format: INSTANCE_TRANSFER_FORMAT,
       version: INSTANCE_TRANSFER_VERSION,
-      source: { appVersion: this.options.appVersion, exportedAt: this.#now().toISOString() },
+      source: { appVersion: this.options.appVersion, exportedAt: new Date().toISOString() },
       agents: manifestAgents,
       settings: input.includeSettings ? yield* this.#readSettings(keys, channelKeys, manifestAgents, warnings) : null,
       ...(sharedSkills.skills.length > 0 ? { sharedSkills: sharedSkills.skills } : {}),
@@ -756,7 +757,7 @@ export class InstanceTransferService {
             saved: true,
             fileName: basename(path),
             warnings:
-              gone > 0 ? [...warnings, sourceText("error.import.transferFilesGone", { number: gone })] : warnings,
+              gone > 0 ? [...warnings, sourceText("error.import.transferFilesGone", { count: gone })] : warnings,
           })),
         ),
     };
@@ -767,9 +768,7 @@ export class InstanceTransferService {
     input: ExportInstanceInput,
     memberId: string,
   ): Effect.fn.Return<string, ArchiveOperationError> {
-    const directory = this.options.uploadDirectory;
-    if (!directory) return yield* archiveFailure(new Error("Instance transfer uploads are not available."));
-    const path = yield* this.#newArchivePath(directory);
+    const path = yield* this.#newArchivePath();
     yield* this.exportTo(path, input, REMOTE_ARCHIVE, memberId).pipe(
       Effect.tapError(() => archiveCall(() => rm(path, { force: true })).pipe(Effect.ignore)),
     );
@@ -930,10 +929,8 @@ export class InstanceTransferService {
     read: () => Promise<Uint8Array>,
     owner: string,
   ): Effect.fn.Return<InstanceTransferPreview, ArchiveOperationError> {
-    const directory = this.options.uploadDirectory;
-    if (!directory) return yield* archiveFailure(new Error("Instance transfer uploads are not available."));
     const bytes = yield* archiveCall(() => read());
-    const path = yield* this.#newArchivePath(directory);
+    const path = yield* this.#newArchivePath();
     yield* archiveCall(() => writeFile(path, bytes, { flag: "wx", mode: 0o600 }));
     return yield* this.#stageFile(path, owner, true, REMOTE_ARCHIVE).pipe(
       Effect.tapError(() => archiveCall(() => rm(path, { force: true })).pipe(Effect.ignore)),
@@ -943,7 +940,7 @@ export class InstanceTransferService {
   readonly #exportSharedSkills = Effect.fn("InstanceTransfer.exportSharedSkills")(function* (
     this: InstanceTransferService,
     agentIds: readonly string[],
-    entries: ZipEntry[],
+    entries: TransferZipEntry[],
     warnings: string[],
   ): Effect.fn.Return<{ skills: NonNullable<TransferManifestFile["sharedSkills"]>; bytes: number }> {
     const port = this.options.sharedSkills;
@@ -960,7 +957,7 @@ export class InstanceTransferService {
           const unpacked = yield* Effect.result(
             port.bundle(skill.id, skill.version).pipe(
               Effect.mapError(archiveFailure),
-              Effect.flatMap((bundle) => archiveSync(() => normalizedFiles(bundle))),
+              Effect.flatMap((bundle) => archiveSync(() => readSkillArchive(bundle).files)),
             ),
           );
           const files = Result.isSuccess(unpacked) ? unpacked.success : {};
@@ -1030,11 +1027,11 @@ export class InstanceTransferService {
             packed[file] = bytes;
           }
           const bytes = yield* archiveSync(() => zipSync(packed));
-          const files = yield* archiveSync(() => normalizedFiles(bytes));
+          const files = yield* archiveSync(() => readSkillArchive(bytes).files);
           const same = existing.get(String(value.slug));
           if (same) {
             const currentBytes = yield* port.bundle(same.id, same.version).pipe(Effect.mapError(archiveFailure));
-            const currentFiles = yield* archiveSync(() => normalizedFiles(currentBytes));
+            const currentFiles = yield* archiveSync(() => readSkillArchive(currentBytes).files);
             if (!sameSkillFiles(files, currentFiles))
               warnings.push(
                 sourceText("error.import.transferSettingSkipped", {
@@ -1120,7 +1117,7 @@ export class InstanceTransferService {
 
   readonly #exportServerIdentity = Effect.fn("InstanceTransfer.exportServerIdentity")(function* (
     this: InstanceTransferService,
-    entries: ZipEntry[],
+    entries: TransferZipEntry[],
   ): Effect.fn.Return<{ serverIdentity?: TransferManifestFile["serverIdentity"]; bytes?: number }> {
     const identity = this.options.serverIdentity?.read();
     if (!identity) return {};
@@ -1170,8 +1167,10 @@ export class InstanceTransferService {
       warnings.push(sourceText("error.import.transferSettingSkipped", { name, reason: message(result.failure) }));
   });
 
-  #newArchivePath(directory: string) {
-    return this.#prepareUploadDirectory(directory).pipe(Effect.map((root) => join(root, `${randomUUID()}.zip`)));
+  #newArchivePath() {
+    return this.#prepareUploadDirectory(this.options.uploadDirectory).pipe(
+      Effect.map((root) => join(root, `${randomUUID()}.zip`)),
+    );
   }
 
   readonly #prepareUploadDirectory = Effect.fn("InstanceTransfer.prepareUploadDirectory")(function* (
@@ -1211,7 +1210,7 @@ export class InstanceTransferService {
         INSTANCE_TRANSFER_MANIFEST
       ] ?? new Uint8Array();
     const { manifest, warnings } = yield* archiveSync(() => decodeTransferManifest(manifestBytes));
-    if (archive.skipped) warnings.push(sourceText("error.import.foldersSkipped", { number: archive.skipped }));
+    if (archive.skipped) warnings.push(sourceText("error.import.foldersSkipped", { count: archive.skipped }));
     const agents = manifest.agents.filter((agent) => {
       const missing = agent.skills.find((skill) => !entries.has(`${skill}/SKILL.md`));
       if (missing) warnings.push(sourceText("error.import.skillFolderMissing", { name: agent.name, skill: missing }));
@@ -1330,17 +1329,15 @@ export class InstanceTransferService {
       return yield* archiveFailure(new Error(sourceText("error.import.exportChanged")));
 
     const uploads = this.options.uploadDirectory;
-    const scratch = uploads
-      ? yield* this.#prepareUploadDirectory(uploads).pipe(
-          Effect.as(uploads),
-          Effect.catch((error) =>
-            Effect.sync(() => {
-              logger.warn("The transfer upload folder could not be prepared.", toLogValue(error.cause));
-              return tmpdir();
-            }),
-          ),
-        )
-      : tmpdir();
+    const scratch = yield* this.#prepareUploadDirectory(uploads).pipe(
+      Effect.as(uploads),
+      Effect.catch((error) =>
+        Effect.sync(() => {
+          logger.warn("The transfer upload folder could not be prepared.", toLogValue(error.cause));
+          return tmpdir();
+        }),
+      ),
+    );
     yield* checkImportSpace(archive, staged.manifest, input, this.options, scratch);
 
     const warnings: string[] = [];
@@ -1642,7 +1639,7 @@ export class InstanceTransferService {
           }
         }),
       );
-    if (kept > 0) warnings.push(sourceText("error.import.transferSharedKept", { number: kept }));
+    if (kept > 0) warnings.push(sourceText("error.import.transferSharedKept", { count: kept }));
   });
 
   readonly #readWebhookRoutines = Effect.fn("InstanceTransfer.readWebhookRoutines")(function* (
@@ -1724,7 +1721,7 @@ export class InstanceTransferService {
       const routine = decodeWebhookRoutine(value);
       if (!routine) continue;
       const endsAt = owner.kind === "agent" ? routine.endsAt : undefined;
-      const endOpen = endsAt !== undefined && Date.parse(endsAt) > this.#now().getTime();
+      const endOpen = endsAt !== undefined && Date.parse(endsAt) > Date.now();
       const saved = yield* Effect.result(
         port.save({
           owner,
@@ -1887,7 +1884,7 @@ export class InstanceTransferService {
               channelName: source.name,
               warnings,
               parts: source.messages,
-              files: decodeChannelFiles(source.files, channelPrefix(source.key)),
+              files: decodeFiles(source.files, `${channelPrefix(source.key)}files/`),
               prefix: channelPrefix(source.key),
               agentIds,
               routineIds,
@@ -1938,25 +1935,43 @@ export class InstanceTransferService {
     );
     const skills: Array<{
       files: Array<readonly [string, Uint8Array]>;
+      executable: ReadonlySet<string>;
       slug: string;
       folder: string;
       catalog: CatalogSkillEntry | undefined;
     }> = [];
-    for (const path of source.skills)
+    for (const path of source.skills) {
+      const files = under(path);
       skills.push({
-        ...(yield* readSkillEffect(archive, under(path))),
+        ...(yield* readSkillEffect(archive, files)),
+        executable: new Set(files.flatMap(([name, entry]) => (entry.executable ? [name] : []))),
         folder: path.slice(path.lastIndexOf("/") + 1),
         catalog: catalogSkills.get(path),
       });
+    }
     const catalogFolders = new Set(
       skills.flatMap(({ catalog }) => (catalog ? [catalog.slug, ...(catalog.folders ?? [])] : [])),
     );
     const isCatalogNamesake = (skill: (typeof skills)[number]) => !skill.catalog && catalogFolders.has(skill.slug);
-    const model = this.options.agents
+    const providerOff = this.options.settings.providersOff().includes(source.provider);
+    const modelListed = this.options.agents
       .listModels()
-      .find((option) => option.provider === source.provider && option.id === source.model);
-    const useModel = model !== undefined && !this.options.settings.providersOff().includes(source.provider);
-    if (!useModel)
+      .some((option) => option.provider === source.provider && option.id === source.model);
+    const waitsForProvider =
+      !modelListed &&
+      !providerOff &&
+      source.provider !== "acp" &&
+      this.options.agents.modelListPending(source.provider);
+    const useModel = waitsForProvider || (modelListed && !providerOff);
+    if (waitsForProvider)
+      warnings.push(
+        sourceText("error.import.transferModelWaits", {
+          name: source.name,
+          model: source.model,
+          provider: agentProviderName(source.provider),
+        }),
+      );
+    else if (!useModel)
       warnings.push(sourceText("error.import.transferModelMissing", { name: source.name, model: source.model }));
 
     const published: Array<{ id: string; revision: number }> = [];
@@ -1973,6 +1988,7 @@ export class InstanceTransferService {
           ...(useModel
             ? { provider: source.provider, model: source.model, reasoningEffort: source.reasoningEffort }
             : {}),
+          ...(waitsForProvider ? { keepUnlistedModel: true } : {}),
         })
         .pipe(Effect.mapError(failure)),
       (created) =>
@@ -1997,6 +2013,7 @@ export class InstanceTransferService {
                   agentId: agent.id,
                   entry: skill.catalog,
                   files: Object.fromEntries(skill.files),
+                  executable: skill.executable,
                 })
                 .pipe(Effect.mapError(failure), Effect.uninterruptible);
               continue;
@@ -2007,7 +2024,7 @@ export class InstanceTransferService {
               Effect.succeed(target),
               () =>
                 Effect.gen({ self: this }, function* () {
-                  yield* writeTreeEffect(target, skill.files);
+                  yield* writeTreeEffect(target, skill.files, skill.executable);
                   const imported = yield* library
                     .importSkill(agent.id, folder, {
                       installedRevision: installedRevisionOf(this.options.skills, agent.id),
@@ -2049,12 +2066,12 @@ export class InstanceTransferService {
               );
               continue;
             }
-            for (const target of targets) yield* writeTreeEffect(target, skill.files);
+            for (const target of targets) yield* writeTreeEffect(target, skill.files, skill.executable);
           }
 
           const routinesOff = hiddenAgentWasStopped(source.preferences);
           for (const routine of transferRoutines(source)) {
-            const endOpen = routine.endsAt !== undefined && Date.parse(routine.endsAt) > this.#now().getTime();
+            const endOpen = routine.endsAt !== undefined && Date.parse(routine.endsAt) > Date.now();
             const created = yield* archiveSync(() =>
               this.options.agents.createRoutine(
                 {
@@ -2278,7 +2295,7 @@ const skillFolders = Effect.fn("InstanceTransfer.skillFolders")(function* (
         return yield* unreadablePath(label, directory, info.failure.cause);
       if (Result.isFailure(info) || !info.success.isDirectory()) continue;
       const files = yield* walk(directory, label);
-      if (files.some((file) => file.name === OWNERSHIP_MARKER) || !files.some((file) => file.name === "SKILL.md"))
+      if (files.some((file) => file.name === SKILL_OWNERSHIP_MARKER) || !files.some((file) => file.name === "SKILL.md"))
         continue;
       skills.set(slug, files);
     }
@@ -2485,18 +2502,16 @@ export interface PreparedExport {
   write(path: string): Effect.Effect<InstanceExportResult, ArchiveOperationError>;
 }
 
-type ZipEntry = TransferZipEntry;
-
 const writeZipEffect = Effect.fn("InstanceTransfer.writeZip")(function* (
   path: string,
-  entries: ReadonlyArray<ZipEntry>,
+  entries: ReadonlyArray<TransferZipEntry>,
   limits: ArchiveLimits,
 ): Effect.fn.Return<number, ArchiveOperationError> {
   const part = `${path}.part`;
   const limitBytes = limits.bytes?.limit ?? Number.POSITIVE_INFINITY;
   const { freeBytes } = yield* diskSpace(dirname(path));
   const spaceBytes = freeBytes === null ? Number.POSITIVE_INFINITY : Math.max(0, freeBytes - FREE_SPACE_MARGIN_BYTES);
-  const refusal = spaceBytes < limitBytes ? sourceText("error.import.transferNoSpace") : limits.expandedTooLarge;
+  const refusal = spaceBytes < limitBytes ? sourceText("error.import.transferDiskFull") : limits.expandedTooLarge;
   return yield* archiveCall(async () => {
     let gone = 0;
     const handle = await open(part, "w");
@@ -2509,7 +2524,10 @@ const writeZipEffect = Effect.fn("InstanceTransfer.writeZip")(function* (
     }
     await rename(part, path);
     return gone;
-  }).pipe(Effect.tapError(() => archiveCall(() => rm(part, { force: true })).pipe(Effect.ignore)));
+  }).pipe(
+    Effect.mapError((error) => archiveFailure(fullDiskError(error.cause) ?? error)),
+    Effect.tapError(() => archiveCall(() => rm(part, { force: true })).pipe(Effect.ignore)),
+  );
 });
 
 function afterImport(effect: Effect.Effect<unknown, unknown>, skipped: () => void): Effect.Effect<void> {

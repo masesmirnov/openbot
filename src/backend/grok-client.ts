@@ -12,7 +12,7 @@ import { AcpAgentClient, type AcpHistoryPersistence } from "./acp-client";
 import { isMethodNotFound } from "./acp-configuration";
 import { GROK_ACP_FLAVOR } from "./acp-flavor";
 import type { ImageFitter } from "./agent/image-reader";
-import type { GrokCliInfo } from "./cli";
+import type { AgentCliInfo } from "./cli";
 import { isMissingFileError } from "./file-errors";
 import { MCP_STDIO_PROBE_TIMEOUT_MS } from "./mcp-probe";
 import type { McpDropReporter, McpEndpointSource, McpServerSource, McpToolRuntimeSource } from "./mcp-provider-shapes";
@@ -31,7 +31,7 @@ const logger = createOpenBotLogger("grok-client");
 
 export class GrokAgentClient extends AcpAgentClient {
   constructor(
-    cli: GrokCliInfo,
+    cli: AgentCliInfo,
     requestTimeoutMs = 30_000,
     profileGeneration: boolean | "media" = false,
     mcpServers: McpServerSource = () => [],
@@ -102,8 +102,7 @@ export class GrokAgentClient extends AcpAgentClient {
             ]
           : profileGeneration
             ? ["--tools=", "--deny", "*", "--no-subagents", "--disable-web-search"]
-            : // Grok asks OpenBot before a tool that needs approval, and the agent's access decides.
-              ["--permission-mode", "default"]),
+            : ["--permission-mode", "default"]),
         "agent",
         "stdio",
       ],
@@ -179,8 +178,8 @@ const GROK_FEATURE_SWITCHES: ReadonlyArray<{ key: string; env: string }> = [
   { key: "compat.claude.skills", env: "GROK_CLAUDE_SKILLS_ENABLED" },
 ];
 
-function grokFeatureEnvironment(env: NodeJS.ProcessEnv, home = homedir()): Record<string, string> {
-  const layers = grokConfigLayers(env, grokHomeDirectory(env, home));
+function grokFeatureEnvironment(env: NodeJS.ProcessEnv): Record<string, string> {
+  const layers = grokConfigLayers(env, grokHomeDirectory(env, homedir()));
   if (!layers) return {};
   return Object.fromEntries(
     GROK_FEATURE_SWITCHES.filter(
