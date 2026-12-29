@@ -23,6 +23,7 @@ import type {
   EmailSaveResult,
   EmailSendInput,
   EmailSendResult,
+  EmailSentFromResult,
   EmailSettings,
   EmailSignatureCardList,
   EmailSignatureDefault,
@@ -41,6 +42,7 @@ import { EMAIL_DRAFTS_ROUTES } from "@openbot/contracts/team-protocol/email-draf
 import {
   EMAIL_LINK_ROUTES,
   EMAIL_ROUTES,
+  EMAIL_SENT_FROM_ROUTE,
   EMAIL_SIGNATURE_CARD_ROUTES,
   EMAIL_TEMPLATE_ROUTES,
 } from "@openbot/contracts/team-protocol/email-v1";
@@ -58,6 +60,7 @@ import {
   decodeRemoteEmailPictureResult,
   decodeRemoteEmailSaveResult,
   decodeRemoteEmailSendResult,
+  decodeRemoteEmailSentFromResult,
   decodeRemoteEmailSettings,
   decodeRemoteEmailSignatureCardList,
   decodeRemoteEmailSignatureResult,
@@ -81,6 +84,7 @@ export interface EmailHostCalls {
   locate(input: EmailLocateInput): Promise<EmailLocateResult>;
   apply(change: EmailChange): Promise<EmailApplyResult>;
   send(input: EmailSendInput): Promise<EmailSendResult>;
+  sentFrom(input: EmailLocateInput): Promise<EmailSentFromResult>;
   saveDraft(input: EmailDraftInput): Promise<EmailDraftResult>;
   deleteDraft(input: EmailDraftRef): Promise<EmailSendResult>;
   enhance(input: EmailEnhanceInput): Promise<EmailEnhanceResult>;
@@ -112,6 +116,7 @@ export function emailHostCalls(request: TeamApiRequest): EmailHostCalls {
     locate: (input) => post(EMAIL_LINK_ROUTES.locate, decodeRemoteEmailLocateResult, input),
     apply: (change) => post(EMAIL_ROUTES.apply, decodeRemoteEmailApplyResult, change),
     send: (input) => post(EMAIL_ROUTES.send, decodeRemoteEmailSendResult, input),
+    sentFrom: (input) => post(EMAIL_SENT_FROM_ROUTE, decodeRemoteEmailSentFromResult, input),
     saveDraft: (input) => post(EMAIL_DRAFTS_ROUTES.saveDraft, decodeRemoteEmailDraftResult, input),
     deleteDraft: (input) => post(EMAIL_DRAFTS_ROUTES.deleteDraft, decodeRemoteEmailSendResult, input),
     enhance: (input) => post(EMAIL_ROUTES.enhance, decodeRemoteEmailEnhanceResult, input),
@@ -126,4 +131,14 @@ export function emailHostCalls(request: TeamApiRequest): EmailHostCalls {
     picture: (input) => post(EMAIL_TEMPLATE_ROUTES.picture, decodeRemoteEmailPictureData, input),
     suggest: (input) => post(EMAIL_ROUTES.suggest, decodeRemoteEmailSuggestResult, input),
   };
+}
+
+export async function replacedEmailSender(
+  host: Pick<EmailHostCalls, "sentFrom">,
+  { accountId, from: selected }: Pick<EmailSendInput, "accountId" | "from">,
+  result: EmailSendResult,
+): Promise<string | null> {
+  if (!result.ok || result.sentId === undefined) return null;
+  const { from } = await host.sentFrom({ accountId, messageId: result.sentId });
+  return from !== null && from.toLowerCase() !== selected.toLowerCase() ? from : null;
 }

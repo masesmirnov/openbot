@@ -107,6 +107,10 @@ export class ModelRecovery {
     return this.#states.get(key)?.needsProof === false;
   }
 
+  needsProof(key: string): boolean {
+    return this.#states.get(key)?.needsProof === true;
+  }
+
   seen(key: string): boolean {
     return this.#known.has(key);
   }
@@ -128,6 +132,10 @@ export class ModelRecovery {
     if (state.timer) clearTimeout(state.timer);
     this.#states.delete(key);
     return state.check !== null;
+  }
+
+  limits(): RecoveryKey[] {
+    return [...this.#states.values()].map(({ limit }) => limit);
   }
 
   forgetAccount(account: string): RecoveryKey[] {

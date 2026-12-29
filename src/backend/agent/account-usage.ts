@@ -4,6 +4,7 @@ import {
   type AccountUsage,
   type AccountUsageGroup,
   type AccountUsageLimit,
+  type AccountUsageReadFailedCause,
   type AccountUsageReadFailedReason,
   type AccountUsageWindow,
   MAX_USAGE_GROUPS,
@@ -15,12 +16,23 @@ import type { AccountRateLimitGroupResult, AccountRateLimitResult, AccountRateLi
 
 export const ACCOUNT_USAGE_READ_TIMEOUT_MS = 30_000;
 
-export class UsageReadFailed extends Error {
+export interface UsageReadFailure {
   readonly reason: AccountUsageReadFailedReason | null;
+  readonly readCause: AccountUsageReadFailedCause | null;
+}
 
-  constructor(message: string, reason: AccountUsageReadFailedReason | null) {
+export class UsageReadFailed extends Error implements UsageReadFailure {
+  readonly reason: AccountUsageReadFailedReason | null;
+  readonly readCause: AccountUsageReadFailedCause | null;
+
+  constructor(
+    message: string,
+    reason: AccountUsageReadFailedReason | null,
+    readCause: AccountUsageReadFailedCause | null = null,
+  ) {
     super(message);
     this.reason = reason;
+    this.readCause = readCause;
   }
 }
 
@@ -41,8 +53,21 @@ export function usageReadRefused(error: { readonly cause: unknown }): boolean {
   );
 }
 
-export function readFailedUsageLimit(id: string, reason: AccountUsageReadFailedReason | null): AccountUsageLimit {
-  return { id, primary: null, secondary: null, readFailed: true, ...(reason ? { readFailedReason: reason } : {}) };
+export function usageReadFailure(error: { readonly cause: unknown }): UsageReadFailure {
+  return error.cause instanceof UsageReadFailed
+    ? { reason: error.cause.reason, readCause: error.cause.readCause }
+    : { reason: null, readCause: null };
+}
+
+export function readFailedUsageLimit(id: string, failure: UsageReadFailure | null): AccountUsageLimit {
+  return {
+    id,
+    primary: null,
+    secondary: null,
+    readFailed: true,
+    ...(failure?.reason ? { readFailedReason: failure.reason } : {}),
+    ...(failure?.readCause ? { readFailedCause: failure.readCause } : {}),
+  };
 }
 
 export interface ModelAccountUsage extends AccountUsage {

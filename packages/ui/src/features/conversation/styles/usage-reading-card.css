@@ -4,9 +4,14 @@
 
 .usage-reading-card :is(.usage-reading-unread, .usage-reading-same-account) {
   grid-column: 2 / -1;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
-.usage-reading-card .usage-reading-same-account {
-  white-space: normal;
+.usage-reading-left-out {
+  margin: var(--openbot-space-3) 0 0;
+  color: var(--openbot-text-muted);
+  font-size: var(--openbot-text-sm);
+  line-height: var(--openbot-leading-sm);
   overflow-wrap: anywhere;
 }

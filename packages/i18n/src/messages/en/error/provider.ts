@@ -25,6 +25,8 @@ export const messages = defineMessages("error.provider", {
   "error.provider.acpSettingsTimedOut": "{provider} did not answer in time. Try again in a moment.",
   "error.provider.acpPlanUsedUp":
     "{provider} says that your plan is used up. Choose another model, or upgrade your {provider} plan.",
+  "error.provider.acpPaymentNeeded":
+    "{provider} asks for a payment method to continue. Check the usage and payment settings of your {provider} account, or choose another model.",
   "error.provider.acpMcpNotLoaded":
     "{provider} did not load OpenBot's tools, so this agent cannot use them or reach its teammates. A {provider} team policy can block local MCP servers. Ask your team admin to allow them, then try again.",
   "error.provider.acpToolsNotLoaded":
@@ -275,6 +277,8 @@ export const messages = defineMessages("error.provider", {
     'The model provider "{provider}" refused the request. OpenCode has a key for this provider, so the cause can be your network: some providers block VPNs, proxies or some countries. Turn off the VPN or use a different network, then try again. If the error continues, the key can be incorrect: run `opencode auth login` in a terminal and enter the key again.',
   "error.provider.opencodeProviderKeyRefused":
     'The model provider "{provider}" refused the API key that OpenCode has for it. Run `opencode auth login` in a terminal and enter the correct key for this provider. Then try again.',
+  "error.provider.opencodeProviderRefusedReason":
+    'The model provider "{provider}" refused the request. Check your plan, balance and API key there, or choose another model. Reason:\n{detail}',
   "error.provider.opencodeFreeModelRefused":
     "OpenCode refused this free model. Some free models are not available in every country. Choose a different model with the Free label, or paste an OpenCode Go key in the OpenCode settings and choose an OpenCode Go model.",
   "error.provider.customEndpointKeyRefused":
@@ -287,6 +291,8 @@ export const messages = defineMessages("error.provider", {
     'The endpoint "{provider}" needs an API key. Add the key in Server settings → Providers, then try again.',
   "error.provider.customEndpointEffortRefused":
     'The endpoint "{provider}" refused the reasoning effort of this model. In Server settings → Providers, edit "{provider}". Under Efforts, keep only the efforts that this model accepts, or select No reasoning. Then try again.',
+  "error.provider.customEndpointThinkingLimit":
+    'This model needs an output limit above {tokens} tokens for its thinking. In Server settings → Providers, edit "{provider}" and set Context window and a larger Max output for this model. Or choose a lower effort or another model.',
   "error.provider.customEndpointEffortNeeded":
     'This model needs one of these reasoning efforts: {levels}. In Server settings → Providers, edit "{provider}". Under Efforts, select only these levels. Then try again.',
   "error.provider.customEndpointNotFound":
@@ -340,6 +346,8 @@ export const messages = defineMessages("error.provider", {
     "The model provider's plan accepts only {limit} tokens per minute. This message needs {requested} tokens, because it also contains the agent's instructions and tools. Waiting or a shorter message does not help. Choose another model, or a larger plan in the provider account.",
   "error.provider.opencodeFreeLimit":
     "The free OpenCode models reached their usage limit. All free models share this limit. To continue, paste an OpenCode Go key in the OpenCode settings, or choose a model from another provider.",
+  "error.provider.opencodeFreeLimitWithGo":
+    "The free OpenCode models reached their usage limit. All free models share this limit. Your workspace has OpenCode Go. To continue, choose an OpenCode Go model or a model from another provider.",
   "error.provider.opencodeFreeLimitResetMinutes": {
     one: "The free OpenCode models reached their usage limit. All free models share this limit, and it is not tied to an account. It resets in about {count} minute. To continue now, paste an OpenCode Go key in the OpenCode settings, or choose a model from another provider.",
     other:
@@ -360,6 +368,8 @@ export const messages = defineMessages("error.provider", {
     "The model's reply was cut off or was not valid. Send your message again, or choose another model.\n{detail}",
   "error.provider.opencodeOutputLimit":
     "The model's reply was longer than its output limit three times, so the turn stopped. Choose a lower effort or another model, then send your message again.",
+  "error.provider.opencodeThinkingLimit":
+    "This model needs an output limit above {tokens} tokens for its thinking. Choose a lower effort or another model, or set a larger output limit for this model in your OpenCode configuration. Then try again.",
   "error.provider.opencodeOutputLimitEndpoint":
     "The model's reply was longer than its output limit three times, so the turn stopped. In Settings, open Custom provider, click Edit on this endpoint, and set a larger Max output for this model. Or choose a lower effort or another model.",
   "error.provider.opencodeOutputLimitEndpointNoLowerEffort":
@@ -494,8 +504,6 @@ export const messages = defineMessages("error.provider", {
     "Gemini stopped because of an error. Send your message again. If it stops again, choose another model or provider.",
   "error.provider.antigravityConnectionLost":
     "Gemini lost the connection to its agent and stopped. Send a message to continue.",
-  "error.provider.grokServiceFailure":
-    "The Grok service is busy or has an error. Try again in a few minutes, or choose another model.",
   "error.provider.grokConnectionFailed":
     "Grok cannot connect to its service. Check your internet connection, then send the message again.",
   "error.provider.grokRefused":
@@ -620,6 +628,14 @@ export const messages = defineMessages("error.provider", {
     "Codex could not continue this chat, because a step in its saved history is not complete. Your next message goes to a new Codex session with the chat history. Try again.",
   "error.provider.codexRequestRefused":
     "{provider} refused the request for this chat and did not give the cause. This can occur in a long chat with many images. OpenBot started a new {provider} session with the chat history. Try again.",
+  "error.provider.codexSafetyBlockedAdvice":
+    "{provider} blocked this message because of its safety rules: {reason} Send your request again with different words. If {provider} keeps blocking your messages, start a new chat.",
+  "error.provider.codexSafetyBlockedThreadAdvice":
+    "{provider} blocked this message because of its safety rules: {reason} Send your request again with different words. If {provider} keeps blocking your messages, use the main chat or a new side thread.",
+  "error.provider.codexSafetyBlockedChannelAdvice":
+    "{provider} blocked this message because of its safety rules: {reason} Send your request again with different words. If {provider} keeps blocking your messages, start a new conversation in the channel settings.",
+  "error.provider.codexSafetyBlockedLinkedChatAdvice":
+    "{provider} blocked this message because of its safety rules: {reason} Send your request again with different words. If {provider} keeps blocking your messages, choose another provider for the agent.",
   "error.provider.codexSafetyBlocked":
     "{provider} blocked this message because of its safety rules: {reason} The agent does not see this message now, so it does not stop your next messages. Send your request again with different words.",
   "error.provider.codexSafetyBlockedKept":
@@ -740,6 +756,8 @@ export const messages = defineMessages("error.provider", {
     "The {provider} account of the saved API key has no balance. Add credit to the account, then try again.",
   "error.provider.keyProviderLowCredit":
     "The {provider} account of the saved API key does not have enough credit for a reply from this model. Add credit to the account, or select a different model, then try again.",
+  "error.provider.modelServiceFailure":
+    "The {provider} service is busy or has an error. Try again in a few minutes, or choose another model.",
   "error.provider.modelServiceRefused":
     "The model service refused the request. Select a different model, or check your access to this model at the service.",
   "error.provider.modelServiceRefusedReason":

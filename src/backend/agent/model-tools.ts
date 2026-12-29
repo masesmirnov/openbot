@@ -24,6 +24,7 @@ import {
 } from "@openbot/contracts/ipc";
 import { CLAUDE_API_KEY_ACCOUNT_ID } from "@openbot/contracts/team-protocol/claude-api-key-v1";
 import { matchingSourceKeys, sourceText } from "@openbot/i18n/source";
+import { Effect } from "effect";
 import type { AgentProvider } from "../agent-client";
 import { isEncodedModelOf } from "../encoded-model-id";
 import { workspaceOnlyUnavailable } from "../process-confinement";
@@ -63,7 +64,11 @@ interface ProviderModels {
   models: ToolModel[];
   omittedModels?: number;
   turnedOffModels?: TurnedOffModels;
-  accounts?: (Pick<ProviderAccountStatus, "id" | "label" | "state"> & { models?: ToolModel[] })[];
+  accountsNote?: string;
+  accounts?: (Pick<ProviderAccountStatus, "id" | "label" | "state"> & {
+    models?: ToolModel[];
+    modelsNotRead?: true;
+  })[];
   noMatchReason?: string;
 }
 
@@ -172,6 +177,9 @@ const SHORT_LIST_LENGTH = 8;
 const QUERY_RESULT_LIMIT = 20;
 const OPENROUTER_NO_MATCH_REASON =
   "OpenRouter lists only the models that are in Pi's model catalog and that the key's account on openrouter.ai allows. A model that is new on OpenRouter shows only after Pi adds it to its catalog, often after a few days; a change on openrouter.ai does not add it sooner. The privacy, provider and guardrail settings of the account on openrouter.ai can also hide a model; the user changes them on openrouter.ai. To use a missing model now, the user adds it with Add custom provider in the Providers settings, with the base URL https://openrouter.ai/api/v1, the OpenRouter key and the model ID.";
+
+const ACCOUNTS_NOTE =
+  "The provider's own list is the list of the default account. The models of another account are only the models that this list does not have. That account can also have models of the provider's own list, but this answer does not show which ones. modelsNotRead: OpenBot has no model list of the account yet.";
 
 export interface ListModelsRequest {
   provider?: AgentProvider | undefined;
@@ -376,6 +384,7 @@ export function listModelsPayload(
             : {}),
           ...(rows
             ? {
+                ...(rows.length > 1 ? { accountsNote: ACCOUNTS_NOTE } : {}),
                 accounts: rows.map((account) => {
                   const extra = (account.models ?? []).filter(
                     (model) => words.length === 0 || matchesQuery(model, words),
@@ -386,6 +395,9 @@ export function listModelsPayload(
                     state: account.state,
                     ...(account.usesApiKey ? { usesApiKey: true } : {}),
                     ...(extra.length > 0 ? { models: extra.map(toolModel) } : {}),
+                    ...(account.id !== DEFAULT_PROVIDER_ACCOUNT_ID && !account.models
+                      ? { modelsNotRead: true as const }
+                      : {}),
                   };
                 }),
               }
@@ -480,6 +492,31 @@ export function providerAccountIdForEmail(rows: readonly ProviderAccountStatus[]
     throw new Error("More than one account of this provider has this email. Ask the user which one to use.");
   }
   return match.id;
+}
+
+export function ownModelAfterUpdate(
+  target: AgentSummary,
+  runtime: Pick<UpdateAgentInput, "provider" | "model" | "reasoningEffort">,
+  providerAccountId?: string | null,
+): { own: AgentModelChoice; returnsToOwn: boolean } {
+  const provider = runtime.provider ?? target.provider;
+  const queued =
+    runtime.provider === undefined &&
+    runtime.model === undefined &&
+    runtime.reasoningEffort === undefined &&
+    providerAccountId === undefined
+      ? target.pendingRuntime
+      : undefined;
+  const after: AgentModelChoice = queued
+    ? { provider: queued.provider, model: queued.model, providerAccountId: queued.providerAccountId }
+    : {
+        provider,
+        model: runtime.model ?? target.model,
+        providerAccountId: requestedAccount(target, provider, providerAccountId),
+      };
+  const returnTo =
+    runtime.model === undefined && sameAgentModelChoice(after, target) ? target.usageLimitReturn : undefined;
+  return { own: returnTo ?? after, returnsToOwn: returnTo !== undefined };
 }
 
 export function requestedBackupModels(
@@ -584,6 +621,23 @@ function modelList(models: AgentModelOption[], provider?: AgentProvider, hiddenM
   ).join("; ");
 }
 
+export const recheckRequestedProviders = Effect.fn("ModelTools.recheckRequestedProviders")(function* (
+  requests: readonly ModelRequest[],
+  hooks: {
+    listModels(): AgentModelOption[];
+    recheckMissingProviders(providers?: readonly AgentProvider[]): Effect.Effect<void>;
+  },
+) {
+  const named = requests.filter(({ provider, model }) => provider !== undefined || model !== undefined);
+  if (named.length === 0) return;
+  const models = hooks.listModels();
+  const providers = named.map(
+    ({ provider, model }) => provider ?? models.find((candidate) => candidate.id === model)?.provider,
+  );
+  const known = providers.filter((provider) => provider !== undefined);
+  yield* hooks.recheckMissingProviders(known.length === providers.length ? [...new Set(known)] : undefined);
+});
+
 export function requestedToolModel(
   request: ModelRequest,
   models: AgentModelOption[],
@@ -667,7 +721,7 @@ export interface AccountModelLists {
   poolModel?(provider: AgentProvider, model: string): AgentModelOption | undefined;
 }
 
-export function requestedAccount(
+function requestedAccount(
   target: Pick<AgentSummary, "provider" | "providerAccountId">,
   provider: AgentProvider,
   providerAccountId: string | null | undefined,

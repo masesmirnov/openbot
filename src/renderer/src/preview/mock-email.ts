@@ -1183,6 +1183,7 @@ export function mockEmail(
       const [message] = matching(input.accountId, [input.ref]);
       return { messageId: message ? mockMessageId(message.threadId) : null };
     },
+    sentFrom: async () => ({ from: null }),
     locate: async (input) => {
       const group = messages.filter(
         (message) => message.accountId === input.accountId && mockMessageId(message.threadId) === input.messageId,

@@ -35,7 +35,31 @@ export const messages = {
     "Atlandı: son çalıştırma, OpenBot'u çalıştıran bilgisayarda boş kapasite bekliyor",
   "status.agent.routineSkippedRunWaitsProvider": "Atlandı: son çalıştırma, sağlayıcının başlamasını bekliyor",
   "status.agent.routineSkippedUsageLimit": "Atlandı: kullanım sınırına ulaşıldı",
+  "status.agent.routineSkippedTooLate": "Atlandı: bu çalıştırma başlayamadan bir sonraki zaman geldi",
   "status.agent.routineSkippedNotRunning": "Atlandı: OpenBot çalışmıyordu",
+  "status.agent.routineSkippedFailures":
+    "Atlandı: son çalıştırmalar başarısız oldu, bu yüzden OpenBot bu rutini daha seyrek çalıştırıyor",
+  "status.agent.routinePausedNotice":
+    "Çalıştırmaları sürekli başarısız olduğu için OpenBot “{name}” rutinini duraklattı.",
+  "status.agent.routinePausedAlert": "Çalıştırmaları sürekli başarısız olduğu için OpenBot bir rutini duraklattı.",
+  "status.agent.routinePausedHold": "Çalıştırmaları sürekli başarısız olduğu için OpenBot bu rutini duraklattı.",
+  "status.agent.routineSlowedHold":
+    "Son çalıştırmaları başarısız olduğu için OpenBot bu rutini daha seyrek çalıştırıyor.",
+  "status.agent.routineSlowedNext": "Sonraki çalıştırma: {time}.",
+  "status.agent.routineCauseSignIn": "Yapay zekâ sağlayıcısında yeniden oturum açmanız gerekiyor.",
+  "status.agent.routineCauseBilling": "Yapay zekâ sağlayıcısındaki hesapta kredi veya etkin bir plan yok.",
+  "status.agent.routineCauseModel": "Yapay zekâ modeli kullanılamıyor.",
+  "status.agent.routineCauseTemporary": "Yapay zekâ sağlayıcısı yanıt vermedi veya kullanım sınırına ulaşıldı.",
+  "status.agent.routineCauseReported": "Ajan, görevi tamamlayamadığını bildirdi.",
+  "status.agent.routineCauseOther": "Son hata, çalıştırma geçmişinde gösterilir.",
+  "status.agent.routineFixSignIn": "Oturum açın; OpenBot rutini yeniden başlatır.",
+  "status.agent.routineFixModel": "Başka bir sağlayıcı veya model seçin; OpenBot rutini yeniden başlatır.",
+  "status.agent.routineFixOpen": "Rutini açın, sorunu giderin ve rutini yeniden etkinleştirin.",
+  "status.agent.routineFixResume": "Sağlayıcı çalıştığında rutini yeniden etkinleştirin.",
+  "status.agent.routineActionSignIn": "Oturum aç",
+  "status.agent.routineActionModel": "Modeli değiştir",
+  "status.agent.routineActionOpen": "Rutini aç",
+  "status.agent.routineActionResume": "Yeniden etkinleştir",
   "status.agent.modelSwitchedForError": "Sağlayıcı hatası. {model} modeline geçildi.",
   "status.agent.modelSwitchedForErrorReason": "Sağlayıcı hatası nedeniyle {model} modeline geçildi: {reason}",
   "status.agent.modelSwitchCauseOutputLimit": "Modelin yanıtı üç kez çıktı sınırını aştı.",
@@ -43,6 +67,19 @@ export const messages = {
     "Bu sohbet modelin bağlam penceresini doldurdu, bu yüzden modelin yanıt verecek yeri kalmadı.",
   "status.agent.modelSwitchCauseStalled": "{provider} yanıt vermeyi bıraktı.",
   "status.agent.modelSwitchCauseConnectionLost": "{provider} bağlantısını kaybetti.",
+  "status.agent.modelSwitchCauseGeminiLimit":
+    "Bir hız sınırına veya planın kotasına ulaşıldığı için Gemini isteği reddetti.",
+  "status.agent.modelSwitchCauseGeminiKeyLimit":
+    "Kayıtlı Gemini API anahtarınız bir hız sınırına veya kotasına ulaştığı için Gemini isteği reddetti.",
+  "status.agent.modelSwitchCauseGeminiCapacity": "Google'ın önceki model için boş kapasitesi yoktu.",
+  "status.agent.modelSwitchCauseGeminiModelUnavailable": "Gemini önceki modeli kullanamadı.",
+  "status.agent.modelSwitchCauseGeminiServiceFailure": "Google'ın Gemini hizmeti isteği tamamlamadı.",
+  "status.agent.modelSwitchCauseGeminiSignInRefused": "Google bu istek için Gemini oturum açma bilgisini kabul etmedi.",
+  "status.agent.modelSwitchCauseGeminiKeyRefused": "Gemini kayıtlı API anahtarını reddetti.",
+  "status.agent.modelSwitchCauseGeminiVerification":
+    "Gemini'nin yanıt verebilmesi için Google'ın hesabınızı doğrulaması gerekiyor.",
+  "status.agent.modelSwitchCauseGeminiLocation":
+    "Google, bu ajanı çalıştıran bilgisayarın ağ konumundan Gemini'nin çalışmasına izin vermiyor.",
   "status.agent.modelSwitchedForNoAnswer": "{previous} turu yanıt vermeden bitirdi. {model} modeline geçildi.",
   "status.agent.modelSwitchedForSpentBalance":
     "{previous} için kredi kalmadı. {model} modeline geçildi. Yeniden kullanmak için kredi ekleyin ve sonra seçin.",
@@ -170,6 +207,8 @@ export const messages = {
   "status.agent.browserPaying": "Ödeme gönderiliyor…",
   "status.agent.browserReviewing": "Web sayfası inceleniyor…",
   "status.agent.sharedComputerWaiting": "{computer} bekleniyor. Orada bir istek görünürse işleme orada izin ver.",
+  "status.agent.nextStepWaiting": "Sonraki adımdan önce bekleniyor…",
+  "status.agent.thinkingAgain": "Üzerinde düşünülüyor…",
   "status.agent.memoriesSearching": "Belleklerinde arıyor…",
   "status.agent.chatsSearching": "Önceki sohbetlerinde arıyor…",
   "status.agent.memoriesSearched": {

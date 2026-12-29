@@ -26,9 +26,9 @@ const AGENT = "agent-1";
 const OTHER_AGENT = "agent-2";
 const WORKED_THEN_HELD = {
   steps: [{ press_key: {} }, { press_key: {} }],
-  script_calls: [
-    { op: "press_key", ok: true },
-    { op: "press_key", ok: false },
+  step_results: [
+    { tool: "press_key", ok: true },
+    { tool: "press_key", ok: false },
   ],
 };
 
@@ -41,7 +41,10 @@ const blocked = new Set();
 let heldAnswer = null;
 let desktopHeld = false;
 const HELD = "a previous call's input is still finishing: its call ended, but its worker still holds the desktop; retry once it has stopped";
+const refusesCapture = (args) => args.no_approval && process.env.CUA_DRIVER_ALLOW_CAPTURE_CONSENT_ALERT !== "1";
+const NO_APPROVAL = "direct_capture_consent_required: screen capture skipped.";
 const windowState = (args) => {
+  if (refusesCapture(args)) return { window_id: 7, screenshot_error: { code: "px_capture_unavailable", window_id: 7, reason: NO_APPROVAL } };
   if (args.shows_refusal) return { window_id: 7, tree_markdown: HELD };
   if (args.include_screenshot === false) return { window_id: 7 };
   if (args.other_error) return { window_id: 7, screenshot_error: { code: "px_capture_unavailable", window_id: 7, reason: args.other_error } };
@@ -61,6 +64,8 @@ const answerOf = (name, args) => {
   if (name === "unblock") blocked.delete(args.target);
   if (name === "get_window_state") return { content: text, structuredContent: windowState(args) };
   if (name === "run_steps") return { content: text, structuredContent: { observation: { state: windowState(args) } } };
+  if (name === "get_desktop_state" && refusesCapture(args))
+    return { content: [{ type: "text", text: "Desktop screenshot failed: " + NO_APPROVAL }], isError: true };
   if (name === "get_desktop_state" && blocked.has("desktop"))
     return {
       content: [{ type: "text", text: "Desktop screenshot failed: a timed-out ScreenCaptureKit worker is still blocked after 9000 ms" }],
@@ -85,21 +90,19 @@ const server = createServer((socket) => {
       const send = () => socket.write(JSON.stringify({ ok: true, result }) + "\\n");
       if (request.args?.hangs) desktopHeld = true;
       if (request.args?.half) socket.write('{"ok":true,');
-      if (request.args?.script_calls) {
-        const text = (call) => (call.ok ? "" : HELD);
-        const calls = request.args.script_calls.map((call) => ({ ...call, detail: text(call) }));
-        const steps = request.args.script_calls.map((call) => ({ tool: call.op, ok: call.ok, message: text(call) }));
-        const failed = request.name === "run_steps" && steps.some((step) => !step.ok);
+      if (request.args?.step_results) {
+        const steps = request.args.step_results.map((step) => ({ ...step, message: step.ok ? "" : HELD }));
+        const failed = steps.some((step) => !step.ok);
         const answer = {
           content: [{ type: "text", text: failed ? HELD : "ok" }],
-          structuredContent: request.name === "run_steps" ? { steps } : { calls },
+          structuredContent: { steps },
           isError: failed,
         };
         socket.write(JSON.stringify({ ok: true, result: answer }) + "\\n");
         continue;
       }
-      if (request.name === "run_script" && desktopHeld) {
-        socket.write(JSON.stringify({ ok: true, result: { content: [{ type: "text", text: "script timed out" }], isError: true } }) + "\\n");
+      if (request.name === "run_steps" && desktopHeld) {
+        socket.write(JSON.stringify({ ok: true, result: { content: [{ type: "text", text: "steps timed out" }], isError: true } }) + "\\n");
         continue;
       }
       if (request.name === "press_key" && desktopHeld) {
@@ -127,13 +130,14 @@ process.stdin.resume();
 interface DriverCallArguments {
   target?: string;
   other_error?: string;
+  no_approval?: boolean;
   include_screenshot?: boolean;
   hangs?: boolean;
   half?: boolean;
   refused?: boolean;
   shows_refusal?: boolean;
   takes_ms?: number;
-  script_calls?: { op: string; ok: boolean }[];
+  step_results?: { tool: string; ok: boolean }[];
   steps?: { press_key: Record<string, never> }[];
   text?: string;
 }
@@ -152,6 +156,9 @@ interface Rig {
   states: string[];
   skew: (ms: number) => void;
   permission: (answer: PermissionAnswer) => void;
+  permissionReads: () => number;
+  grantScreenRecording: (granted: boolean) => void;
+  quit: () => void;
   close: () => Promise<void>;
 }
 
@@ -220,6 +227,9 @@ async function openRig(socketCheckMs: number, platform: "linux" | "darwin" | "wi
   let spawns = 0;
   let unavailable = 0;
   let permission: PermissionAnswer = "answers";
+  let permissionReads = 0;
+  let screenRecording = true;
+  let quitting = false;
   const runtime = new CuaDriverRuntime({
     executable: fakeDriver,
     endpoint: { kind: "unix-socket", directory: socketFolder },
@@ -243,12 +253,13 @@ async function openRig(socketCheckMs: number, platform: "linux" | "darwin" | "wi
       return spawn(process.execPath, [fakeDriver, ...args], options);
     },
     readPermissions: async (config) => {
+      permissionReads += 1;
       if (permission === "times out") throw new Error("The operation was aborted due to timeout");
       if (permission === "refuses") throw new Error("connect ECONNREFUSED");
       await connects(socketOf(config));
       if (platform !== "darwin") return [];
       return [
-        { id: "screen-recording", granted: true },
+        { id: "screen-recording", granted: screenRecording },
         { id: "accessibility", granted: true },
       ];
     },
@@ -256,6 +267,7 @@ async function openRig(socketCheckMs: number, platform: "linux" | "darwin" | "wi
       clockReads += 1;
       return Date.now() + skew;
     },
+    quitting: () => quitting,
     socketCheckMs,
     onDiagnostic: (line) => diagnostics.push(line),
   });
@@ -281,6 +293,13 @@ async function openRig(socketCheckMs: number, platform: "linux" | "darwin" | "wi
     },
     permission: (answer) => {
       permission = answer;
+    },
+    permissionReads: () => permissionReads,
+    grantScreenRecording: (granted) => {
+      screenRecording = granted;
+    },
+    quit: () => {
+      quitting = true;
     },
     close: async () => {
       await Effect.runPromise(runtime.stop()).catch(() => undefined);
@@ -439,6 +458,14 @@ async function captureChecks(): Promise<Record<string, boolean>> {
     const block = (target: string) => callDriver(address, "block", { target });
     const shows = async (name: string, image: string) => (await callDriver(address, name)).includes(image);
 
+    const linuxDriver = socketOf(linux.runtime.mcpServerForProviders(AGENT));
+    for (const tool of ["get_desktop_state", "get_window_state"]) {
+      const refused = async (driver: string) =>
+        (await callDriver(driver, tool, { no_approval: true })).includes("direct_capture_consent_required");
+      assert(!(await refused(address)), `The Mac driver refused ${tool} with no macOS approval for CuaDriver.app.`);
+      assert(await refused(linuxDriver), "The Linux driver got the capture setting of macOS.");
+    }
+
     await callDriver(address, "get_window_state", { other_error: "ScreenCaptureKit capture timed out after 3000 ms" });
     await callDriver(address, "get_window_state", { other_error: "ScreenCaptureKit capture already in flight" });
     rig.skew(400_000);
@@ -520,6 +547,7 @@ async function captureChecks(): Promise<Record<string, boolean>> {
     await delay(CHECK_MS * 5);
     assert(linux.spawns() === 1, "The Linux driver restarted for a macOS capture error.");
     return {
+      macScreenshotsNeedNoApprovalForTheDriverApp: true,
       blockedCaptureRestartsIdleDriver: true,
       screenshotsWorkAfterCaptureRestart: true,
       otherCaptureErrorsDoNotRestart: true,
@@ -611,25 +639,31 @@ async function inputChecks(): Promise<Record<string, boolean>> {
     await restarted(2);
 
     rig.skew(600_000);
-    await callDriver(address, "run_script", { hangs: true });
+    await callDriver(address, "run_steps", { steps: [{ press_key: {} }], hangs: true });
     await callDriver(address, "press_key", { refused: true });
-    await callDriver(address, "run_script", { script_calls: [{ op: "press_key", ok: true }] });
+    await callDriver(address, "run_steps", {
+      steps: [{ press_key: {} }],
+      step_results: [{ tool: "press_key", ok: true }],
+    });
     rig.skew(31_000);
     await callDriver(address, "press_key", { refused: true });
     await delay(CHECK_MS * 5);
-    assert(rig.spawns() === 3, "The driver restarted although the input of a script worked.");
-    for (const tool of ["run_script", "run_steps"]) {
+    assert(rig.spawns() === 3, "The driver restarted although the input of a step worked.");
+    for (let round = 0; round < 2; round += 1) {
       rig.skew(31_000);
-      await callDriver(address, tool, { ...WORKED_THEN_HELD });
+      await callDriver(address, "run_steps", { ...WORKED_THEN_HELD });
     }
     await delay(CHECK_MS * 5);
     assert(rig.spawns() === 3, "The driver restarted although an input worked before the refusal.");
     rig.skew(20_000);
-    await callDriver(address, "run_script", { script_calls: [{ op: "get_window_state", ok: true }] });
+    await callDriver(address, "run_steps", { step_results: [{ tool: "get_window_state", ok: true }] });
     rig.skew(11_000);
-    await callDriver(address, "run_script", { script_calls: [{ op: "press_key", ok: false }] });
+    await callDriver(address, "run_steps", {
+      steps: [{ press_key: {} }],
+      step_results: [{ tool: "press_key", ok: false }],
+    });
     await restarted(3);
-    assert((await callDriver(address, "press_key")).includes("pid "), "Input did not work after a stuck script.");
+    assert((await callDriver(address, "press_key")).includes("pid "), "Input did not work after stuck steps.");
 
     const linuxAddress = socketOf(linux.runtime.mcpServerForProviders(AGENT));
     const linuxStuck = callDriver(linuxAddress, "press_key", { hangs: true }).catch(() => "closed");
@@ -645,13 +679,82 @@ async function inputChecks(): Promise<Record<string, boolean>> {
       clickBehindACallThatWaitsForTheUserKeepsItsAnswer: true,
       clickBehindTheTextOfAnotherAgentKeepsItsAnswer: true,
       oneRefusalDoesNotRestartDriver: true,
-      refusedInputAfterAStuckScriptRestartsDriver: true,
-      aScriptCountsByItsOwnInputCalls: true,
+      refusedInputAfterStuckStepsRestartsDriver: true,
+      stepsCountByTheirOwnInput: true,
       inputThatWorkedBeforeARefusalResetsTheCount: true,
       inputRestartIsWindowsOnly: true,
     };
   } finally {
     await Promise.all([rig.close(), linux.close()]);
+  }
+}
+
+async function openRigWithMissingPermission(): Promise<Rig> {
+  const rig = await openRig(3_600_000, "darwin");
+  rig.grantScreenRecording(false);
+  const state = await Effect.runPromise(rig.runtime.state());
+  assert(state.status === "permissions-required", `A missing permission gave ${state.status}.`);
+  assert(!rig.runtime.running(), "The driver kept running without its permission.");
+  return rig;
+}
+
+async function permissionChecks(): Promise<Record<string, boolean>> {
+  const rigs = await Promise.all([1, 2, 3, 4, 5].map(openRigWithMissingPermission));
+  const [granted, quick, denied, failing, quitting] = rigs;
+  assert(granted && quick && denied && failing && quitting);
+  const statusOf = (rig: Rig): string => rig.runtime.lastState.status;
+  const focus = (rig: Rig) => Effect.runPromise(rig.runtime.recheckMissingPermissions());
+  const readsDuring = async (rig: Rig, run: () => Promise<unknown>) => {
+    const before = rig.permissionReads();
+    await run();
+    return rig.permissionReads() - before;
+  };
+  try {
+    granted.grantScreenRecording(true);
+    assert.deepEqual(granted.runtime.missingPermissions(), ["screen-recording"]);
+    const burst = await readsDuring(granted, () => Promise.all([1, 2, 3, 4, 5].map(() => focus(granted))));
+    assert(burst === 1, `Five focus events read the permissions ${burst} times.`);
+    assert(statusOf(granted) === "ready", "A focus after the grant did not make Computer Use ready.");
+    assert.deepEqual(granted.runtime.missingPermissions(), []);
+    await callPid(socketOf(granted.runtime.mcpServerForProviders(AGENT)));
+    assert((await readsDuring(granted, () => focus(granted))) === 0, "A focus while ready read the permissions.");
+
+    quitting.grantScreenRecording(true);
+    quitting.quit();
+    assert((await readsDuring(quitting, () => focus(quitting))) === 0, "A focus while quitting read the permissions.");
+
+    await Promise.all([
+      (async () => {
+        await focus(quick);
+        assert(statusOf(quick) === "permissions-required", "A focus without the grant changed the state.");
+        quick.grantScreenRecording(true);
+        assert((await readsDuring(quick, () => focus(quick))) === 1, "A quick return did not get its own check.");
+        assert(statusOf(quick) === "ready", "A grant just after a focus check was lost.");
+      })(),
+      (async () => {
+        await focus(denied);
+        const reads = await readsDuring(denied, () => Promise.all([focus(denied), focus(denied)]));
+        assert(reads === 1, `Two focus events in the pause read the permissions ${reads} times.`);
+      })(),
+      (async () => {
+        failing.grantScreenRecording(true);
+        failing.permission("times out");
+        await focus(failing);
+        assert(statusOf(failing) === "error", "A failed focus check did not show an error.");
+        failing.permission("answers");
+        await waitFor("the failed check to recover", () => statusOf(failing) === "ready");
+      })(),
+    ]);
+    return {
+      focusAfterGrantMakesReady: true,
+      focusBurstReadsPermissionsOnce: true,
+      focusWhileReadyOrQuittingReadsNothing: true,
+      quickReturnAfterGrantIsNotLost: true,
+      focusEventsInThePauseShareOneCheck: true,
+      failedFocusCheckRecovers: true,
+    };
+  } finally {
+    await Promise.all(rigs.map((rig) => rig.close()));
   }
 }
 
@@ -674,7 +777,11 @@ async function openAgentSession(): Promise<Record<string, boolean | string>> {
   });
   const client = new Client({ name: "computer-use-lost-socket-e2e", version: "1" }, { capabilities: {} });
   const screenSize = async () => {
-    const result = await client.callTool({ name: "get_screen_size", arguments: {} }, undefined, { timeout: 10_000 });
+    const result = await client.callTool(
+      { name: "get_desktop_state", arguments: { metadata_only: "display" } },
+      undefined,
+      { timeout: 10_000 },
+    );
     return result.isError !== true;
   };
   try {
@@ -713,14 +820,15 @@ async function main(): Promise<void> {
     return;
   }
   mkdirSync(OUT, { recursive: true });
-  const [settings, background, capture, input, session] = await Promise.all([
+  const [settings, background, capture, input, permissions, session] = await Promise.all([
     settingsChecks(),
     backgroundChecks(),
     captureChecks(),
     inputChecks(),
+    permissionChecks(),
     openAgentSession(),
   ]);
-  const report = `${JSON.stringify({ ok: true, checks: { ...settings, ...background, ...capture, ...input, ...session } }, null, 2)}\n`;
+  const report = `${JSON.stringify({ ok: true, checks: { ...settings, ...background, ...capture, ...input, ...permissions, ...session } }, null, 2)}\n`;
   writeFileSync(join(OUT, "report.json"), report);
   process.stdout.write(report);
 }

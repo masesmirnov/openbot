@@ -66,18 +66,28 @@ function localizedCoordinatorEntry(entry: ChannelMessage, localize: (text: strin
   return text === entry.message.text ? entry : { ...entry, message: { ...entry.message, text } };
 }
 
+export function channelEntryMessage(entry: ChannelMessage, localize: (text: string) => string): AgentMessage {
+  return channelConversationMessage(localizedCoordinatorEntry(entry, localize));
+}
+
 export function channelConversationRows(
-  sourceEntries: readonly ChannelMessage[],
+  entries: readonly ChannelMessage[],
   tasks: readonly ChannelTask[],
   localize: (text: string) => string,
+  convertEntry: (entry: ChannelMessage, index: number) => AgentMessage = (entry) =>
+    channelEntryMessage(entry, localize),
 ): AgentMessage[] {
-  const entries = sourceEntries.map((entry) => localizedCoordinatorEntry(entry, localize));
   const rows = toAgentMessages(
     entries.map((entry) => ({ ...entry.message, id: entry.id })),
     undefined,
     (message, index) => {
       const entry = entries[index];
-      return entry ? channelRoutineRow(channelConversationMessage(entry), entry, tasks) : toAgentMessage(message);
+      if (!entry) return toAgentMessage(message);
+      return channelRoutineRow(convertEntry(entry, index), entry, tasks);
+    },
+    (message, index) => {
+      const entry = entries[index];
+      return entry ? convertEntry(entry, index) : toAgentMessage(message);
     },
   );
   const turnAuthors = new Map<string, string>();
@@ -200,6 +210,7 @@ export function stoppedChannelTasks(page: ChannelPage): ChannelTask[] {
 }
 
 export function channelWaitMessageId(page: ChannelPage, wait: ChannelTaskWait): string | null {
+  if (wait.reason === "service-silent") return null;
   const messageId = page.tasks.find((task) => task.id === wait.taskId)?.requestMessageId;
   return messageId && page.messages.some((entry) => entry.id === messageId) ? messageId : null;
 }

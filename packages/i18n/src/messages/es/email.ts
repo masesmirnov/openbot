@@ -72,6 +72,10 @@ export const messages = {
   "email.filter.remove": "Quitar el filtro {name}",
   "email.filter.fromName": "De {name}",
   "email.filter.showAnyone": "Mostrar correo de cualquiera",
+  "email.filter.anyTag": "Cualquiera",
+  "email.sort.label": "Ordenar por",
+  "email.sort.date": "Fecha",
+  "email.sort.tags": "Etiquetas",
 
   "email.senders.label": "Remitentes que van a {folder}",
   "email.senders.add": "Añadir remitentes",
@@ -103,6 +107,8 @@ export const messages = {
   "email.thread.attachments": "Adjuntos",
   "email.attachment.save": "Guardar {name}",
   "email.thread.truncated": "Este mensaje es demasiado largo para mostrarlo completo.",
+  "email.thread.draftNotEditable":
+    "No puedes cambiar este borrador aquí porque tiene formato o archivos adjuntos, o es demasiado largo. Cámbialo en la app de correo donde lo escribiste.",
   "email.thread.content": "Contenido del mensaje",
   "email.thread.showPictures": "Mostrar imágenes",
   "email.thread.loading": "Cargando la conversación",
@@ -219,6 +225,9 @@ export const messages = {
   "email.compose.send": "Enviar",
   "email.compose.sent": "Enviado",
   "email.compose.saveFailed": "Borrador no guardado",
+  "email.compose.senderReplaced": "Enviado desde {address}",
+  "email.compose.senderReplacedHint":
+    "Gmail no usó {alias}. En Gmail, comprueba que esté añadida y verificada en Configuración > Cuentas > Enviar como.",
   "email.compose.failed": "No se pudo enviar el correo.",
   "email.compose.tooManyRecipients": "Usa {limit} direcciones como máximo en Para, Cc y Cco.",
   "email.compose.invalidRecipients": "Corrige las direcciones en rojo.",

@@ -222,7 +222,7 @@ async function checkProblems(page: Page) {
   await page.setViewportSize({ width: 1140, height: 760 });
   await button(t("app.gameStudio.issue")).click();
   const log = studio.getByRole("log");
-  await log.getByText(t("app.gameStudio.changeBrokenPrompt"), { exact: true }).waitFor();
+  await log.getByText(t("app.gameStudio.issue"), { exact: true }).waitFor();
   await log.locator(".studio-message").nth(2).waitFor();
   await tools({});
   await player.getByText(t("app.gameStudio.changeBroken"), { exact: true }).waitFor({ state: "detached" });
@@ -329,6 +329,19 @@ async function checkProblems(page: Page) {
   await bar.click();
   await bar.waitFor({ state: "detached" });
   assert.ok(await cardHeader.evaluate((element) => element === document.activeElement));
+  await page.goto(`${storybook}/iframe.html?id=features-app-studio--helpers-in-two-turns&viewMode=story`);
+  await row("Rocket Timer").locator(".studio-row-open").click();
+  const headers = subagents.locator(".subagents-group-header");
+  await headers.nth(1).waitFor();
+  await log.evaluate((element) => element.scrollTo({ top: element.scrollHeight }));
+  await bar.getByText(t("chat.subagents.running", { count: 4 }), { exact: true }).waitFor();
+  for (const card of [1, 0]) {
+    await bar.click();
+    await headers.nth(card).and(page.locator(":focus")).waitFor();
+    const [header, cover] = await Promise.all([headers.nth(card).boundingBox(), bar.boundingBox()]);
+    assert.ok(header && cover && header.y >= cover.y + cover.height, "The bar must not cover the card that it opens.");
+  }
+  report.checks.push("The bar counts the subagents of two turns, and each click goes to a card that is out of view.");
   await page.goto(`${storybook}/iframe.html?id=features-app-studio--helpers-finished&viewMode=story`);
   await row("Rocket Timer").locator(".studio-row-open").click();
   await cardHeader.waitFor();
@@ -602,9 +615,21 @@ async function checkShare(page: Page) {
   await page.screenshot({ path: resolve(out, "share-making.png") });
   await answer({ kind: "refused", problem: "limit" });
   await dialog.getByText(t("app.gameStudio.shareLimit"), { exact: true }).waitFor();
+  assert.equal(await calls(3), "status");
+  await answer(shared(30));
+  assert.equal(await calls(4), "status");
+  await answer({ kind: "private" });
+  const sharedOther = dialog.getByRole("listitem");
+  await sharedOther.waitFor();
+  const otherName = await sharedOther.locator("span").first().innerText();
   await page.screenshot({ path: resolve(out, "share-limit.png") });
-  await button(t("app.gameStudio.shareMake")).click();
-  assert.equal(await calls(3), "share");
+  await sharedOther.getByRole("button", { name: t("app.gameStudio.shareStop"), exact: true }).click();
+  await dialog.getByText(t("app.gameStudio.shareStopTitle", { name: otherName }), { exact: true }).waitFor();
+  assert.equal(await page.evaluate(() => window.shareCalls.length), 4);
+  await button(t("app.gameStudio.shareStop")).click();
+  assert.equal(await calls(5), "stop");
+  await answer({ kind: "private" });
+  assert.equal(await calls(6), "share");
   await dialog.getByText(t("app.gameStudio.shareLimit"), { exact: true }).waitFor({ state: "detached" });
   await answer(shared(30));
   await link.waitFor();
@@ -614,11 +639,11 @@ async function checkShare(page: Page) {
   await button(t("common.done")).click();
   await dialog.waitFor({ state: "detached" });
   report.checks.push(
-    "A game gets a link that can be copied. A refused link says why in plain words and can be retried.",
+    "A game gets a link that can be copied. At the limit, the person stops another shared app and the link is made.",
   );
 
   await open();
-  assert.equal(await calls(4), "status");
+  assert.equal(await calls(7), "status");
   await answer(shared(20, false));
   await dialog.getByText(t("app.gameStudio.shareOld"), { exact: true }).waitFor();
   await page.setViewportSize({ width: 380, height: 620 });
@@ -626,16 +651,19 @@ async function checkShare(page: Page) {
   await page.screenshot({ path: resolve(out, "share-old-narrow.png") });
   await page.setViewportSize({ width: 1140, height: 760 });
   await button(t("app.gameStudio.shareUpdate")).click();
-  assert.equal(await calls(5), "share");
+  assert.equal(await calls(8), "share");
   await answer(shared(3));
   await button(t("app.gameStudio.shareUpdate")).waitFor();
   assert.equal(await dialog.getByText(t("app.gameStudio.shareOld"), { exact: true }).count(), 0);
   await page.screenshot({ path: resolve(out, "share-ending.png") });
   await button(t("app.gameStudio.shareUpdate")).click();
-  assert.equal(await calls(6), "share");
+  assert.equal(await calls(9), "share");
   await answer(shared(30));
   await button(t("app.gameStudio.shareStop")).click();
-  assert.equal(await calls(7), "stop");
+  await dialog.getByText(t("app.gameStudio.shareStopTitle", { name: rocket }), { exact: true }).waitFor();
+  assert.equal(await page.evaluate(() => window.shareCalls.length), 9);
+  await button(t("app.gameStudio.shareStop")).click();
+  assert.equal(await calls(10), "stop");
   await answer({ kind: "private" });
   await button(t("app.gameStudio.shareMake")).waitFor();
   assert.equal(await link.count(), 0);
@@ -1057,7 +1085,7 @@ async function checkStudio(page: Page, story: (typeof stories)[number]) {
   await page.screenshot({ path: resolve(out, "failed.png") });
   await gameFile.evaluate((change) => change("good"));
   await button(t("app.gameStudio.issue")).click();
-  await log.getByText(t("app.gameStudio.issuePrompt"), { exact: true }).waitFor();
+  await log.getByText(t("app.gameStudio.issue"), { exact: true }).waitFor();
   await log.locator(".studio-message").nth(3).waitFor();
   await score.waitFor();
   assert.equal(await button(t("app.gameStudio.issue")).count(), 0);

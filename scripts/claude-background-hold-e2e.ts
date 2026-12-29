@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { mkdirSync, renameSync, writeFileSync } from "node:fs";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { AGENT_PROVIDERS, type AgentEvent, defaultProviderModel } from "@openbot/contracts/ipc";
 import { sourceText } from "@openbot/i18n/source";
 import { teeLogLines } from "@openbot/logging";
@@ -33,6 +33,7 @@ mkdirSync(home, { recursive: true });
 
 const { AgentService } = await import("../src/backend/agent-service");
 const { AgentStore } = await import("../src/backend/agent-store");
+const { PROVIDER_BACKGROUND_WORK_WAIT_MS } = await import("../src/backend/agent/provider-runtime");
 const { ClaudeAgentClient } = await import("../src/backend/claude-client");
 const { runCauseEffect } = await import("../src/backend/effect-boundary");
 const { MailboxStore } = await import("../src/backend/mailbox-store");
@@ -43,9 +44,10 @@ const { RoutineFlowStore } = await import("../src/backend/routine-flows/routine-
 const { routineFlowRoutines } = await import("../src/backend/routine-flows/routine-flow-routines");
 const { OpenBotDatabase } = await import("../src/backend/openbot-database");
 
-const STAND_IN_CLAUDE = claudeProgram({
-  version: "2.1.302",
-  body: `const resume = option("--resume");
+const standInClaude = (version: string) =>
+  claudeProgram({
+    version,
+    body: `const resume = option("--resume");
 const sessionId = resume ?? option("--session-id") ?? randomUUID();
 const log = (entry) => fs.appendFileSync(${JSON.stringify(processLog)}, JSON.stringify({ pid: process.pid, ...entry }) + "\\n");
 log({ event: "start", resume, sessionId });
@@ -80,6 +82,7 @@ const work = (background) => {
 const trigger = (name) => fs.existsSync(${JSON.stringify(root)} + "/" + name + "-" + process.pid);
 let taskEnded = false;
 let answered = false;
+let began = false;
 setInterval(() => {
   if (!taskEnded && trigger("finish")) {
     taskEnded = true;
@@ -87,6 +90,10 @@ setInterval(() => {
       summary: "Done.", output_file: "", session_id: sessionId, uuid: randomUUID() });
     write({ type: "system", subtype: "background_tasks_changed", tasks: [], session_id: sessionId, uuid: randomUUID() });
     log({ event: "task-ended" });
+  }
+  if (taskEnded && !began && trigger("begin")) {
+    began = true;
+    answer("Reading the result.");
   }
   if (taskEnded && !answered && trigger("answer")) {
     answered = true;
@@ -112,14 +119,15 @@ const turn = (message) => {
     result(text);
   } else work(!line.includes("without background work"));
 };`,
-  onEnd: 'exit("stdin");',
-});
+    onEnd: 'exit("stdin");',
+  });
 
 let quietForMs: number | null = null;
 let quietReleases = 0;
 let wakesLostWork = false;
 
 class BackgroundHoldStandIn extends ClaudeStandIn {
+  runsBackgroundWork = () => this.real.runsBackgroundWork();
   turnsWithOpenWork = () => this.real.turnsWithOpenWork();
   skipLostWorkWake = (threadId: string) => this.real.skipLostWorkWake(threadId);
   wakeAfterLostWork = (threadId: string) => (wakesLostWork ? this.real.wakeAfterLostWork(threadId) : Effect.void);
@@ -200,7 +208,7 @@ function step(name: string, check: () => void): void {
   entry.passed = true;
 }
 
-await writeFile(claudeExecutable, STAND_IN_CLAUDE, { mode: 0o755 });
+await writeFile(claudeExecutable, standInClaude("2.1.302"), { mode: 0o755 });
 const database = new OpenBotDatabase(userData);
 const store = new AgentStore(userData, home, database);
 const mailbox = new MailboxStore(userData, store.sharedRoot, store.database);
@@ -691,6 +699,77 @@ try {
       !threadPrompt.line.includes(`bg-${threadOwner.pid}`),
       "The main chat's work is not in the thread's note.",
     );
+  });
+
+  await runCauseEffect(agents.restartProvider("claude"));
+  const updateClaude = async (version: string, beforeInstallEnds: () => Promise<void>, onWait: () => void) => {
+    const executable = join(root, "managed", version, "claude");
+    mkdirSync(dirname(executable), { recursive: true });
+    await writeFile(executable, standInClaude(version), { mode: 0o755 });
+    const install = () => Effect.promise(() => beforeInstallEnds().then(() => executable));
+    return runCauseEffect(agents.updateProviderCli("claude", install, new AbortController().signal, onWait));
+  };
+  const endBackgroundTask = async (pid: number) => {
+    writeFileSync(join(root, `finish-${pid}`), "");
+    await waitFor("the background task to end", () =>
+      entries().some((entry) => entry.pid === pid && entry.event === "task-ended"),
+    );
+  };
+
+  const updateWaiter = await startWorker("Reports after its work");
+  await endBackgroundTask(updateWaiter.pid);
+  delete process.env.OPENBOT_CLAUDE_PATH;
+  let updateStep: "started" | "waits" | "installs" = "started";
+  const waitingUpdate = updateClaude(
+    "2.1.303",
+    async () => {
+      updateStep = "installs";
+    },
+    () => {
+      updateStep = "waits";
+    },
+  );
+  await waitFor("the update to wait or install", () => updateStep !== "started");
+  step("a Claude update waits for the agent's own turn after its background work (#22005)", () => {
+    assert.equal(updateStep, "waits", "The update must not replace Claude before the agent's own turn.");
+  });
+  writeFileSync(join(root, `answer-${updateWaiter.pid}`), "The report after the work.");
+  await waitingUpdate;
+  const reported = JSON.stringify((await runCauseEffect(agents.readConversation(updateWaiter.agentId))).messages);
+  const afterUpdate = await nextPrompt(updateWaiter.agentId);
+  step("the own answer shows and the update then installs", () => {
+    assert.equal(updateStep, "installs");
+    assert.ok(reported.includes("The report after the work."), reported);
+    assert.ok(!afterUpdate.line.includes(LOST_WORK), "No work was lost, so the agent gets no note.");
+  });
+
+  const cutWorker = await startWorker("Cut by an update");
+  const realNow = Date.now;
+  const startsBeforeCut = starts().length;
+  await updateClaude(
+    "2.1.304",
+    async () => {
+      Date.now = realNow;
+      await endBackgroundTask(cutWorker.pid);
+      writeFileSync(join(root, `begin-${cutWorker.pid}`), "");
+      await waitFor("the own turn to start", async () =>
+        Boolean((await runCauseEffect(agents.readConversation(cutWorker.agentId))).activeTurnId),
+      );
+    },
+    () => {
+      Date.now = () => realNow() + PROVIDER_BACKGROUND_WORK_WAIT_MS;
+    },
+  );
+  await waitFor("the old process to close", () => !live().includes(cutWorker.pid));
+  const startsAfterCut = starts().length;
+  const toldAfterCut = await nextPrompt(cutWorker.agentId);
+  const laterPrompt = await nextPrompt(cutWorker.agentId);
+  step("an own turn that an update cuts after the longest wait is in the next message once (#22005)", () => {
+    assert.equal(startsAfterCut, startsBeforeCut, "The update starts no turn.");
+    assert.equal(toldAfterCut.resume, cutWorker.sessionId, "The next message resumes the same session.");
+    assert.ok(toldAfterCut.line.includes("OpenBot stopped or restarted Claude Code"), toldAfterCut.line);
+    assert.ok(toldAfterCut.line.includes(`bg-${cutWorker.pid}`), "The note must name the command.");
+    assert.ok(!laterPrompt.line.includes(LOST_WORK), "The note comes only once.");
   });
 
   await sample("critical");

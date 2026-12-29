@@ -14,6 +14,7 @@ import {
   type ServerSummary,
   type WorkspaceDirectory,
 } from "@openbot/contracts/ipc";
+import type { StudioAnswer } from "@openbot/contracts/studio-apps";
 import {
   AGENT_FIRST_REQUEST_CAPABILITY,
   TEAM_AGENT_CREATE_MODEL_CAPABILITY,
@@ -115,6 +116,38 @@ function serveStarters({ agent }: ReturnType<typeof createMockOpenBot>["api"]) {
   };
   agent.previewWorkspaceFile = async (input, serverId) =>
     opened.get(input.agentId)?.file ?? previewWorkspaceFile(input, serverId);
+}
+
+const SURVEY_ANSWERS = [
+  { name: "Grandma", trip: "Lake", days: "4", idea: "I bring the cake." },
+  { name: "Tom", trip: "Mountains", days: "5", idea: "Can the dog come too?" },
+  { name: "Ola", trip: "Lake", days: "3", idea: "" },
+];
+
+function surveyAnswers(): StudioAnswer[] {
+  return SURVEY_ANSWERS.map((fields, index) => ({
+    id: `answer-${index}`,
+    at: Date.now() - index * 3_600_000,
+    form: "main",
+    test: false,
+    fields,
+  }));
+}
+
+function createSurveyMock(options?: MockOpenBotOptions) {
+  const mock = createStudioMock(options);
+  const { gameStudio } = mock.api;
+  const { app } = gameStudio;
+  let answers = surveyAnswers();
+  gameStudio.app = async (input, serverId) => {
+    if (input.agentId === rocketId && input.kind === "answers")
+      return { kind: "answers", answers, next: null, total: answers.length, stale: false };
+    if (input.agentId === rocketId && input.kind === "overview")
+      return { kind: "overview", answers: answers.length, canChange: true };
+    if (input.agentId === rocketId && input.kind === "clear-answers") answers = [];
+    return app(input, serverId);
+  };
+  return mock;
 }
 
 function createStudioMock(options?: MockOpenBotOptions) {
@@ -226,7 +259,7 @@ function savedProjects(): MockOpenBotOptions {
   };
 }
 
-function GameStudioInApp(props: { options?: MockOpenBotOptions }) {
+function GameStudioInApp(props: { options?: MockOpenBotOptions; createMock?: typeof createStudioMock }) {
   skipStartupSplash();
   const { name, more } = untrack(() => {
     const { t } = currentText();
@@ -260,7 +293,7 @@ function GameStudioInApp(props: { options?: MockOpenBotOptions }) {
   return (
     <OpenBotPlayground
       options={props.options}
-      dependencies={{ createMock: createStudioMock, renderApp: () => <App /> }}
+      dependencies={{ createMock: props.createMock ?? createStudioMock, renderApp: () => <App /> }}
     />
   );
 }
@@ -292,7 +325,7 @@ const HELPER_UPDATES = [
   "I will check the timer on a small screen before I finish.",
 ];
 
-function projectWithHelpers(finished = false): MockOpenBotOptions {
+function projectWithHelpers(finished = false, earlierTurn = false): MockOpenBotOptions {
   const options = savedProjects();
   const snapshot = requireFixture(options.snapshots?.[rocketId], "Rocket snapshot");
   const turnId = "rocket-turn";
@@ -323,6 +356,33 @@ function projectWithHelpers(finished = false): MockOpenBotOptions {
     ),
     helper("sounds", "Making the sounds", "failed", "The sound file did not load."),
   ];
+  const card = (cardTurnId: string, rows: ConversationSubagent[]) => ({
+    id: `${cardTurnId}:subagents`,
+    turnId: cardTurnId,
+    author: "assistant" as const,
+    source: "assistant" as const,
+    itemType: CONVERSATION_SUBAGENTS_ITEM_TYPE,
+    text: conversationSubagentsText(rows),
+    subagents: rows,
+    createdAt: startedAt,
+    status: "completed" as const,
+  });
+  const updates = (updatesTurnId: string) =>
+    HELPER_UPDATES.map((text, index) => ({
+      id: `${updatesTurnId}:update-${index}`,
+      turnId: updatesTurnId,
+      author: "assistant" as const,
+      source: "assistant" as const,
+      text,
+      createdAt: startedAt,
+      status: "completed" as const,
+    }));
+  const earlier = earlierTurn
+    ? [
+        card("rocket-first-turn", [helper("planets", "Drawing the planets", "running", "Editing planets.svg")]),
+        ...updates("rocket-first-turn"),
+      ]
+    : [];
   return {
     ...options,
     runtimeSnapshot: {
@@ -343,26 +403,9 @@ function projectWithHelpers(finished = false): MockOpenBotOptions {
         activeTurnId: finished ? null : turnId,
         messages: [
           ...snapshot.messages.filter((message) => message.author === "user"),
-          {
-            id: `${turnId}:subagents`,
-            turnId,
-            author: "assistant",
-            source: "assistant",
-            itemType: CONVERSATION_SUBAGENTS_ITEM_TYPE,
-            text: conversationSubagentsText(subagents),
-            subagents,
-            createdAt: startedAt,
-            status: "completed",
-          },
-          ...HELPER_UPDATES.map((text, index) => ({
-            id: `${turnId}:update-${index}`,
-            turnId,
-            author: "assistant" as const,
-            source: "assistant" as const,
-            text,
-            createdAt: startedAt,
-            status: "completed" as const,
-          })),
+          ...earlier,
+          card(turnId, subagents),
+          ...updates(turnId),
         ],
       },
     },
@@ -372,6 +415,16 @@ function projectWithHelpers(finished = false): MockOpenBotOptions {
 export const HelpersAtWork: Story = {
   name: "Helpers at work",
   render: () => <GameStudioInApp options={untrack(projectWithHelpers)} />,
+};
+
+export const SurveyAnswers: Story = {
+  name: "Survey answers",
+  render: () => <GameStudioInApp options={untrack(savedProjects)} createMock={createSurveyMock} />,
+};
+
+export const HelpersInTwoTurns: Story = {
+  name: "Helpers in two turns",
+  render: () => <GameStudioInApp options={untrack(() => projectWithHelpers(false, true))} />,
 };
 
 export const HelpersFinished: Story = {

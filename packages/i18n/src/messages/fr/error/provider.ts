@@ -27,6 +27,8 @@ export const messages = {
   "error.provider.acpSettingsTimedOut": "{provider} n’a pas répondu à temps. Réessayez dans un instant.",
   "error.provider.acpPlanUsedUp":
     "{provider} indique que votre forfait est épuisé. Choisissez un autre modèle ou passez à un forfait {provider} supérieur.",
+  "error.provider.acpPaymentNeeded":
+    "{provider} demande un moyen de paiement pour continuer. Vérifiez l’utilisation et les paramètres de paiement de votre compte {provider}, ou choisissez un autre modèle.",
   "error.provider.acpMcpNotLoaded":
     "{provider} n’a pas chargé les outils d’OpenBot : cet agent ne peut donc ni les utiliser ni joindre ses coéquipiers. Une règle d’équipe {provider} peut bloquer les serveurs MCP locaux. Demandez à l’administrateur de votre équipe de les autoriser, puis réessayez.",
   "error.provider.acpToolsNotLoaded":
@@ -302,6 +304,8 @@ export const messages = {
     "Le fournisseur du modèle « {provider} » a refusé la requête. OpenCode a une clé pour ce fournisseur, la cause peut donc être votre réseau : certains fournisseurs bloquent les VPN, les proxys ou certains pays. Désactivez le VPN ou utilisez un autre réseau, puis réessayez. Si l’erreur continue, la clé est peut-être incorrecte : exécutez `opencode auth login` dans un terminal et saisissez à nouveau la clé.",
   "error.provider.opencodeProviderKeyRefused":
     "Le fournisseur du modèle « {provider} » a refusé la clé d’API qu’OpenCode a pour lui. Exécutez `opencode auth login` dans un terminal et saisissez la bonne clé pour ce fournisseur. Réessayez ensuite.",
+  "error.provider.opencodeProviderRefusedReason":
+    "Le fournisseur du modèle « {provider} » a refusé la requête. Vérifiez-y votre forfait, votre solde et la clé d’API, ou choisissez un autre modèle. Raison :\n{detail}",
   "error.provider.opencodeFreeModelRefused":
     "OpenCode a refusé ce modèle gratuit. Certains modèles gratuits ne sont pas disponibles dans tous les pays. Choisissez un autre modèle avec l’étiquette Gratuit, ou collez une clé OpenCode Go dans les réglages d’OpenCode et choisissez un modèle OpenCode Go.",
   "error.provider.customEndpointKeyRefused":
@@ -314,6 +318,8 @@ export const messages = {
     "Le point de terminaison « {provider} » a besoin d’une clé d’API. Ajoutez la clé dans Réglages du serveur → Fournisseurs, puis réessayez.",
   "error.provider.customEndpointEffortRefused":
     "Le point de terminaison « {provider} » a refusé l’effort de raisonnement de ce modèle. Dans Réglages du serveur → Fournisseurs, modifiez « {provider} ». Sous Effort, gardez seulement les niveaux que ce modèle accepte, ou choisissez Sans raisonnement. Puis réessayez.",
+  "error.provider.customEndpointThinkingLimit":
+    "Ce modèle a besoin d’une limite de sortie supérieure à {tokens} jetons pour réfléchir. Dans Réglages du serveur → Fournisseurs, modifiez « {provider} » : définissez Fenêtre de contexte et une Sortie max. plus grande. Ou choisissez un effort plus faible ou un autre modèle.",
   "error.provider.customEndpointEffortNeeded":
     "Ce modèle a besoin de l’un de ces efforts de raisonnement : {levels}. Dans Réglages du serveur → Fournisseurs, modifiez « {provider} ». Sous Effort, choisissez seulement ces niveaux. Puis réessayez.",
   "error.provider.customEndpointNotFound":
@@ -367,6 +373,8 @@ export const messages = {
     "L'offre du fournisseur du modèle accepte seulement {limit} jetons par minute. Ce message a besoin de {requested} jetons, car il contient aussi les instructions et les outils de l'agent. Attendre ou raccourcir le message ne corrige pas ce problème. Choisissez un autre modèle, ou une offre plus grande dans le compte du fournisseur.",
   "error.provider.opencodeFreeLimit":
     "Les modèles gratuits d’OpenCode ont atteint leur limite d’utilisation. Tous les modèles gratuits partagent cette limite. Pour continuer, collez une clé OpenCode Go dans les réglages d’OpenCode, ou choisissez un modèle d’un autre fournisseur.",
+  "error.provider.opencodeFreeLimitWithGo":
+    "Les modèles gratuits d’OpenCode ont atteint leur limite d’utilisation. Tous les modèles gratuits partagent cette limite. Votre espace de travail dispose d’OpenCode Go. Pour continuer, choisissez un modèle OpenCode Go ou un modèle d’un autre fournisseur.",
   "error.provider.opencodeFreeLimitResetMinutes": {
     one: "Les modèles gratuits d’OpenCode ont atteint leur limite d’utilisation commune. Elle n’est liée à aucun compte et se réinitialise dans environ {count} minute. Pour continuer maintenant, collez une clé OpenCode Go dans les réglages d’OpenCode, ou choisissez un modèle d’un autre fournisseur.",
     other:
@@ -387,6 +395,8 @@ export const messages = {
     "La réponse du modèle a été coupée ou n’était pas valide. Renvoyez votre message ou choisissez un autre modèle.\n{detail}",
   "error.provider.opencodeOutputLimit":
     "La réponse du modèle a dépassé sa limite de sortie trois fois, le tour s'est donc arrêté. Choisissez un effort plus faible ou un autre modèle, puis renvoyez votre message.",
+  "error.provider.opencodeThinkingLimit":
+    "Ce modèle a besoin d’une limite de sortie supérieure à {tokens} jetons pour réfléchir. Choisissez un effort plus faible ou un autre modèle, ou définissez une limite de sortie plus grande pour ce modèle dans votre configuration OpenCode. Puis réessayez.",
   "error.provider.opencodeOutputLimitEndpoint":
     "La réponse du modèle a dépassé sa limite de sortie trois fois, le tour s'est donc arrêté. Dans Réglages, ouvrez Fournisseur personnalisé, cliquez sur Modifier pour ce point de terminaison et définissez une Sortie max. plus grande pour ce modèle. Ou choisissez un effort plus faible ou un autre modèle.",
   "error.provider.opencodeOutputLimitEndpointNoLowerEffort":
@@ -525,8 +535,6 @@ export const messages = {
     "Gemini s’est arrêté à cause d’une erreur. Renvoyez votre message. S’il s’arrête encore, choisissez un autre modèle ou un autre fournisseur.",
   "error.provider.antigravityConnectionLost":
     "Gemini a perdu la connexion avec son agent et s’est arrêté. Envoyez un message pour continuer.",
-  "error.provider.grokServiceFailure":
-    "Le service Grok est surchargé ou rencontre une erreur. Réessayez dans quelques minutes ou choisissez un autre modèle.",
   "error.provider.grokConnectionFailed":
     "Grok ne parvient pas à se connecter à son service. Vérifiez votre connexion internet, puis renvoyez le message.",
   "error.provider.grokRefused":
@@ -656,6 +664,14 @@ export const messages = {
     "Codex n’a pas pu continuer cette conversation, car une étape de son historique enregistré est incomplète. Votre prochain message ira à une nouvelle session Codex avec l’historique de la conversation. Réessayez.",
   "error.provider.codexRequestRefused":
     "{provider} a refusé la requête de ce chat sans en donner la cause. Cela peut arriver dans un long chat avec beaucoup d'images. OpenBot a démarré une nouvelle session {provider} avec l'historique du chat. Réessayez.",
+  "error.provider.codexSafetyBlockedAdvice":
+    "{provider} a bloqué ce message à cause de ses règles de sécurité : {reason} Renvoyez votre demande avec d’autres mots. Si {provider} continue de bloquer, démarrez une nouvelle discussion.",
+  "error.provider.codexSafetyBlockedThreadAdvice":
+    "{provider} a bloqué ce message à cause de ses règles de sécurité : {reason} Renvoyez votre demande avec d’autres mots. Si {provider} continue de bloquer, utilisez le chat principal ou un nouveau fil secondaire.",
+  "error.provider.codexSafetyBlockedChannelAdvice":
+    "{provider} a bloqué ce message à cause de ses règles de sécurité : {reason} Renvoyez votre demande avec d’autres mots. Si {provider} continue de bloquer, démarrez une nouvelle conversation dans les réglages du canal.",
+  "error.provider.codexSafetyBlockedLinkedChatAdvice":
+    "{provider} a bloqué ce message à cause de ses règles de sécurité : {reason} Renvoyez votre demande avec d’autres mots. Si {provider} continue de bloquer, choisissez un autre fournisseur pour l’agent.",
   "error.provider.codexSafetyBlocked":
     "{provider} a bloqué ce message à cause de ses règles de sécurité : {reason} L'agent ne voit plus ce message, il ne bloque donc pas vos prochains messages. Renvoyez votre demande avec d'autres mots.",
   "error.provider.codexSafetyBlockedKept":
@@ -776,6 +792,8 @@ export const messages = {
     "Le compte {provider} de la clé d’API enregistrée n’a pas de solde. Ajoutez du crédit au compte, puis réessayez.",
   "error.provider.keyProviderLowCredit":
     "Le compte {provider} de la clé d’API enregistrée n’a pas assez de crédit pour une réponse de ce modèle. Ajoutez du crédit au compte ou sélectionnez un autre modèle, puis réessayez.",
+  "error.provider.modelServiceFailure":
+    "Le service {provider} est surchargé ou rencontre une erreur. Réessayez dans quelques minutes ou choisissez un autre modèle.",
   "error.provider.modelServiceRefused":
     "Le service du modèle a refusé la requête. Choisissez un autre modèle ou vérifiez votre accès à ce modèle auprès du service.",
   "error.provider.modelServiceRefusedReason":

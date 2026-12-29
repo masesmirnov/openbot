@@ -217,6 +217,7 @@ const ONLINE_CLOSE_SPREAD_MS = 14_000;
 const PING_INTERVAL_MS = 30_000;
 const PONG_TIMEOUT_MS = 10_000;
 const READY_TIMEOUT_MS = 15_000;
+const PROXY_LOOKUP_TIMEOUT_MS = 15_000;
 const INGRESS_RESUME_MARGIN_MS = 30_000;
 const INGRESS_HOME_FAILURE_MS = 30 * 60_000;
 const INGRESS_RESUME_REFUSAL_CLOSE_CODES: ReadonlySet<number> = new Set([1003, 1008, 1009]);
@@ -434,6 +435,7 @@ export class SignalIngress implements MessagingIngress {
   #signalOrigin: string | null = null;
   readonly #telegramCalls = new Map<string, (answer: TelegramCallAnswer) => void>();
   #queueKey: IngressQueueKey | null = null;
+  readonly #homeRequestOrder = Semaphore.makeUnsafe(1);
   readonly #queuedOrder = Semaphore.makeUnsafe(1);
   readonly #queuedRoutes = new Map<string, Deferred.Deferred<void>>();
 
@@ -875,11 +877,19 @@ export class SignalIngress implements MessagingIngress {
     const ingressHome = this.#ingressHomeRequest(wants, watchRelay);
     const issued = yield* Effect.all(
       [
-        this.#issueRoutes(
-          account,
-          hostId,
-          INGRESS_TICKET_ROUTES.filter((route) => ticketWants[route]),
-          ingressHome,
+        this.#homeRequestOrder.withPermit(
+          Effect.suspend(() =>
+            generation === this.#generation
+              ? this.#issueRoutes(
+                  account,
+                  hostId,
+                  INGRESS_TICKET_ROUTES.filter((route) => ticketWants[route]),
+                  ingressHome,
+                )
+              : Effect.fail(
+                  new RemoteWorkflowError({ cause: new Error("A newer ingress request replaced this one.") }),
+                ),
+          ),
         ),
         githubTicket,
       ],
@@ -904,8 +914,8 @@ export class SignalIngress implements MessagingIngress {
       Effect.result,
     );
     if (Result.isFailure(issued)) {
-      logger.warn("The Signal ticket for the ingress socket is not available.", toLogValue(issued.failure.cause));
       if (generation !== this.#generation) return null;
+      logger.warn("The Signal ticket for the ingress socket is not available.", toLogValue(issued.failure.cause));
       this.#failure = null;
       this.#wait("unavailable");
       return null;
@@ -1252,7 +1262,18 @@ export class SignalIngress implements MessagingIngress {
   #proxyFor(signalUrl: string): Effect.Effect<string | null> {
     const resolveProxy = this.#options.resolveProxy;
     if (!resolveProxy) return Effect.succeed(null);
-    return resolveProxy(signalUrl.replace(/^ws/u, "http")).pipe(Effect.map(proxyUrlFromRules));
+    return resolveProxy(signalUrl.replace(/^ws/u, "http")).pipe(
+      Effect.interruptible,
+      Effect.map(proxyUrlFromRules),
+      Effect.timeoutOrElse({
+        duration: PROXY_LOOKUP_TIMEOUT_MS,
+        orElse: () =>
+          Effect.sync(() => {
+            logger.warn("The proxy settings did not answer in time. The Signal ingress socket connects directly.");
+            return null;
+          }),
+      }),
+    );
   }
 
   #retryRoutes(): void {

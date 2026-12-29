@@ -37,7 +37,31 @@ export const messages = {
     "Pominięto: poprzednie uruchomienie czeka na wolne zasoby komputera, na którym działa OpenBot",
   "status.agent.routineSkippedRunWaitsProvider": "Pominięto: poprzednie uruchomienie czeka na uruchomienie dostawcy",
   "status.agent.routineSkippedUsageLimit": "Pominięto: osiągnięto limit użycia",
+  "status.agent.routineSkippedTooLate": "Pominięto: następny termin nadszedł, zanim to uruchomienie mogło się zacząć",
   "status.agent.routineSkippedNotRunning": "Pominięto: OpenBot nie był uruchomiony",
+  "status.agent.routineSkippedFailures":
+    "Pominięto: ostatnie uruchomienia nie powiodły się, więc OpenBot uruchamia tę rutynę rzadziej",
+  "status.agent.routinePausedNotice":
+    "OpenBot wstrzymał rutynę „{name}”, ponieważ jej uruchomienia ciągle się nie udawały.",
+  "status.agent.routinePausedAlert": "OpenBot wstrzymał rutynę, ponieważ jej uruchomienia ciągle się nie udawały.",
+  "status.agent.routinePausedHold": "OpenBot wstrzymał tę rutynę, ponieważ jej uruchomienia ciągle się nie udawały.",
+  "status.agent.routineSlowedHold":
+    "OpenBot uruchamia tę rutynę rzadziej, ponieważ jej ostatnie uruchomienia nie powiodły się.",
+  "status.agent.routineSlowedNext": "Następne uruchomienie: {time}.",
+  "status.agent.routineCauseSignIn": "Musisz ponownie zalogować się u dostawcy AI.",
+  "status.agent.routineCauseBilling": "Konto u dostawcy AI nie ma środków lub aktywnego planu.",
+  "status.agent.routineCauseModel": "Model AI jest niedostępny.",
+  "status.agent.routineCauseTemporary": "Dostawca AI nie odpowiedział lub osiągnięto jego limit użycia.",
+  "status.agent.routineCauseReported": "Agent zgłosił, że nie mógł dokończyć zadania.",
+  "status.agent.routineCauseOther": "Historia uruchomień pokazuje ostatni błąd.",
+  "status.agent.routineFixSignIn": "Zaloguj się, a OpenBot ponownie włączy rutynę.",
+  "status.agent.routineFixModel": "Wybierz innego dostawcę lub model, a OpenBot ponownie włączy rutynę.",
+  "status.agent.routineFixOpen": "Otwórz rutynę, napraw problem i włącz ją ponownie.",
+  "status.agent.routineFixResume": "Włącz rutynę ponownie, gdy dostawca będzie działać.",
+  "status.agent.routineActionSignIn": "Zaloguj się",
+  "status.agent.routineActionModel": "Zmień model",
+  "status.agent.routineActionOpen": "Otwórz rutynę",
+  "status.agent.routineActionResume": "Włącz ponownie",
   "status.agent.modelSwitchedForError": "Błąd dostawcy. Przełączono na {model}.",
   "status.agent.modelSwitchedForErrorReason": "Przełączono na {model} po błędzie dostawcy: {reason}",
   "status.agent.modelSwitchCauseOutputLimit": "Odpowiedź modelu trzy razy przekroczyła jego limit wyjścia.",
@@ -45,6 +69,19 @@ export const messages = {
     "Ten czat wypełnił okno kontekstu modelu, więc model nie miał już miejsca na odpowiedź.",
   "status.agent.modelSwitchCauseStalled": "{provider} przestał odpowiadać.",
   "status.agent.modelSwitchCauseConnectionLost": "{provider} utracił połączenie.",
+  "status.agent.modelSwitchCauseGeminiLimit":
+    "Gemini odrzucił żądanie, ponieważ osiągnięto limit zapytań lub limit planu.",
+  "status.agent.modelSwitchCauseGeminiKeyLimit":
+    "Gemini odrzucił żądanie, ponieważ zapisany klucz API Gemini osiągnął limit zapytań lub swój limit użycia.",
+  "status.agent.modelSwitchCauseGeminiCapacity": "Google nie miał wolnej mocy dla poprzedniego modelu.",
+  "status.agent.modelSwitchCauseGeminiModelUnavailable": "Gemini nie mógł użyć poprzedniego modelu.",
+  "status.agent.modelSwitchCauseGeminiServiceFailure": "Usługa Gemini od Google nie ukończyła żądania.",
+  "status.agent.modelSwitchCauseGeminiSignInRefused": "Google nie zaakceptował logowania do Gemini dla tego żądania.",
+  "status.agent.modelSwitchCauseGeminiKeyRefused": "Gemini odrzucił zapisany klucz API.",
+  "status.agent.modelSwitchCauseGeminiVerification":
+    "Google musi zweryfikować twoje konto, zanim Gemini będzie mógł odpowiedzieć.",
+  "status.agent.modelSwitchCauseGeminiLocation":
+    "Google nie pozwala Gemini działać z lokalizacji sieciowej komputera, na którym działa ten agent.",
   "status.agent.modelSwitchedForNoAnswer": "{previous} zakończył turę bez odpowiedzi. Przełączono na {model}.",
   "status.agent.modelSwitchedForSpentBalance":
     "{previous} nie ma już kredytów. Przełączono na {model}. Aby znowu go używać, dodaj kredyty, a potem go wybierz.",
@@ -189,6 +226,8 @@ export const messages = {
   "status.agent.browserPaying": "Wysyłanie płatności…",
   "status.agent.browserReviewing": "Sprawdzanie strony internetowej…",
   "status.agent.sharedComputerWaiting": "Czekam na {computer}. Jeśli pojawi się tam prośba, zezwól tam na działanie.",
+  "status.agent.nextStepWaiting": "Czekam przed kolejnym krokiem…",
+  "status.agent.thinkingAgain": "Analizowanie…",
   "status.agent.memoriesSearching": "Przeszukiwanie wspomnień…",
   "status.agent.chatsSearching": "Przeszukiwanie wcześniejszych czatów…",
   "status.agent.memoriesSearched": {

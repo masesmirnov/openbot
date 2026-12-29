@@ -27,6 +27,7 @@ import type {
   EmailSaveResult,
   EmailSendInput,
   EmailSendResult,
+  EmailSentFromResult,
   EmailSettings,
   EmailSignatureCardInput,
   EmailSignatureCardList,
@@ -55,6 +56,7 @@ import type { EmailArrival } from "./email-watcher";
 export class EmailError extends Schema.TaggedError<EmailError>()("EmailError", {
   code: Schema.Literals(EMAIL_ERROR_CODES),
   message: Schema.String,
+  reason: Schema.optionalKey(Schema.String),
 }) {}
 
 export interface EmailOperations {
@@ -87,6 +89,7 @@ export interface EmailOperations {
   attachment(input: EmailAttachmentInput): Effect.Effect<EmailFile, EmailError>;
   messageLink(input: EmailMessageLinkInput): Effect.Effect<EmailMessageLinkResult, EmailError>;
   locate(input: EmailLocateInput): Effect.Effect<EmailLocateResult, EmailError>;
+  sentFrom(input: EmailLocateInput): Effect.Effect<EmailSentFromResult, EmailError>;
 }
 
 export interface EmailFile {

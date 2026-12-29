@@ -37,7 +37,35 @@ export const messages = {
     "Saltata: l'ultima esecuzione attende capacità libera sul computer che esegue OpenBot",
   "status.agent.routineSkippedRunWaitsProvider": "Saltata: l'ultima esecuzione attende l'avvio del provider",
   "status.agent.routineSkippedUsageLimit": "Saltata: limite di utilizzo raggiunto",
+  "status.agent.routineSkippedTooLate":
+    "Saltata: è arrivato l'orario successivo prima che questa esecuzione potesse iniziare",
   "status.agent.routineSkippedNotRunning": "Saltata: OpenBot non era in esecuzione",
+  "status.agent.routineSkippedFailures":
+    "Saltata: le ultime esecuzioni non sono riuscite, quindi OpenBot esegue questa routine meno spesso",
+  "status.agent.routinePausedNotice":
+    "OpenBot ha messo in pausa la routine «{name}» perché le sue esecuzioni continuavano a non riuscire.",
+  "status.agent.routinePausedAlert":
+    "OpenBot ha messo in pausa una routine perché le sue esecuzioni continuavano a non riuscire.",
+  "status.agent.routinePausedHold":
+    "OpenBot ha messo in pausa questa routine perché le sue esecuzioni continuavano a non riuscire.",
+  "status.agent.routineSlowedHold":
+    "OpenBot esegue questa routine meno spesso perché le sue ultime esecuzioni non sono riuscite.",
+  "status.agent.routineSlowedNext": "Prossima esecuzione: {time}.",
+  "status.agent.routineCauseSignIn": "Devi accedere di nuovo al provider di IA.",
+  "status.agent.routineCauseBilling": "L'account del provider di IA non ha crediti o non ha un piano attivo.",
+  "status.agent.routineCauseModel": "Il modello di IA non è disponibile.",
+  "status.agent.routineCauseTemporary":
+    "Il provider di IA non ha risposto o il suo limite di utilizzo è stato raggiunto.",
+  "status.agent.routineCauseReported": "L'agente ha segnalato di non essere riuscito a completare l'attività.",
+  "status.agent.routineCauseOther": "La cronologia delle esecuzioni mostra l'ultimo errore.",
+  "status.agent.routineFixSignIn": "Accedi e OpenBot riavvierà la routine.",
+  "status.agent.routineFixModel": "Scegli un altro provider o modello e OpenBot riavvierà la routine.",
+  "status.agent.routineFixOpen": "Apri la routine, risolvi il problema e riattivala.",
+  "status.agent.routineFixResume": "Riattiva la routine quando il provider funziona.",
+  "status.agent.routineActionSignIn": "Accedi",
+  "status.agent.routineActionModel": "Cambia modello",
+  "status.agent.routineActionOpen": "Apri routine",
+  "status.agent.routineActionResume": "Riattiva",
   "status.agent.modelSwitchedForError": "Errore del provider. Passato a {model}.",
   "status.agent.modelSwitchedForErrorReason": "Passato a {model} dopo un errore del provider: {reason}",
   "status.agent.modelSwitchCauseOutputLimit": "La risposta del modello ha superato il suo limite di output tre volte.",
@@ -45,6 +73,21 @@ export const messages = {
     "Questa chat ha riempito la finestra di contesto del modello, quindi il modello non aveva più spazio per rispondere.",
   "status.agent.modelSwitchCauseStalled": "{provider} ha smesso di rispondere.",
   "status.agent.modelSwitchCauseConnectionLost": "{provider} ha perso la connessione.",
+  "status.agent.modelSwitchCauseGeminiLimit":
+    "Gemini ha rifiutato la richiesta perché è stato raggiunto un limite di frequenza o la quota del piano.",
+  "status.agent.modelSwitchCauseGeminiKeyLimit":
+    "Gemini ha rifiutato la richiesta perché la chiave API di Gemini salvata ha raggiunto un limite di richieste o la sua quota.",
+  "status.agent.modelSwitchCauseGeminiCapacity": "Google non aveva capacità libera per il modello precedente.",
+  "status.agent.modelSwitchCauseGeminiModelUnavailable": "Gemini non ha potuto usare il modello precedente.",
+  "status.agent.modelSwitchCauseGeminiServiceFailure":
+    "Il servizio Gemini di Google non ha portato a termine la richiesta.",
+  "status.agent.modelSwitchCauseGeminiSignInRefused":
+    "Google non ha accettato l'accesso a Gemini per questa richiesta.",
+  "status.agent.modelSwitchCauseGeminiKeyRefused": "Gemini ha rifiutato la chiave API salvata.",
+  "status.agent.modelSwitchCauseGeminiVerification":
+    "Google deve verificare il tuo account prima che Gemini possa rispondere.",
+  "status.agent.modelSwitchCauseGeminiLocation":
+    "Google non consente a Gemini di funzionare dalla posizione di rete del computer che esegue questo agente.",
   "status.agent.modelSwitchedForNoAnswer": "{previous} ha terminato il turno senza risposta. Passato a {model}.",
   "status.agent.modelSwitchedForSpentBalance":
     "{previous} non ha più crediti. Passaggio a {model}. Per usarlo di nuovo, aggiungi crediti e poi selezionalo.",
@@ -177,6 +220,8 @@ export const messages = {
   "status.agent.browserPaying": "Invio del pagamento…",
   "status.agent.browserReviewing": "Analisi della pagina web…",
   "status.agent.sharedComputerWaiting": "In attesa di {computer}. Se lo chiede, consenti l’azione lì.",
+  "status.agent.nextStepWaiting": "In attesa prima del prossimo passaggio…",
+  "status.agent.thinkingAgain": "Ci sto riflettendo…",
   "status.agent.memoriesSearching": "Ricerca nelle sue memorie…",
   "status.agent.chatsSearching": "Ricerca nelle sue chat precedenti…",
   "status.agent.memoriesSearched": {

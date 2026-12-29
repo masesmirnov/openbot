@@ -997,6 +997,12 @@ export class MessagingThreads {
     return this.#mailbox.messagingOrigin(deliveryId) !== null;
   }
 
+  outsideAgentChat(deliveryId: string): boolean {
+    if (!this.ownsDelivery(deliveryId)) return false;
+    const threadId = this.threadForDelivery(deliveryId);
+    return threadId === null || !this.#hooks.ownChat(threadId);
+  }
+
   chatReader(deliveryId: string): ExternalChatReader | null {
     const origin = this.#mailbox.messagingOrigin(deliveryId);
     if (!origin) return null;

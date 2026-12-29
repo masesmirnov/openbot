@@ -12,7 +12,9 @@ import {
   accountUsageRowHasReading,
   accountUsageRowKey,
   accountUsageRowLabel,
+  accountUsageUnreadText,
   formatUsageResetIn,
+  joinSharedAccountRows,
 } from "../account/account-usage-view";
 import { createRailHoverCard, RailHoverCardPopover } from "./rail-hover-card";
 
@@ -33,7 +35,8 @@ function order(a: Row, b: Row) {
   );
 }
 
-export function usageRingLayout(rows: readonly Row[], slots: number) {
+export function usageRingLayout(accountRows: readonly Row[], slots: number) {
+  const rows = joinSharedAccountRows(accountRows, { kind: "live", nowMs: Date.now() });
   const providers = new Set(
     rows
       .filter((row) => row.reportsUsage && (accountUsageRowHasReading(row) || row.readFailed))
@@ -202,15 +205,7 @@ function UsageMeters(props: { row: Row; now: number; pace: Pace }) {
 
 function UsageUnavailable(props: { row: Row }) {
   const { t } = useText();
-  return (
-    <span class="usage-rail-unavailable">
-      {props.row.verifyAccount
-        ? t("account.usage.verifyAccount")
-        : props.row.readFailed
-          ? t("account.usage.readFailed")
-          : t("account.usage.notReported")}
-    </span>
-  );
+  return <span class="usage-rail-unavailable">{accountUsageUnreadText(props.row, t)}</span>;
 }
 
 function AccountList(props: {
@@ -269,8 +264,8 @@ function AccountList(props: {
                   </Show>
                 </span>
                 <Show when={row().sameAccountAs}>
-                  {(earlier) => (
-                    <span class="usage-rail-same-account">{t("account.usage.sameAccount", { name: earlier() })}</span>
+                  {(other) => (
+                    <span class="usage-rail-same-account">{t("account.usage.sameAccount", { name: other() })}</span>
                   )}
                 </Show>
                 <Show
@@ -405,6 +400,9 @@ function ProviderSection(props: UsageActions & { rows: Row[]; first: Row; now: n
           <ChartArea aria-hidden="true" />
         </Button>
       </div>
+      <Show when={!multiple() && props.first.sameAccountAs}>
+        {(other) => <div class="usage-rail-same-account">{t("account.usage.sameAccount", { name: other() })}</div>}
+      </Show>
       <Show when={!multiple() && props.first.pool === "excluded"}>
         <div class="usage-rail-outside">{t("provider.account.notInPool")}</div>
       </Show>

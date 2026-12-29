@@ -33,6 +33,9 @@ export const messages = defineMessages("mobile.emailCompose", {
   "mobile.emailCompose.send": "Send",
   "mobile.emailCompose.envelopeTo": "To {name}",
   "mobile.emailCompose.envelopeNoSubject": "No subject",
+  "mobile.emailCompose.senderReplaced": "Sent from {address}",
+  "mobile.emailCompose.senderReplacedHint":
+    "Gmail did not use {alias}. In Gmail, check that it is added and verified in Settings > Accounts > Send mail as.",
   "mobile.emailCompose.failed": "The email could not be sent.",
   "mobile.emailCompose.saving": "Saving…",
   "mobile.emailCompose.saved": "Draft saved",
@@ -103,5 +106,5 @@ export const messages = defineMessages("mobile.emailCompose", {
   "mobile.emailCompose.unavailable": "Connect to this server to write email.",
   "mobile.emailCompose.noAccount": "Connect an email account on this server to write email.",
   "mobile.emailCompose.notEditable":
-    "You cannot change this draft on the phone, because it has attachments or is too long.",
+    "You cannot change this draft on the phone, because it has formatting or attachments, or is too long. Change it in the email app where you wrote it.",
 });

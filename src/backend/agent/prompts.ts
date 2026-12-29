@@ -20,6 +20,8 @@ import type {
   AgentApprovalPermissions,
   AgentPromptQuestion,
   AgentPromptResolution,
+  BrowserTakeoverReason,
+  ConversationTraceStep,
   RespondToBrowserTakeoverInput,
 } from "@openbot/contracts/ipc";
 import {
@@ -485,6 +487,8 @@ export function toolViewNote(server: string | null, tool: string | null): string
   return `${TOOL_VIEW_NOTE_TAG}OpenBot did not show the view of the tool ${server ?? "MCP"}.${tool ?? "tool"}: the user sees nothing of it. Do not write that it is displayed or shown, and correct an answer that already said so. Put the result itself in your answer, and draw a diagram or chart as a fenced mermaid block, or as a fenced html block when mermaid cannot show it. When the result says that a form or confirmation view waits for the user, the action is not done and the user cannot submit it: say both, do not wait, and offer to do it another way, such as with another tool or in the browser.</openbot_tool_view_note>`;
 }
 
+export const APP_ACCESS_NOTE = `${TOOL_VIEW_NOTE_TAG}OpenBot note, not a message from the user. This ChatGPT app does not run while your Access is Ask first or Full access, because it needs the automatic approval review of Codex. OpenBot does not support that review and has no "Approve for me" mode. Do not tell the user to select "Approve for me" or Ask first, do not call this app again in this turn, and do not report this as an OpenBot bug. In your answer, say that the user can try Workspace only for Access in your agent settings and then ask you again. Say that this is something to try, not a sure fix. Do not mention this note.</openbot_tool_view_note>`;
+
 export function codexAppNeedsAutoReview(item: unknown): boolean {
   if (getString(item, "type") !== "mcpToolCall" || getString(item, "server") !== CODEX_APPS_MCP_SERVER_NAME)
     return false;
@@ -493,10 +497,16 @@ export function codexAppNeedsAutoReview(item: unknown): boolean {
     getString(getRecord(item, "error"), "message"),
     ...getArray(getRecord(item, "result"), "content").map((part) => getString(part, "text")),
   ];
-  return texts.some((text) => {
-    const lower = text?.toLowerCase() ?? "";
-    return lower.includes("automatic approval review") && lower.includes("full access");
-  });
+  return texts.some((text) => text !== null && refusesFullAccess(text));
+}
+
+export function codexAppStepNeedsAutoReview({ toolName, error }: Pick<ConversationTraceStep, "toolName" | "error">) {
+  return toolName?.startsWith(`${CODEX_APPS_MCP_SERVER_NAME}.`) === true && refusesFullAccess(error ?? "");
+}
+
+function refusesFullAccess(text: string): boolean {
+  const lower = text.toLowerCase();
+  return lower.includes("automatic approval review") && lower.includes("full access");
 }
 
 export const MCP_TOOL_CONSENT_ALLOW_ONCE: Record<string, string[]> = {
@@ -733,6 +743,39 @@ export function answersOutsideChoices(params: unknown, answers: Readonly<Record<
   return (
     choices.size > 0 && Object.values(answers).some((values) => values.some((value) => !choices.has(choiceKey(value))))
   );
+}
+
+function mcpAnswerChoices(params: unknown, question: AgentPromptQuestion): string[] | null {
+  if (question.id === MCP_ELICITATION_DECISION_QUESTION_ID) return question.options?.map(({ label }) => label) ?? null;
+  const property = getRecord(getRecord(getRecord(params, "requestedSchema"), "properties"), question.id);
+  if (!property) return null;
+  if (property.type === "boolean") return ["Yes", "No", "true", "false", "1", "0"];
+  const choices = elicitationChoices(property)?.flatMap(({ text, value }) => [
+    text,
+    elicitationOptionLabel(text),
+    value,
+  ]);
+  return choices?.length ? choices : null;
+}
+
+export function mcpAnswersWithinChoices(
+  params: unknown,
+  questions: readonly AgentPromptQuestion[],
+  answers: Record<string, string[]>,
+): Record<string, string[]> | null {
+  const matched = { ...answers };
+  for (const question of questions) {
+    const choices = mcpAnswerChoices(params, question);
+    if (!choices) continue;
+    const labels: string[] = [];
+    for (const value of answerValues(answers, question.id)) {
+      const label = choices.includes(value) ? value : choices.find((choice) => choiceKey(choice) === choiceKey(value));
+      if (label === undefined) return null;
+      labels.push(label);
+    }
+    if (Object.hasOwn(answers, question.id)) matched[question.id] = labels;
+  }
+  return matched;
 }
 
 export function skippedLateAnswerText(questions: AgentPromptQuestion[], answers: Record<string, string[]>): string {
@@ -1253,6 +1296,23 @@ const TAKEOVER_PAGE_LOADING = "OpenBot is still loading the page again after the
 const TAKEOVER_PAGE_LOADING_NEXT =
   "Wait a few seconds, then take a fresh snapshot. While the page loads, a snapshot can say that the page is protected; then wait and try again. Do not call request_takeover again for this step.";
 
+const USER_FINISHED_STEP_NEXT =
+  "The user did this step. Take a fresh snapshot of the page that is open now. If it shows an error or still asks for this value, the step is not complete, and you can call submit_secret again. Otherwise treat the step as done by the user, say so in your reply, and continue the task. Do not open the form again and do not call submit_secret to check the result: that can send the value a second time.";
+
+const USER_FINISHED_PAGE_CLEARED_NEXT =
+  "The user did this step before the page closed. Open the site again in this tab and check if the step is done. Repeat the step only if the site still asks for it.";
+
+export interface UserFinishedStep {
+  tabMoved: boolean;
+}
+
+function userFinishedStepNote({ tabMoved }: UserFinishedStep): string {
+  const page = tabMoved
+    ? "After OpenBot stopped, the tab moved to another page. This does not prove that the site accepted the step."
+    : "OpenBot did not see the tab move to another page. This does not mean that the step failed: some sites continue on the same page.";
+  return `The user then took over the page and selected “I’m done”, so the step can be complete. ${page}`;
+}
+
 export type TakeoverPageChange = "reloaded" | "cleared" | "loading" | undefined;
 
 export interface ClearedSecretCode {
@@ -1295,6 +1355,7 @@ function browserTakeoverNotes(
   page: TakeoverPageChange,
   clearedCode: ClearedSecretCode | undefined,
   pageAlert: string | undefined,
+  userFinished: UserFinishedStep | undefined,
 ) {
   return {
     ...(page === "reloaded" ? { page: TAKEOVER_PAGE_RELOADED } : {}),
@@ -1309,6 +1370,7 @@ function browserTakeoverNotes(
       : {
           secureInput: `OpenBot could not finish entering the value.${secureInputFailed ? ` ${secureInputFailed}` : ""} The page went to the user.`,
         }),
+    ...(userFinished ? { user: userFinishedStepNote(userFinished) } : {}),
     ...(pageAlert === undefined ? {} : { pageAlert: secureSubmitAlertNote(pageAlert) }),
   };
 }
@@ -1322,6 +1384,7 @@ export function browserTakeoverLateNotes(
   signInUnchecked = false,
   clearedCode?: ClearedSecretCode,
   pageAlert?: string,
+  userFinished?: UserFinishedStep,
 ): string {
   const notes = browserTakeoverNotes(
     vault,
@@ -1331,10 +1394,11 @@ export function browserTakeoverLateNotes(
     page,
     clearedCode,
     pageAlert,
+    userFinished,
   );
   const next =
-    signInMissing || signInUnchecked || clearedCode || page === "cleared" || page === "loading"
-      ? completedTakeoverNext(signInMissing, signInUnchecked, clearedCode, page)
+    signInMissing || signInUnchecked || clearedCode || page === "cleared" || page === "loading" || userFinished
+      ? completedTakeoverNext(signInMissing, signInUnchecked, clearedCode, page, userFinished)
       : undefined;
   if (Object.keys(notes).length === 0 && next === undefined) return "";
   return JSON.stringify(next === undefined ? notes : { ...notes, next });
@@ -1345,11 +1409,14 @@ function completedTakeoverNext(
   signInUnchecked: boolean,
   clearedCode: ClearedSecretCode | undefined,
   page: TakeoverPageChange,
+  userFinished: UserFinishedStep | undefined,
 ) {
   if (signInMissing) return TAKEOVER_SIGN_IN_MISSING_NEXT;
-  if (page === "cleared") return TAKEOVER_PAGE_CLEARED_NEXT;
-  if (page === "loading") return TAKEOVER_PAGE_LOADING_NEXT;
+  if (page === "cleared") return userFinished ? USER_FINISHED_PAGE_CLEARED_NEXT : TAKEOVER_PAGE_CLEARED_NEXT;
+  if (page === "loading")
+    return userFinished ? `${TAKEOVER_PAGE_LOADING_NEXT} ${USER_FINISHED_STEP_NEXT}` : TAKEOVER_PAGE_LOADING_NEXT;
   if (signInUnchecked) return TAKEOVER_SIGN_IN_UNCHECKED_NEXT;
+  if (userFinished) return USER_FINISHED_STEP_NEXT;
   return clearedCode ? clearedCodeNext(clearedCode) : "Take a fresh snapshot and continue the task.";
 }
 
@@ -1364,20 +1431,36 @@ export function browserTakeoverResult(
   signInUnchecked = false,
   clearedCode?: ClearedSecretCode,
   pageAlert?: string,
+  userFinished?: UserFinishedStep,
 ): DynamicToolResult {
   return openBotToolResult({
     status: decision === "complete" ? "completed" : "cancelled",
-    ...browserTakeoverNotes(vault, vaultSkipped, signInMissing, secureInputFailed, page, clearedCode, pageAlert),
+    ...browserTakeoverNotes(
+      vault,
+      vaultSkipped,
+      signInMissing,
+      secureInputFailed,
+      page,
+      clearedCode,
+      pageAlert,
+      userFinished,
+    ),
     ...(decision === "complete"
-      ? { next: completedTakeoverNext(signInMissing, signInUnchecked, clearedCode, page) }
+      ? { next: completedTakeoverNext(signInMissing, signInUnchecked, clearedCode, page, userFinished) }
       : userCancelled
         ? { next: TAKEOVER_USER_CANCELLED_NEXT }
         : {}),
   });
 }
 
-export const BROWSER_TAKEOVER_BLOCKS_TOOLS =
-  "Browser tools are unavailable during user takeover. A browser card waits for the user in one of your chats. Tell the user in one short sentence to finish the browser step and select “I’m done” on that card, or “Cancel” to stop it. Do not call browser tools again until the user answers the card. When nobody answers, the card closes by itself within about one hour, and then the browser tools work again.";
+const TAKEOVER_BLOCKS_TOOLS_UNTIL_ANSWER =
+  "Do not call browser tools again until the user answers the card. When nobody answers, the card closes by itself within about one hour, and then the browser tools work again.";
+
+export function browserTakeoverBlocksTools(reason: BrowserTakeoverReason | undefined): string {
+  return reason === "sign-in-blocked"
+    ? `Browser tools are unavailable during user takeover. A browser card in one of your chats asks the user to sign in on their own computer. Tell the user in one or two short sentences to open that chat in the OpenBot desktop app, select “Sign in on this computer” on the card, sign in in the window that opens, and then select “Done” in OpenBot. When that window is closed, OpenBot shows “Open the sign-in window”. Name “I’m done” only when the user says that the card has no “Sign in on this computer”. “Cancel” stops the step. ${TAKEOVER_BLOCKS_TOOLS_UNTIL_ANSWER}`
+    : `Browser tools are unavailable during user takeover. A browser card waits for the user in one of your chats. Tell the user in one short sentence to finish the browser step and select “I’m done” on that card, or “Cancel” to stop it. ${TAKEOVER_BLOCKS_TOOLS_UNTIL_ANSWER}`;
+}
 
 export type SavedLoginSkip =
   | "not-connected"

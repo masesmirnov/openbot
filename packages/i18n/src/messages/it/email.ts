@@ -72,6 +72,10 @@ export const messages = {
   "email.filter.remove": "Rimuovi il filtro {name}",
   "email.filter.fromName": "Da {name}",
   "email.filter.showAnyone": "Mostra la posta di chiunque",
+  "email.filter.anyTag": "Qualsiasi tag",
+  "email.sort.label": "Ordina per",
+  "email.sort.date": "Data",
+  "email.sort.tags": "Tag",
 
   "email.senders.label": "Mittenti che vanno in {folder}",
   "email.senders.add": "Aggiungi mittenti",
@@ -103,6 +107,8 @@ export const messages = {
   "email.thread.attachments": "Allegati",
   "email.attachment.save": "Salva {name}",
   "email.thread.truncated": "Questo messaggio è troppo lungo per mostrarlo per intero.",
+  "email.thread.draftNotEditable":
+    "Non puoi modificare questa bozza qui perché contiene formattazione o allegati, oppure è troppo lunga. Modificala nell’app email in cui l’hai scritta.",
   "email.thread.content": "Contenuto del messaggio",
   "email.thread.showPictures": "Mostra immagini",
   "email.thread.loading": "Caricamento della conversazione",
@@ -219,6 +225,9 @@ export const messages = {
   "email.compose.send": "Invia",
   "email.compose.sent": "Inviata",
   "email.compose.saveFailed": "Bozza non salvata",
+  "email.compose.senderReplaced": "Inviata da {address}",
+  "email.compose.senderReplacedHint":
+    "Gmail non ha usato {alias}. In Gmail, controlla che sia aggiunto e verificato in Impostazioni > Account > Invia messaggio come.",
   "email.compose.failed": "Impossibile inviare l'email.",
   "email.compose.tooManyRecipients": "Usa al massimo {limit} indirizzi in A, Cc e Ccn.",
   "email.compose.invalidRecipients": "Correggi gli indirizzi in rosso.",

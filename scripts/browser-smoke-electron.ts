@@ -37,6 +37,7 @@ import { answerSiteData, runSiteDataRestartScenario, runSiteDataScenario } from 
 import { waitForPresentedFrame } from "./browser-smoke-frames";
 import { SECRET_PARTS, SKIP_TASK_SCENARIOS_FLAG, type TaskScenario } from "./browser-smoke-tasks";
 import { parseBrowserToolText } from "./browser-snapshot-text";
+import { runUndrawnCaptureScenario } from "./browser-undrawn-capture";
 import { writeJsonReport } from "./electron-fixture";
 
 let cachedPageVersion = 1;
@@ -145,6 +146,22 @@ const server = createServer((request, response) => {
     );
     return;
   }
+  if (url.pathname === "/full-width-page") {
+    response.setHeader("content-type", "text/html; charset=utf-8");
+    response.end(`<style>body{margin:0;overflow:hidden}canvas{display:block}</style><canvas></canvas><script>
+      const canvas = document.querySelector("canvas");
+      const draw = () => {
+        canvas.width = innerWidth;
+        canvas.height = innerHeight;
+        const context = canvas.getContext("2d");
+        context.fillStyle = "#f00";
+        context.fillRect(0, 0, canvas.width, canvas.height);
+      };
+      addEventListener("resize", draw);
+      draw();
+      </script>`);
+    return;
+  }
   if (url.pathname === "/popup-parent") {
     response.setHeader("content-type", "text/html; charset=utf-8");
     response.end(`<style>
@@ -243,6 +260,11 @@ const server = createServer((request, response) => {
           'mark-text': () => { select.selectedOptions[0].text = 'Now ' + select.selectedOptions[0].text; },
           'mark-value': () => { select.selectedOptions[0].value += '-now'; },
           reset: () => { removeFirst(); select.selectedIndex = 2; },
+          'late-save': () => {
+            const saved = select.value;
+            if (window.saving) return;
+            window.saving = new Promise(resolve => setTimeout(() => { select.value = saved; resolve(); }, 180));
+          },
         };
         window.changes = [];
         select.addEventListener('change', event => {
@@ -529,6 +551,16 @@ const server = createServer((request, response) => {
     );
     return;
   }
+  if (url.pathname === "/same-site-controls") {
+    response.setHeader("content-type", "text/html; charset=utf-8");
+    response.end(
+      `<body><button onclick="document.body.dataset.clicks = Number(document.body.dataset.clicks ?? 0) + 1">Send</button>
+       <select aria-label="Mode" onchange="document.body.dataset.mode = this.value"><option value="a">Alpha</option><option value="b">Beta</option></select>
+       <input type="file" aria-label="Report" onchange="document.body.dataset.files = (document.body.dataset.files ?? '') + this.files[0].name + ';'" />
+       <button onclick="document.querySelector('[type=file]').click()">Choose file</button>`,
+    );
+    return;
+  }
   if (url.pathname === "/frame-next") {
     response.setHeader("content-type", "text/html; charset=utf-8");
     response.end(
@@ -786,6 +818,7 @@ const SCENARIOS = [
   "late-draw",
   "upload-quota",
   "site-data",
+  "undrawn-capture",
   "tab-sound",
   "styled-radio",
   "screenshot-format",
@@ -922,6 +955,8 @@ async function main(): Promise<void> {
         } else if (scenario === "site-data") {
           await runSiteDataScenario(browser, origin);
           await runSiteDataRestartScenario(origin, temporaryRoot);
+        } else if (scenario === "undrawn-capture") {
+          await runUndrawnCaptureScenario(browser, origin);
         } else if (scenario === "tab-sound") {
           await runTabSoundScenario(browser, origin, window);
         } else if (scenario === "no-scripts") {
@@ -972,6 +1007,7 @@ async function main(): Promise<void> {
     await runUnlessTask("late-draw", () => runLateDrawScenario(browser, origin));
     await runUnlessTask("screenshot-format", () => runScreenshotFormatScenario(browser, origin, temporaryRoot));
     await runUnlessTask("site-data", () => runSiteDataScenario(browser, origin));
+    await runUnlessTask("undrawn-capture", () => runUndrawnCaptureScenario(browser, origin));
     const documentChangedTabs: string[] = [];
     const retainedDocumentChanges: Array<{ tabId: string; documentIds: ReadonlySet<string> }> = [];
     browser.onDocumentChanged((tabId, documentIds) => {
@@ -1605,6 +1641,21 @@ async function main(): Promise<void> {
       throw new Error(`V2 ${selectAllKey} did not select the field text: ${toolError(selectAll)} (${selectAllRange})`);
     }
     await v2Contents.executeJavaScript(
+      "(() => { const field = Object.assign(document.createElement('input'), { ariaLabel: 'Key field' }); field.dataset.keys = ''; field.onkeydown = event => { if (event.key !== 'Shift') field.dataset.keys += [event.key, event.code, event.keyCode].join(' ') + '|'; }; document.body.appendChild(field); field.focus(); return true; })()",
+      true,
+    );
+    for (const key of ["2", "Digit2", "a", "KeyA", "/", "Slash", "Shift+Digit2"]) {
+      const pressed = await callBrowserTool(browser, "press", { tabId: v2Tab.id, key });
+      if (!pressed.success) throw new Error(`V2 press ${key} failed: ${toolError(pressed)}`);
+    }
+    const pressedKeys = await v2Contents.executeJavaScript(
+      "(() => { const field = document.querySelector('[aria-label=\"Key field\"]'); const result = field.dataset.keys + field.value; field.remove(); return result; })()",
+      true,
+    );
+    if (pressedKeys !== "2 Digit2 50|2 Digit2 50|a KeyA 65|a KeyA 65|/ Slash 191|/ Slash 191|@ Digit2 50|22aa//@") {
+      throw new Error(`V2 press did not send the key, code and number of a US keyboard: ${pressedKeys}`);
+    }
+    await v2Contents.executeJavaScript(
       "document.body.appendChild(Object.assign(document.createElement('button'), { ariaLabel: 'Expired click', onclick: () => { document.querySelector('output').textContent = 'expired-click-ran'; } })); document.querySelector('output').textContent = 'expired-click-idle'; true",
       true,
     );
@@ -1923,6 +1974,12 @@ async function main(): Promise<void> {
         errorsBeforeEnvironment,
       "the environment diagnostic error",
     );
+    const readMotion = () =>
+      v2Contents.executeJavaScript(
+        "[matchMedia('(prefers-reduced-motion: reduce)').matches, matchMedia('(prefers-reduced-motion: no-preference)').matches].join(':')",
+        true,
+      );
+    const baselineMotion = await readMotion();
     const environment = await callBrowserTool(browser, "set_environment", {
       tabId: v2Tab.id,
       preset: "mobile",
@@ -1948,6 +2005,20 @@ async function main(): Promise<void> {
       persistentEnvironment.reduced !== true
     ) {
       throw new Error("V2 environment emulation did not persist between CDP operations.");
+    }
+    const motionOverride = await callBrowserTool(browser, "set_environment", {
+      tabId: v2Tab.id,
+      reducedMotion: "no-preference",
+    });
+    if (!motionOverride.success || (await readMotion()) !== "false:true") {
+      throw new Error(`V2 environment did not emulate no motion preference: ${toolError(motionOverride)}`);
+    }
+    if (browser.listTabs().find((candidate) => candidate.id === v2Tab.id)?.environment?.reducedMotion !== false) {
+      throw new Error("V2 tab list changed the released boolean reducedMotion value.");
+    }
+    const motionReset = await callBrowserTool(browser, "set_environment", { tabId: v2Tab.id, reducedMotion: "system" });
+    if (!motionReset.success || (await readMotion()) !== baselineMotion) {
+      throw new Error(`V2 environment did not return motion to the system setting: ${toolError(motionReset)}`);
     }
     if (!Array.isArray(environmentSnapshot.diagnostics) || environmentSnapshot.diagnostics.length === 0) {
       throw new Error("V2 snapshot omitted diagnostics.");
@@ -2832,6 +2903,7 @@ const typingSurfaces = [
   "closed shadow",
   "same-origin frame",
   "cross-origin frame",
+  "same-site frame",
   "closed-shadow cross-origin frame",
   "contenteditable",
 ] as const;
@@ -2910,6 +2982,7 @@ async function typingDocument(contents: WebContents, surface: TypingSurface, ori
   if (!surface.endsWith("frame")) return contents.mainFrame;
   const url = new URL("/frame?typing-focus", origin);
   if (surface.includes("cross-origin")) url.hostname = "localhost";
+  if (surface === "same-site frame") url.hostname = "b.app.localhost";
   await contents.executeJavaScript(
     `new Promise(done => {
     const mount = document.createElement('section');
@@ -3055,6 +3128,7 @@ function typingAtFocusPage(frame: string | null, port: number | undefined): stri
     <div id="suggesting" contenteditable></div>
     <div id="suggestingSheet" class="offscreen" contenteditable></div>
     <div id="late" contenteditable></div>
+    <div id="keyed" contenteditable></div>
     <script>
       const words = ${JSON.stringify(suggestedWords)};
       let composed = false;
@@ -3076,7 +3150,7 @@ function typingAtFocusPage(frame: string | null, port: number | undefined): stri
       const apply = () => { applied = late.innerText; };
       late.addEventListener('input', (event) => { if (!event.isComposing) apply(); });
       late.addEventListener('compositionend', () => setTimeout(apply, 20));
-      const read = (field) => field === late ? applied : 'value' in field ? field.value : field.innerText;
+      const read = (field) => field === late ? applied : field === keyed ? model : 'value' in field ? field.value : field.innerText;
       let sent = [];
       let field;
       window.addEventListener('keydown', (event) => {
@@ -3085,6 +3159,7 @@ function typingAtFocusPage(frame: string | null, port: number | undefined): stri
         sent.push(read(field));
         if ('value' in field) field.value = ''; else field.textContent = '';
         applied = '';
+        model = '';
       }, true);
       document.querySelector('#editor').addEventListener('paste', (event) => {
         event.preventDefault();
@@ -3094,7 +3169,16 @@ function typingAtFocusPage(frame: string | null, port: number | undefined): stri
           event.currentTarget.append(paragraph);
         }
       });
+      const keyed = document.querySelector('#keyed');
+      let model = '';
+      keyed.addEventListener('keypress', (event) => {
+        if (event.key === 'Enter') return;
+        event.preventDefault();
+        model += event.key;
+        keyed.textContent = model;
+      });
       window.prepare = (id, text, caret) => {
+        model = '';
         sent = [];
         composed = false;
         enterWhileComposing = false;
@@ -3126,6 +3210,7 @@ const typingAtFocusTrials: ReadonlyArray<{
   before?: string;
   caret?: number;
   text: string;
+  mode?: "replace" | "append";
   submit?: boolean;
   composed?: boolean;
   sent: string[];
@@ -3211,6 +3296,30 @@ const typingAtFocusTrials: ReadonlyArray<{
     sent: [],
     left: "日本語 한국어 résumé n.º 1ª ❤️ 1️⃣ 👨‍👩‍👧",
   },
+  ...(["replace", "append"] as const).flatMap((mode) =>
+    [
+      "각 서비스에 로그인해 주세요.",
+      "各サービスにログインしてください。 OK",
+      "각 서비스에 로그인해 주세요. ".repeat(10).trim(),
+    ].map((text) => ({
+      name: `${mode} ${text.length} characters in an editor that reads keys`,
+      field: "keyed",
+      text,
+      mode,
+      submit: true,
+      sent: [text],
+      left: "",
+    })),
+  ),
+  {
+    name: "targeted Thai in an editable keeps its text",
+    field: "editable",
+    text: "สวัสดี ok ครับ",
+    mode: "replace",
+    submit: true,
+    sent: ["สวัสดี ok ครับ"],
+    left: "",
+  },
   { name: "Thai in a textarea keeps keys", field: "textarea", text: "ติดขัด ok", sent: [], left: "ติดขัด ok" },
   { name: "Thai in a terminal keeps keys", field: "terminal", text: "ติดขัด\nok\n", sent: ["ติดขัด", "ok"], left: "" },
 ];
@@ -3232,6 +3341,7 @@ async function runTypingAtFocusScenario(browser: BrowserHost, origin: string): P
         const result = await callBrowserTool(browser, "type", {
           tabId: tab.id,
           text: trial.text,
+          ...(trial.mode ? { target: { kind: "css", selector: `#${trial.field}` }, mode: trial.mode } : {}),
           submit: trial.submit ?? false,
         });
         const observed = typingAtFocusObservation.parse(await page.executeJavaScript("window.observe()", true));
@@ -3261,12 +3371,14 @@ async function runTypingAtFocusScenario(browser: BrowserHost, origin: string): P
 }
 
 async function runTypingFocusScenario(browser: BrowserHost, origin: string): Promise<void> {
-  const { tab, contents } = await openTabWithContents(browser, new URL("/blocking-frame?typing-focus", origin).href);
+  const pageUrl = new URL("/blocking-frame?typing-focus", origin);
+  pageUrl.hostname = "a.app.localhost";
+  const { tab, contents } = await openTabWithContents(browser, pageUrl.href);
   const cases = [];
   try {
     await waitForKeyInput(browser, tab.id, contents);
     for (const surface of typingSurfaces) {
-      const frame = await typingDocument(contents, surface, origin);
+      const frame = await typingDocument(contents, surface, pageUrl.origin);
       for (const trial of typingTrials(surface)) {
         const name = `${surface}: ${trial.name}`;
         const transfer = trial.change === "sibling" || trial.change === "parent";
@@ -3312,7 +3424,7 @@ async function runTypingFocusScenario(browser: BrowserHost, origin: string): Pro
     const failures = cases.filter(({ safe }) => !safe);
     const report = { status: failures.length ? "issues_found" : "passed", versions: process.versions, cases };
     await writeJsonReport(".openbot-build/browser-typing-focus.json", report);
-    assert.equal(cases.length, 53);
+    assert.equal(cases.length, 59);
     assert.deepEqual(failures, []);
   } finally {
     await runCauseEffect(browser.close(tab.id));
@@ -3457,6 +3569,53 @@ async function readNewTabFocus(
   };
 }
 
+async function readRaisesAfterLeavingApp(
+  browser: BrowserHost,
+  origin: string,
+  tabId: string,
+  window: BrowserWindow,
+): Promise<string[]> {
+  const raises: string[] = [];
+  const earlierTabIds = new Set(browser.listTabs().map((tab) => tab.id));
+  const leaveApp = async () => {
+    window.blur();
+    await waitFor(async () => BrowserWindow.getFocusedWindow() === null, "another app in front");
+  };
+  const leaveWhileLoading = async (load: () => Promise<unknown>) => {
+    const loading = load();
+    await leaveApp();
+    await loading;
+  };
+  const slowPage = `${origin}/slow-document`;
+  const steps = {
+    agentOpen: () => leaveWhileLoading(() => runCauseEffect(browser.open(slowPage, "smoke-thread", "smoke-bot"))),
+    personOpen: () =>
+      leaveWhileLoading(() => runCauseEffect(browser.open(slowPage, "smoke-thread", "smoke-bot", true))),
+    personAddress: () => leaveWhileLoading(() => runCauseEffect(browser.loadUrl(tabId, slowPage))),
+    agentNewTab: async () => {
+      await runCauseEffect(browser.loadUrl(tabId, `${origin}/focus-navigation`));
+      await focusAppWindow(window);
+      await leaveApp();
+      const result = await callBrowserTool(browser, "click", {
+        tabId,
+        target: { kind: "role", role: "link", name: "New tab", exact: true },
+      });
+      if (!result.success) throw new Error(`The new tab click behind another app failed: ${toolError(result)}`);
+      await waitFor(async () => browser.activeTabId !== tabId, "new tab shown behind another app");
+    },
+  };
+  for (const [name, step] of Object.entries(steps)) {
+    await runCauseEffect(browser.activate(tabId));
+    await focusAppWindow(window);
+    await step();
+    await new Promise((resolve) => setImmediate(resolve));
+    if (BrowserWindow.getFocusedWindow() !== null) raises.push(name);
+    for (const tab of browser.listTabs()) if (!earlierTabIds.has(tab.id)) await runCauseEffect(browser.close(tab.id));
+  }
+  await focusAppWindow(window);
+  return raises;
+}
+
 async function runFocusScenario(browser: BrowserHost, origin: string, window: BrowserWindow): Promise<void> {
   await focusAppWindow(window);
   const { tab: sameWindowTab, contents: sameWindowContents } = await openTabWithContents(browser, origin);
@@ -3511,6 +3670,7 @@ async function runFocusScenario(browser: BrowserHost, origin: string, window: Br
   if (!afterFragment.success) throw new Error(`The navigation after a fragment failed: ${toolError(afterFragment)}`);
   sameWindowFocus.afterFragment = webContents.getFocusedWebContents() === window.webContents;
   const newTabFocus = await readNewTabFocus(browser, sameWindowTab.id, sameWindowContents, window);
+  const raisesAfterLeavingApp = await readRaisesAfterLeavingApp(browser, origin, sameWindowTab.id, window);
   await runCauseEffect(browser.close(sameWindowTab.id));
   window.webContents.focus();
   await waitFor(async () => webContents.getFocusedWebContents() === window.webContents, "app window focus for open");
@@ -3528,6 +3688,7 @@ async function runFocusScenario(browser: BrowserHost, origin: string, window: Br
     sameWindowFocus,
     appWindowBlurs,
     newTabFocus,
+    raisesAfterLeavingApp,
     hiddenAddressKeptAppFocus,
     addressFocusedTab,
     openedFocusedTab,
@@ -3541,6 +3702,8 @@ async function runFocusScenario(browser: BrowserHost, origin: string, window: Br
     throw new Error("A new tab from an agent click took the focus from the app window until its page loaded.");
   if (!newTabFocus.personClickFocusedNewTab)
     throw new Error("A new tab from a click of the person did not have focus when its page loaded.");
+  if (raisesAfterLeavingApp.length > 0)
+    throw new Error(`The app window came in front of another app: ${raisesAfterLeavingApp.join(", ")}.`);
   if (!hiddenAddressKeptAppFocus)
     throw new Error("A page that loaded in a hidden view took focus from the app window.");
   if (!addressFocusedTab)
@@ -3675,8 +3838,6 @@ async function runRedirectNavigationScenario(browser: BrowserHost, origin: strin
 
 async function runSelectPostbackScenario(browser: BrowserHost, origin: string): Promise<void> {
   const { tab, contents } = await openTabWithContents(browser, `${origin}/select-postback`);
-  const otherOption =
-    "The page reloaded after the select changed, and the select now shows another option. Call select_option again on the new page.";
   const country = { kind: "css", selector: "#country" };
   const tags = { kind: "css", selector: "#tags" };
   const steps: Array<{ step: string; success: boolean; error: string | null; posted: string }> = [];
@@ -3693,11 +3854,7 @@ async function runSelectPostbackScenario(browser: BrowserHost, origin: string): 
   try {
     await waitForPresentedFrame(contents);
     const typeahead = await run("typeahead", "select_option", { target: country, values: ["cl"] });
-    const intermediate = typeahead.outcome.error?.includes(otherOption) && typeahead.outcome.posted === "Posted ca|";
-    const final = intermediate
-      ? await run("typeahead-retry", "select_option", { target: country, values: ["cl"] })
-      : typeahead;
-    if (!final.outcome.success || final.outcome.posted !== "Posted cl|") {
+    if (!typeahead.outcome.success || typeahead.outcome.posted !== "Posted cl|") {
       throw new Error(`A postback select did not reach the option: ${JSON.stringify(steps)}`);
     }
     const direct = await run("typeahead-snapshot", "select_option", {
@@ -3723,12 +3880,9 @@ async function runSelectPostbackScenario(browser: BrowserHost, origin: string): 
     if (!severalReached && !several.outcome.error?.includes("could not reach the requested selection")) {
       throw new Error(`A postback multi-select did not report its limit: ${JSON.stringify(steps)}`);
     }
-    const unlabeled = await run("arrow-keys", "select_option", { target: country, values: ["none"] });
-    if (
-      !unlabeled.outcome.posted.startsWith("Posted ") ||
-      unlabeled.outcome.error?.includes("does not belong to the document")
-    ) {
-      throw new Error(`An arrow-key postback select left the tab blank: ${JSON.stringify(steps)}`);
+    const unlabeled = await run("no-label", "select_option", { target: country, values: ["none"] });
+    if (!unlabeled.outcome.success || !unlabeled.outcome.posted.startsWith("Posted none|")) {
+      throw new Error(`A postback select did not reach the option with no label: ${JSON.stringify(steps)}`);
     }
   } finally {
     await runCauseEffect(browser.close(tab.id));
@@ -3752,6 +3906,21 @@ async function runSelectOptionChanges(browser: BrowserHost, origin: string): Pro
     { reaction: "mark-text", labels: shared, values: ["red"], selected: "Now Red", error: null },
     { reaction: "mark-value", labels: shared, values: ["red"], selected: "Red", error: null },
     { reaction: "reset", labels: distinct, values: ["red"], selected: "Blue", error: "expected 0, got 2" },
+    { reaction: "reset", labels: shared, values: ["rose"], selected: "Blue", error: "expected 1, got 2" },
+    { reaction: "late-save", labels: shared, values: ["red"], selected: "Red", error: null },
+    { reaction: "late-save", labels: shared, values: ["rose"], selected: "Rose", error: null },
+    { reaction: "keep", labels: "Choose,🌐 Auto,Blue", values: ["🌐 Auto"], selected: "🌐 Auto", error: null },
+    { reaction: "keep", labels: "Red,Rose,Blue", values: [""], selected: "Red", error: null, listBox: true },
+    { reaction: "keep", labels: "Choose,\u00a0Apple,Avocado", values: ["avocado"], selected: "Avocado", error: null },
+    { reaction: "keep", labels: "Choisir,Égypte,Espagne", values: ["espagne"], selected: "Espagne", error: null },
+    { reaction: "keep", labels: "Vyberte,Cuba,Čad,Dánsko", values: ["čad"], selected: "Čad", error: null },
+    { reaction: "keep", labels: "Seçin,Iğdır,İstanbul", values: ["İstanbul"], selected: "İstanbul", error: null },
+    { reaction: "keep", labels: "Choose,Chile,Colombia", values: ["chile"], selected: "Chile", error: null },
+    { reaction: "keep", labels: "Choose,Szeged,Siófok", values: ["szeged"], selected: "Szeged", error: null },
+    { reaction: "keep", labels: "Choose,Aalborg,Amager", values: ["aalborg"], selected: "Aalborg", error: null },
+    { reaction: "keep", labels: "Choose,Ljubljana,Lika", values: ["ljubljana"], selected: "Ljubljana", error: null },
+    { reaction: "keep", labels: "Choose,Iceland,Yemen", values: ["yemen"], selected: "Yemen", error: null },
+    { reaction: "keep", labels: "Choose,\u200fEgg,Elm", values: ["\u200fEgg"], selected: "\u200fEgg", error: null },
     { reaction: "remove", labels: distinct, values: ["red", "blue"], selected: "Red,Blue", error: null },
     { reaction: "keep", labels: "Choose,Red,,Blue", values: ["none"], selected: "", error: null, listBox: true },
   ];
@@ -3774,11 +3943,13 @@ async function runSelectOptionChanges(browser: BrowserHost, origin: string): Pro
           values,
         });
         const page: DynamicRecord = await contents.executeJavaScript(
-          "({ selected: Array.from(document.querySelector('#color').selectedOptions, option => option.text).join(','), changes: window.changes })",
+          "Promise.resolve(window.saving).then(() => ({ selected: Array.from(document.querySelector('#color').selectedOptions, option => option.text).join(','), changes: window.changes }))",
           true,
         );
         const answer = result.success ? null : toolError(result);
-        const passed = page.selected === selected && (error === null ? answer === null : !!answer?.includes(error));
+        const oneChange = values.length > 1 || (Array.isArray(page.changes) && page.changes.length === 1);
+        const passed =
+          oneChange && page.selected === selected && (error === null ? answer === null : !!answer?.includes(error));
         failed ||= !passed;
         outcomes.push({ reaction, labels, values, passed, answer, ...page });
       } finally {
@@ -3836,10 +4007,9 @@ async function runSelectNavigationKinds(browser: BrowserHost, origin: string): P
     await writeJsonReport(".openbot-build/browser-select-navigation-report.json", outcomes);
   }
   const labels: Record<string, string> = { cl: "Chile", de: "Germany" };
-  const wrong = outcomes.filter(({ kind, wanted, success, answer, page }) => {
+  const wrong = outcomes.filter(({ kind, wanted, success, page }) => {
     const reached = kind === "download" ? page.includes(`${labels[wanted]}`) : page.includes(`Opened ${wanted}`);
-    const directOrSamePage = wanted === "de" || kind === "download";
-    return success ? !reached : directOrSamePage || !answer.includes("The page reloaded before select_option reached");
+    return !success || !reached;
   });
   if (wrong.length > 0) throw new Error(`A select that navigates gave a wrong answer: ${JSON.stringify(wrong)}`);
 }
@@ -4604,9 +4774,77 @@ async function runFileInputPagesScenario(browser: BrowserHost, origin: string, t
   report.sameRefUploadsTwice = (await contents.executeJavaScript("document.body.dataset.uploads", true)) === "2";
   await runCauseEffect(browser.close(tab.id));
   Object.assign(report, await pointUploadReport(browser, new URL(origin).port, path));
+  Object.assign(report, await sameSiteFrameReport(browser, new URL(origin).port, path));
   await writeJsonReport(".openbot-build/browser-file-input-pages.json", report);
   if (Object.values(report).includes(false))
     throw new Error(`A file input changed how a page is read: ${JSON.stringify(report)}`);
+}
+
+async function sameSiteFrameReport(browser: BrowserHost, port: string, path: string): Promise<Record<string, boolean>> {
+  const page = `http://a.app.localhost:${port}`;
+  const frameUrl = `http://b.app.localhost:${port}/same-site-controls`;
+  const { tab, contents } = await openTabWithContents(browser, `${page}/child`);
+  await contents.executeJavaScript(
+    `new Promise((done) => {
+      document.body.innerHTML = '<iframe id="controls" style="border:0;width:600px;height:300px"></iframe>';
+      const frame = document.querySelector('#controls');
+      frame.onload = () => done(true);
+      frame.src = ${JSON.stringify(frameUrl)};
+    })`,
+    true,
+  );
+  await waitForPresentedFrame(contents);
+  const frame = contents.mainFrame.framesInSubtree.find(({ url }) => url === frameUrl);
+  assert.ok(frame);
+  const act = async (tool: string, name: string, input: { values?: string[]; paths?: string[] } = {}) => {
+    const { elements, revision } = await runCauseEffect(browser.snapshot(tab.id));
+    const target = { kind: "ref", ref: elements.find((element) => element.name === name)?.ref, revision };
+    return callBrowserTool(browser, tool, { tabId: tab.id, target, ...input });
+  };
+  const state = async () => String(await frame.executeJavaScript("JSON.stringify(document.body.dataset)", true));
+  const documents: Array<ReadonlySet<string>> = [];
+  const stopWatching = browser.onDocumentChanged((tabId, ids) => {
+    if (tabId === tab.id) documents.push(ids);
+  });
+  const changedDocuments = async (script: string) => {
+    documents.length = 0;
+    await contents.executeJavaScript(script, true);
+    await waitFor(async () => documents.length > 0, "the documents of the page after a frame change");
+    return documents.at(-1)?.size;
+  };
+  try {
+    const clicked = await act("click", "Send");
+    const selected = await act("select_option", "Mode", { values: ["b"] });
+    const uploaded = await act("upload_files", "Report", { paths: [path] });
+    const chosen = await act("upload_files", "Choose file", { paths: [path] });
+    const observed = await state();
+    const kept = await changedDocuments(
+      "document.body.append(Object.assign(document.createElement('iframe'), { src: '/child' }))",
+    );
+    const left = await changedDocuments("document.querySelector('#controls').src = '/child'");
+    await contents.executeJavaScript(`document.querySelector("#controls").src = ${JSON.stringify(frameUrl)}`, true);
+    await waitFor(
+      async () => (await runCauseEffect(browser.snapshot(tab.id))).elements.some(({ name }) => name === "Send"),
+      "the same-site frame",
+    );
+    await contents.executeJavaScript(
+      "document.body.insertAdjacentHTML('beforeend', '<div style=\"position:fixed;inset:0\"></div>')",
+      true,
+    );
+    await waitForPresentedFrame(contents);
+    const covered = await act("click", "Send");
+    return {
+      sameSiteFrameInPageProcess: frame.processId === contents.mainFrame.processId,
+      sameSiteFrameActions: clicked.success && selected.success && uploaded.success && chosen.success,
+      sameSiteFrameState: observed === '{"clicks":"1","mode":"b","files":"report.txt;report.txt;"}',
+      sameSiteFrameUploadKept: kept === 1,
+      sameSiteFrameUploadLeft: left === 0,
+      sameSiteFrameCoveredClickRefused: !covered.success && toolError(covered).includes("covered by div"),
+    };
+  } finally {
+    stopWatching();
+    await runCauseEffect(browser.close(tab.id));
+  }
 }
 
 async function pointUploadReport(browser: BrowserHost, port: string, path: string): Promise<Record<string, boolean>> {
@@ -4619,7 +4857,7 @@ async function pointUploadReport(browser: BrowserHost, port: string, path: strin
         ),
     },
     isStopping: () => false,
-    hasTakeover: () => false,
+    takeoverBlock: () => undefined,
   });
   const upload = (tabId: string, y: number) => {
     browserToolCall += 1;
@@ -4761,7 +4999,7 @@ async function runControlActions(browser: BrowserHost, tabId: string, v2Contents
     !sorted.success ||
     !isDynamicRecord(sortValue) ||
     sortValue.value !== "Price (high to low)" ||
-    JSON.stringify(sortValue.changes) !== JSON.stringify(["2:true", "3:true"])
+    JSON.stringify(sortValue.changes) !== JSON.stringify(["3:false"])
   ) {
     throw new Error(
       `V2 select did not follow a select that the page replaced: ${toolError(sorted)} ${JSON.stringify(sortValue)}`,
@@ -5784,6 +6022,40 @@ async function runScreenshotFormatScenario(browser: BrowserHost, origin: string,
     pngBytes: saved.bytes.length,
   });
   process.stdout.write("BrowserHost: photo pages gave JPEG images; text and saved screenshots stayed PNG.\n");
+  await checkFullWidthPage(browser, origin);
+}
+
+async function checkFullWidthPage(browser: BrowserHost, origin: string): Promise<void> {
+  const { tab, contents } = await openTabWithContents(browser, `${origin}/full-width-page`);
+  try {
+    const sizes: { viewport: number; page: number; rightEdge: number[] }[] = [];
+    for (const size of [{ preset: "fill" }, { preset: "custom", width: 402, height: 874, deviceScaleFactor: 1 }]) {
+      const environment = await callBrowserTool(browser, "set_environment", { tabId: tab.id, ...size });
+      if (!environment.success) throw new Error(`Full-width page size failed: ${toolError(environment)}`);
+      await waitForPresentedFrame(contents);
+      const [viewport = 0, page = 0] = z
+        .array(z.number())
+        .parse(
+          await contents.executeJavaScript("[innerWidth, document.documentElement.getBoundingClientRect().width]"),
+        );
+      const shot = await callBrowserTool(browser, "screenshot", { tabId: tab.id });
+      const picture = shot.contentItems.find((item) => item.type === "inputImage");
+      if (!shot.success || !picture) throw new Error(`No full-width screenshot: ${toolError(shot)}`);
+      const image = nativeImage.createFromDataURL(picture.imageUrl);
+      const { width, height } = image.getSize();
+      const offset = (Math.floor(height / 2) * width + width - 3) * 4;
+      sizes.push({ viewport, page, rightEdge: [...image.toBitmap().subarray(offset, offset + 3)] });
+    }
+    await writeJsonReport(".openbot-build/browser-full-width-page.json", { sizes });
+    for (const { viewport, page, rightEdge } of sizes) {
+      assert.equal(page, viewport, "A page that does not scroll lost width to a scrollbar.");
+      assert.deepEqual(rightEdge, [0, 0, 255], "The screenshot lost the right edge of a full-width page.");
+    }
+    assert.equal(sizes.at(-1)?.viewport, 402);
+  } finally {
+    await runCauseEffect(browser.close(tab.id));
+  }
+  process.stdout.write("BrowserHost: a page that does not scroll used the full width.\n");
 }
 
 async function runStyledRadioScenario(browser: BrowserHost, origin: string): Promise<void> {
@@ -5980,7 +6252,7 @@ function smokeUploads(browser: BrowserHost): BrowserUploads {
         ),
     },
     isStopping: () => false,
-    hasTakeover: () => false,
+    takeoverBlock: () => undefined,
   });
 }
 

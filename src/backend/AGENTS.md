@@ -132,6 +132,9 @@ directory touches `apps/auth-api/migrations/`.
   rejects hand-written `BEGIN`, `COMMIT`, `END`, `ROLLBACK`, `SAVEPOINT` and `RELEASE`.
 - A nested `withTransaction` runs in a savepoint. Its error rolls back only its level and is thrown
   again. To keep the caller's writes, catch the error outside the nested call (see `CrmStore.#decide`).
+- `withTransaction` nests only inside a transaction that one of these two helpers opened. When the
+  rollback of the outermost level fails, the next `DatabaseCore.connection` read or `withTransaction`
+  call rolls it back, so later writes still commit.
 - `withTransactionAsync` never nests. Use it only on a connection with one user at a time, such as the
   Claude history index.
 - A migration has no backup. Keep a schema change and its `schema_migrations` marker in one call.

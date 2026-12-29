@@ -227,6 +227,7 @@ export function SettingsVoiceTab(props: SettingsVoiceTabProps) {
   );
   const server = () => props.store.state.server;
   const serverDictates = () => server()?.routes.dictation === true;
+  const chosenLanguages = () => (props.store.languagesAreAutomatic() ? [] : preferredLanguages());
   const serverSpeaks = () => server()?.routes.speech === true;
   const serverSpeakNote = () => {
     if (!serverSpeaks()) return undefined;
@@ -251,11 +252,13 @@ export function SettingsVoiceTab(props: SettingsVoiceTabProps) {
     if (parakeetFindsLanguage())
       return t("settings.voice.language.parakeetChoose", {
         englishSize: modelSize("parakeet-unified-en-0.6b"),
+        chineseSize: modelSize("qwen3-asr-0.6b"),
         size: modelSize("whisper-turbo"),
       });
     if (parakeetHearsEnglish())
       return t("settings.voice.language.parakeetEnglish", {
         automaticSize: modelSize("parakeet-tdt-0.6b-v3"),
+        chineseSize: modelSize("qwen3-asr-0.6b"),
         size: modelSize("whisper-turbo"),
       });
     const fixed = fixedLanguage();
@@ -268,9 +271,13 @@ export function SettingsVoiceTab(props: SettingsVoiceTabProps) {
     if (languageChoosesModel()) props.store.useModelForLanguage(parakeetLanguageModel(language), language);
     else props.store.setLanguage(language);
   };
-  const preferredText = () => format.list(preferredLanguages().map((language) => t(LANGUAGE_NAMES[language])));
+  const preferredText = () =>
+    chosenLanguages().length > 0
+      ? format.list(chosenLanguages().map((language) => t(LANGUAGE_NAMES[language])))
+      : t("settings.voice.language.automatic");
 
   const speech = () => props.store.state.speech;
+  const geminiLiveKeyKnown = () => Boolean(speech().settings?.geminiLive) && props.store.state.geminiLiveKey !== null;
   const elevenLabsKeySaved = () => props.store.state.statuses[ELEVENLABS_VOICE_MODEL_ID]?.phase === "ready";
   const cloudProvider = (): DictationKeyProvider | undefined => {
     const model = activeModel();
@@ -676,10 +683,10 @@ export function SettingsVoiceTab(props: SettingsVoiceTabProps) {
             label={t("settings.voice.geminiLive.title")}
             description={t("settings.voice.geminiLive.description")}
           />
-          <Show when={speech().settings?.geminiLive}>
+          <Show when={geminiLiveKeyKnown()}>
             <VoiceKeyRow
               providerName={GEMINI_LIVE_PROVIDER_NAME}
-              saved={props.store.state.geminiLiveKey}
+              saved={props.store.state.geminiLiveKey === true}
               onSave={(key) => props.store.saveGeminiLiveKey(key)}
               onRemove={() => void props.store.removeGeminiLiveKey()}
             />
@@ -804,7 +811,8 @@ export function SettingsVoiceTab(props: SettingsVoiceTabProps) {
       </Show>
       <Show when={panel.languages}>
         <VoiceLanguagesDialog
-          chosen={preferredLanguages()}
+          chosen={chosenLanguages()}
+          canBeAutomatic={props.store.canBeAutomatic()}
           onChange={(languages) => props.store.setPreferredLanguages(languages)}
           onClose={() =>
             setPanel((current) => {

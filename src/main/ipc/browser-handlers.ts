@@ -16,6 +16,7 @@ import {
   BROWSER_HTTP_SIGN_IN_CAPABILITY,
   BROWSER_HTTP_SIGN_IN_ROUTES,
   decodeBrowserHttpSignInSnapshot,
+  remoteHttpSignInAnswer,
 } from "@openbot/contracts/team-protocol/browser-http-sign-in-v1";
 import {
   BROWSER_PAGE_STATE_CAPABILITY,
@@ -350,7 +351,7 @@ export function browserIpcHandlers({
       ),
       close: payloadHandler(stringPayload("tabId"), (tabId) =>
         routeToServer(remoteServers.activeServerId, {
-          local: () => runCauseEffect(browser.close(tabId)),
+          local: () => runCauseEffect(browser.close(tabId, "person")),
           remote: (serverId) =>
             runCauseEffect(
               remoteServers.request(serverId, TEAM_API_ROUTES.browser.close, decodeVoid, {
@@ -414,7 +415,7 @@ export function browserIpcHandlers({
             await runCauseEffect(
               remoteServers.request(serverId, BROWSER_HTTP_SIGN_IN_ROUTES.answer, decodeBrowserHttpSignInSnapshot, {
                 method: "POST",
-                body: answer,
+                body: remoteHttpSignInAnswer(answer),
               }),
             );
           },

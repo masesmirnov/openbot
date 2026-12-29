@@ -40,7 +40,7 @@ export interface LostClientComputer {
   lostAt: number;
 }
 
-export type ComputerRequesters = readonly string[] | "unknown" | null;
+export type ComputerRequesters = readonly string[] | "unknown" | "script" | null;
 
 export interface ClientComputer {
   computers(memberId: string): readonly ClientComputerInfo[];
@@ -72,6 +72,9 @@ const SHOWN_LOST_COMPUTERS = 5;
 
 const UNKNOWN_REQUESTER =
   "OpenBot does not know which person this work is for, so it cannot use a shared computer now, and sharing is not the cause. Tell the person to send the request again in a new message in the OpenBot app. Do not try another way to reach their computer.";
+
+const SCRIPT_REQUESTER =
+  "A local script sent this message, not a person in the OpenBot app, so it cannot use a person's shared computer, and sharing is not the cause. When the request is about the computer that runs you, use your own shell, files and browser for it. When it is about another computer, tell the person to send the request to you in their own message in the OpenBot app. Do not tell them to change a setting, and do not try another way to reach that computer.";
 
 const NOT_PERSON_TURN =
   "This turn cannot use the person's computer, and sharing is not the cause. A shared computer works only in a turn whose messages all come from the one person who shares it, and this turn did not come only from that person (for example, it also holds a message from another agent, a routine or another person). Tell the person to send the request again in their own message. Do not try another way to reach their computer.";
@@ -123,7 +126,7 @@ function failure(text: string): DynamicToolResult {
   return { success: false, contentItems: [{ type: "inputText", text }] };
 }
 
-function personTurn(requesters: Exclude<ComputerRequesters, "unknown">): requesters is readonly string[] {
+function personTurn(requesters: Exclude<ComputerRequesters, "unknown" | "script">): requesters is readonly string[] {
   return requesters !== null && requesters.length <= 1;
 }
 
@@ -259,13 +262,16 @@ function renameCheck(
   return null;
 }
 
-const COMPUTER_USE_NOTE = `A computer marked Computer Use also lets you control its apps with the mouse and keyboard through two more ${USER_COMPUTER_TOOL} actions (they are not separate tools): first action computer_tools once, for the Computer Use tool names; then action computer_use with tool (one of those names) and arguments (an object), such as get_window_state before click or type_text. For their signed-in Chrome, use get_guide topic browser and get_browser_state on that computer. Use browser_prepare with existing_profile only on request. Only the person can enable access in Settings > Computer Use there. The person sees your cursor and glow on their screen and can stop you.`;
+const COMPUTER_USE_NOTE = `A computer marked Computer Use also lets you control its apps with the mouse and keyboard through two more ${USER_COMPUTER_TOOL} actions (they are not separate tools): first action computer_tools once, for the Computer Use tool names; then action computer_use with tool (one of those names) and arguments (an object), such as get_window_state before click or type_text. For their signed-in Chrome, call get_browser_state on that computer and do what its answer says. Use browser_prepare with existing_profile only on request. Only the person can enable access in Settings > Computer Use there. The person sees your cursor and glow on their screen and can stop you.`;
 
 export const MACOS_UNRESOLVED_WINDOW_RULE =
   "When a read has degraded_reason ax_window_unresolved, or a pixel action is refused with reason window_never_read, the driver kept no screenshot frame for that window: call get_window_state on it again with include_accessibility_tree false and include_screenshot true, and take x,y from that screenshot.";
 
+export const WINDOWS_FRONT_TIME_RULE =
+  "When a window is not in front, one foreground run_steps call can keep it in front for 2 seconds in total, and for 250 ms without input. Then the driver stops after some steps ran. So use delay_ms 100 or less and at most 5 steps in a foreground call. When the steps need longer waits or more time, call bring_to_front with the pid and window_id first: then these limits do not apply.";
+
 const WINDOWS_COVERED_BROWSER_NOTE =
-  "On a Windows computer, a window picture of Chrome, Edge or another Chromium app can show a blank page while other windows cover the app, with no error. Take it without screenshot_out_file, and look at it before you attach or describe it. When the page is blank, use get_browser_state with include_screenshot true, or bring_to_front and a new window picture; the app needs about a second to draw, so try that picture twice. When it stays blank, do not send it: ask the person to uncover that window.";
+  "On a Windows computer, a window picture of Chrome, Edge or another Chromium app can show a blank page while other windows cover the app, with no error. Take it without screenshot_out_file, and look at it before you attach or describe it. When the page is blank, use bring_to_front and a new window picture; the app needs about a second to draw, so try that picture twice. When it stays blank, do not send it: ask the person to uncover that window.";
 
 function computerUseMissing(computer: ClientComputerInfo): string {
   return `Computer Use is not available on "${computer.name}". The person must update OpenBot on that computer and set up Computer Use there. You can still use the other actions.`;
@@ -283,7 +289,7 @@ export function userComputerTurnNote(computers: readonly ClientComputerInfo[]): 
     "Your own shell, files and browser are on the server, not on these computers. Use user_computer when the person asks about their computer, its files, apps or browser. A denied action is final.",
     ...(computers.some((computer) => computer.computerUse) ? [COMPUTER_USE_NOTE] : []),
     ...(computers.some((computer) => computer.computerUse && computer.platform === "win32")
-      ? [WINDOWS_COVERED_BROWSER_NOTE]
+      ? [WINDOWS_COVERED_BROWSER_NOTE, `For Computer Use on Windows: ${WINDOWS_FRONT_TIME_RULE}`]
       : []),
     ...(computers.some((computer) => computer.computerUse && computer.platform === "darwin")
       ? [`For Computer Use on a Mac: ${MACOS_UNRESOLVED_WINDOW_RULE}`]
@@ -309,6 +315,7 @@ export const runUserComputerTool = Effect.fn("runUserComputerTool")(function* (
   if (place === "channel") return failure(IN_CHANNEL);
   if (!computer) return failure(notReachable(null, undefined));
   if (requesters === "unknown") return failure(UNKNOWN_REQUESTER);
+  if (requesters === "script") return failure(SCRIPT_REQUESTER);
   if (!personTurn(requesters)) return failure(NOT_PERSON_TURN);
   const [memberId] = requesters;
   const computers = memberId === undefined ? [] : computer.computers(memberId);

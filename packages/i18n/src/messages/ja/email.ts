@@ -72,6 +72,10 @@ export const messages = {
   "email.filter.remove": "{name} フィルターを解除",
   "email.filter.fromName": "差出人: {name}",
   "email.filter.showAnyone": "すべての差出人のメールを表示",
+  "email.filter.anyTag": "すべてのタグ",
+  "email.sort.label": "並べ替え",
+  "email.sort.date": "日付",
+  "email.sort.tags": "タグ",
 
   "email.senders.label": "{folder} に振り分ける差出人",
   "email.senders.add": "差出人を追加",
@@ -103,6 +107,8 @@ export const messages = {
   "email.thread.attachments": "添付ファイル",
   "email.attachment.save": "{name}を保存",
   "email.thread.truncated": "このメッセージは長すぎるため、すべてを表示できません。",
+  "email.thread.draftNotEditable":
+    "この下書きには書式や添付ファイルがあるか、長すぎるため、ここでは変更できません。作成したメールアプリで変更してください。",
   "email.thread.content": "メッセージの内容",
   "email.thread.showPictures": "画像を表示",
   "email.thread.loading": "スレッドを読み込み中",
@@ -218,6 +224,9 @@ export const messages = {
   "email.compose.send": "送信",
   "email.compose.sent": "送信しました",
   "email.compose.saveFailed": "下書きを保存できませんでした",
+  "email.compose.senderReplaced": "{address} から送信しました",
+  "email.compose.senderReplacedHint":
+    "Gmail は {alias} を使用しませんでした。Gmail の「設定 > アカウント > 名前」（送信元アドレスの一覧）に追加され、確認済みになっているか確かめてください。",
   "email.compose.failed": "メールを送信できませんでした。",
   "email.compose.tooManyRecipients": "宛先、CC、BCC のアドレスは合わせて {limit} 件以下にしてください。",
   "email.compose.invalidRecipients": "赤色のアドレスを修正してください。",

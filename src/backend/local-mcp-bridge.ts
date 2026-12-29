@@ -17,6 +17,7 @@ import {
 } from "@modelcontextprotocol/sdk/types.js";
 import { isString } from "@openbot/contracts/runtime-values";
 import { Deferred, Effect, Exit } from "effect";
+import { ChunkedServerResponse } from "./chunked-server-response";
 import { runCauseEffect } from "./effect-boundary";
 import { type McpOperationError, mcpCall, mcpFailure, mcpResult, mcpSync } from "./mcp-effects";
 import { type DynamicToolResult, isRecord, PROVIDER_STOPPED_WAITING } from "./protocol";
@@ -104,6 +105,8 @@ const LISTED_TIMES_KEPT = 16;
 const LIST_RECEIVED_CURSOR = "openbot-list-received";
 
 const LOCAL_MCP_KEEP_ALIVE_MS = 95_000;
+
+const MAX_BRIDGE_BODY_BYTES = 1_000_000;
 
 const EXCHANGES_KEPT = 12;
 
@@ -423,7 +426,10 @@ export class LocalMcpBridge {
       mcpSync(() =>
         this.#countTraffic(
           keepIdleConnections(
-            createServer((request, response) => void runCauseEffect(this.#handle(request, response))),
+            createServer(
+              { ServerResponse: ChunkedServerResponse },
+              (request, response) => void runCauseEffect(this.#handle(request, response)),
+            ),
           ),
         ),
       ),
@@ -667,9 +673,8 @@ export class LocalMcpBridge {
     return null;
   }
 }
-export const readJsonBody = Effect.fn("LocalMcpBridge.readJsonBody")(function* (
+const readJsonBody = Effect.fn("LocalMcpBridge.readJsonBody")(function* (
   request: IncomingMessage,
-  maxBytes = 1_000_000,
 ): Effect.fn.Return<JSONRPCMessage | JSONRPCMessage[] | undefined, McpOperationError> {
   const chunks: Buffer[] = [];
   let size = 0;
@@ -684,7 +689,7 @@ export const readJsonBody = Effect.fn("LocalMcpBridge.readJsonBody")(function* (
       }
       const buffer = yield* mcpSync(() => (Buffer.isBuffer(next.value) ? next.value : Buffer.from(next.value)));
       size += buffer.length;
-      if (size > maxBytes) return yield* mcpFailure(new Error("MCP request body is too large."));
+      if (size > MAX_BRIDGE_BODY_BYTES) return yield* mcpFailure(new Error("MCP request body is too large."));
       chunks.push(buffer);
     }
   }).pipe(
@@ -697,17 +702,19 @@ export const readJsonBody = Effect.fn("LocalMcpBridge.readJsonBody")(function* (
       }),
     ),
   );
-  if (chunks.length === 0) return undefined;
-  return yield* mcpSync(() => {
-    const value = JSON.parse(Buffer.concat(chunks).toString("utf8"));
-    const decode = (item: unknown): JSONRPCMessage => {
-      const parsed = JSONRPCMessageSchema.safeParse(item);
-      if (!parsed.success) throw new Error("Invalid MCP JSON-RPC message.");
-      return parsed.data;
-    };
-    return Array.isArray(value) ? value.map(decode) : decode(value);
-  });
+  return yield* mcpSync(() => decodeJsonRpcBody(Buffer.concat(chunks)));
 });
+
+export function decodeJsonRpcBody(body: Buffer): JSONRPCMessage | JSONRPCMessage[] | undefined {
+  if (body.length === 0) return undefined;
+  const value = JSON.parse(body.toString("utf8"));
+  const decode = (item: unknown): JSONRPCMessage => {
+    const parsed = JSONRPCMessageSchema.safeParse(item);
+    if (!parsed.success) throw new Error("Invalid MCP JSON-RPC message.");
+    return parsed.data;
+  };
+  return Array.isArray(value) ? value.map(decode) : decode(value);
+}
 
 function hasProgressToken(body: JSONRPCMessage | JSONRPCMessage[] | undefined): boolean {
   const messages = Array.isArray(body) ? body : body ? [body] : [];

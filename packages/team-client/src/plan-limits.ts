@@ -3,6 +3,7 @@ import {
   type AccountUsageGroup,
   type AccountUsageLimit,
   type AccountUsageMoney,
+  type AccountUsageReadFailedCause,
   type AccountUsageWindow,
   type AgentProviderId,
   accountUsageCoversModel,
@@ -52,6 +53,12 @@ export interface PlanLimitListedWindow extends PlanLimitWindow {
 
 export type PlanLimitUnavailable = "readFailed" | "noReading";
 
+export const USAGE_READ_FAILED_CAUSE_TEXT = {
+  connection: "status.provider.usageNoConnection",
+  rateLimited: "status.provider.usageRateLimited",
+  refused: "status.provider.usageRefused",
+} as const satisfies Record<AccountUsageReadFailedCause, string>;
+
 export interface PlanLimitRow {
   provider: AgentProviderId;
   accountId: string | null;
@@ -61,6 +68,7 @@ export interface PlanLimitRow {
   remainingPercent: number;
   tone: PlanLimitTone;
   unavailable: PlanLimitUnavailable | null;
+  readFailedCause: AccountUsageReadFailedCause | null;
 }
 
 export interface PlanLimits {
@@ -177,6 +185,7 @@ export function planLimitRows(usage: AccountUsage | null | undefined): PlanLimit
       remainingPercent,
       tone: usageTone(remainingPercent),
       unavailable,
+      readFailedCause: (unavailable && limit.readFailedCause) ?? null,
     });
   }
   return rows.sort(
@@ -212,6 +221,105 @@ export function sharedLoginAccountId(
   return shared?.id ?? null;
 }
 
+const SAME_RESET_SECONDS = 5 * 60;
+
+type SharedLoginWindow = Pick<PlanLimitWindow, "durationMins" | "remainingPercent" | "resetsAt">;
+
+interface SharedLoginRow {
+  provider: AgentProviderId;
+  accountId: string | null;
+  windows: readonly SharedLoginWindow[];
+  money: readonly unknown[];
+}
+
+export type JoinedLoginRow<Row extends SharedLoginRow> = Row & { joinedAccountId?: string };
+
+export type UsageReadingAge = { kind: "live"; nowMs: number } | { kind: "saved" };
+
+export function joinSharedLoginRows<Row extends SharedLoginRow>(
+  rows: readonly Row[],
+  age: UsageReadingAge,
+  sharedAccountOf: (provider: AgentProviderId) => string | null,
+  joined: (reading: Row, own: Row, added: Row) => Row = (reading) => reading,
+): JoinedLoginRow<Row>[] {
+  return rows.flatMap((row): JoinedLoginRow<Row>[] => {
+    const sharedId = sharedAccountOf(row.provider);
+    if (sharedId === null || (row.accountId !== null && row.accountId !== sharedId)) return [row];
+    const own = rows.find((other) => other.provider === row.provider && other.accountId === null);
+    const added = rows.find((other) => other.provider === row.provider && other.accountId === sharedId);
+    if (!own || !added) return [row];
+    const oneAllowance =
+      age.kind === "live"
+        ? liveResetsAgree(own.windows, added.windows, age.nowMs)
+        : savedResetsMatch(own.windows, added.windows);
+    if (!oneAllowance) return [row];
+    if (row !== own) return [];
+    const nowMs = age.kind === "live" ? age.nowMs : 0;
+    const reading = readsLater(added, own, nowMs) ? added : own;
+    return [{ ...joined(reading, own, added), accountId: null, joinedAccountId: sharedId }];
+  });
+}
+
+function sameReset(first: number, second: number): boolean {
+  return Math.abs(first - second) <= SAME_RESET_SECONDS;
+}
+
+function savedResetsMatch(own: readonly SharedLoginWindow[], added: readonly SharedLoginWindow[]): boolean {
+  return (
+    own.length > 0 &&
+    own.length === added.length &&
+    own.every((window) =>
+      added.some(
+        (other) =>
+          other.durationMins === window.durationMins &&
+          other.resetsAt !== null &&
+          window.resetsAt !== null &&
+          sameReset(other.resetsAt, window.resetsAt),
+      ),
+    )
+  );
+}
+
+function liveResetsAgree(
+  own: readonly SharedLoginWindow[],
+  added: readonly SharedLoginWindow[],
+  nowMs: number,
+): boolean {
+  return own.every((window) => {
+    const reset = startedReset(window, nowMs);
+    const others = added.flatMap((other) => {
+      const otherReset = other.durationMins === window.durationMins ? startedReset(other, nowMs) : null;
+      return otherReset === null ? [] : [otherReset];
+    });
+    return reset === null || others.length === 0 || others.some((other) => sameReset(other, reset));
+  });
+}
+
+function isPastReset(window: SharedLoginWindow, nowMs: number): boolean {
+  return window.resetsAt !== null && window.resetsAt * 1_000 <= nowMs;
+}
+
+function startedReset(window: SharedLoginWindow, nowMs: number): number | null {
+  if (window.durationMins === null || window.remainingPercent === 100 || isPastReset(window, nowMs)) return null;
+  return window.resetsAt;
+}
+
+function readsLater(row: SharedLoginRow, other: SharedLoginRow, nowMs: number): boolean {
+  const rank = ({ windows, money }: SharedLoginRow) => {
+    const current = windows.filter((window) => !isPastReset(window, nowMs));
+    return [
+      current.length,
+      -Math.min(101, ...current.map((window) => window.remainingPercent)),
+      windows.length + money.length,
+    ];
+  };
+  const otherRank = rank(other);
+  const difference = rank(row)
+    .map((value, index) => value - (otherRank[index] ?? 0))
+    .find((value) => value !== 0);
+  return difference !== undefined && difference > 0;
+}
+
 export function usageLimitAccounts(usage: AccountUsage | null | undefined): HostProviderAccounts["providers"] {
   const ids = new Map<AgentProviderId, string[]>();
   for (const limit of usage?.limits ?? []) {
@@ -241,7 +349,7 @@ export function withUsageEvent(current: AccountUsage | null | undefined, event: 
       usageLimitKey(limit),
       keepUsageCredits(
         kept,
-        accountUsageHasReading(limit) || limit.readFailedReason || !kept
+        accountUsageHasReading(limit) || limit.readFailedReason || !kept || kept.readFailed
           ? limit
           : {
               ...withoutReadFailed(limit),
@@ -258,7 +366,11 @@ export function withUsageEvent(current: AccountUsage | null | undefined, event: 
   return { limits: [...limits.values()] };
 }
 
-function withoutReadFailed({ readFailed: _readFailed, ...limit }: AccountUsageLimit): AccountUsageLimit {
+function withoutReadFailed({
+  readFailed: _readFailed,
+  readFailedCause: _readFailedCause,
+  ...limit
+}: AccountUsageLimit): AccountUsageLimit {
   return limit;
 }
 

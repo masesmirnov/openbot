@@ -68,6 +68,11 @@ interface NoWindowResult {
   outgrownAfterCompaction: Pick<AgentContextState, "usage" | "compaction"> | null;
 }
 
+interface LongTurnsResult {
+  compactions: number;
+  errors: string[];
+}
+
 interface Report {
   passed: boolean;
   failures: string[];
@@ -75,6 +80,7 @@ interface Report {
   manual?: { compaction: AgentContextState["compaction"]; usedTokens: number | null };
   failed?: { compaction: AgentContextState["compaction"]; errors: string[] };
   unmarked?: UnmarkedResult[];
+  longTurns?: LongTurnsResult;
   restart?: RestartResult;
   noWindow?: NoWindowResult;
   fake?: FakeLine[];
@@ -153,6 +159,37 @@ async function unmarkedCompactions(message: string): Promise<UnmarkedResult> {
     usedAfterNextTurn: contextState(agent.id)?.usage?.usedTokens ?? null,
     showsSummary: JSON.stringify(conversation).includes("Unmarked summary text"),
   };
+}
+async function longTurnsAfterCompaction(): Promise<LongTurnsResult> {
+  const { id: agentId } = await runCauseEffect(
+    agents.createAgent({
+      name: "Long turns",
+      description: "Checks that long turns after a compaction do not stop compaction.",
+      avatarSeed: "opencode-compaction-long-turns",
+      avatarHue: null,
+      initialMessage: "Long turn.",
+    }),
+  );
+  let compaction = await waitForProvider("the first long-turn compaction", () => idle(agentId) && finished(agentId));
+  let compactions = 1;
+  for (const expected of [2, 3]) {
+    await runCauseEffect(agents.sendMessage({ agentId, text: "Long turn." }));
+    await waitForProvider(
+      `the long turn after compaction ${compactions}`,
+      () => idle(agentId) && contextState(agentId)?.usage?.usedTokens === 150_000,
+    );
+    await runCauseEffect(agents.sendMessage({ agentId, text: "Long turn." }));
+    const previous = compaction.id;
+    const next = await waitForProvider(
+      `the long-turn compaction ${expected}`,
+      () => idle(agentId) && contextState(agentId)?.usage?.usedTokens === 180_000 && finished(agentId, previous),
+      5_000,
+    ).catch(() => null);
+    if (!next) break;
+    compaction = next;
+    compactions = expected;
+  }
+  return { compactions, errors: errors.filter((error) => error.agentId === agentId).map((error) => error.code) };
 }
 async function contextAcrossRestarts(): Promise<RestartResult> {
   const { id: agentId } = await runCauseEffect(
@@ -349,9 +386,14 @@ try {
     { message: "Unmarked cut.", statuses: ["failed", "failed"], errors: FAILED_TWICE },
     { message: "Unmarked uncounted.", statuses: ["completed"], errors: [] },
   ];
-  const outcomes = await Promise.all(
-    expected.map(async (wanted) => ({ wanted, result: await unmarkedCompactions(wanted.message) })),
-  );
+  const [outcomes, longTurns] = await Promise.all([
+    Promise.all(expected.map(async (wanted) => ({ wanted, result: await unmarkedCompactions(wanted.message) }))),
+    longTurnsAfterCompaction(),
+  ]);
+  report.longTurns = longTurns;
+  if (longTurns.errors.length > 0) report.failures.push(`Long turns gave the errors ${longTurns.errors.join()}.`);
+  if (longTurns.compactions !== 3)
+    report.failures.push(`The chat with long turns got ${longTurns.compactions} compactions, not 3.`);
   report.unmarked = outcomes.map(({ result }) => result);
   for (const { wanted, result } of outcomes) {
     const { message, statuses, errors: codes } = wanted;

@@ -6,6 +6,7 @@ import {
   ELEVENLABS_VOICE_MODEL_ID,
   type LocalVoiceModelId,
   modelLanguage,
+  multilingualVoiceModelId,
   PARAKEET_TDT_LANGUAGES,
   SPEECH_LANGUAGES,
   SPEECH_MODEL,
@@ -516,7 +517,7 @@ export const FIXED_LANGUAGE: Partial<
 
 export function parakeetLanguageModel(language: VoiceLanguage): LocalVoiceModelId {
   if (language === AUTOMATIC_VOICE_LANGUAGE) return "parakeet-tdt-0.6b-v3";
-  return language === "en" ? "parakeet-unified-en-0.6b" : "whisper-turbo";
+  return language === "en" ? "parakeet-unified-en-0.6b" : multilingualVoiceModelId([language]);
 }
 
 export function shownVoiceLanguage({ modelId, language }: VoiceSettings, serverDictates: boolean): VoiceLanguage {

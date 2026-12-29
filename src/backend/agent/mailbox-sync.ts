@@ -31,6 +31,7 @@ interface ReconciledThreadKey {
   readonly revision: number;
   readonly messageChangeSequence: number | null;
   readonly mailboxGeneration: number;
+  readonly hadMailboxActivity: boolean;
   readonly live: WeakRef<ConversationSnapshot> | undefined;
   readonly liveRevision: number | undefined;
   readonly liveMessageCount: number | undefined;
@@ -89,6 +90,10 @@ export class MailboxSync {
     if (turnId !== null && turnId !== deliveryId)
       for (const note of snapshot.messages)
         if (note.turnId === deliveryId && modelSwitchReason(note) !== null) note.turnId = turnId;
+    const { shownAt } = context;
+    if (shownAt !== undefined && shownAt > message.createdAt) message.createdAt = shownAt;
+    if (shownAt === undefined && returnsToQueue(message, context.delivery.status))
+      message.createdAt = context.delivery.createdAt;
     message.delivery = {
       id: context.delivery.id,
       status: context.delivery.status,
@@ -131,8 +136,9 @@ export class MailboxSync {
     for (const message of snapshot.messages) if (!read.has(message.id)) this.#refreshOpenRequest(message);
     const reactions = this.#mailbox.reactionsFor(snapshot.agentId);
     for (const message of snapshot.messages) {
-      message.reactions = reactions.get(message.id) ?? [];
-      message.reaction = message.reactions.find((reaction) => reaction.actor.kind === "user")?.emoji ?? null;
+      const next = reactions.get(message.id) ?? EMPTY_REACTIONS;
+      if (!sameReactions(message.reactions, next)) message.reactions = [...next];
+      message.reaction = next.find((reaction) => reaction.actor.kind === "user")?.emoji ?? null;
     }
     sortConversationMessages(snapshot.messages);
   }
@@ -205,7 +211,7 @@ export class MailboxSync {
     const before = this.#reconciledThreadKey(agent.id, agent.threadId);
     const known = this.#reconciledThreads.get(agent.id);
     if (before && known && sameReconciledThreadKey(before, known)) return;
-    if (before && known && this.#skipReconcileWithoutActivity(agent.id, agent.threadId, known, before)) {
+    if (before && known && this.#skipReconcileWithoutActivity(agent.threadId, known, before)) {
       this.#reconciledThreads.set(agent.id, before);
       return;
     }
@@ -215,22 +221,17 @@ export class MailboxSync {
     if (after) this.#reconciledThreads.set(agent.id, after);
   }
 
-  #skipReconcileWithoutActivity(
-    agentId: string,
-    threadId: string,
-    known: ReconciledThreadKey,
-    before: ReconciledThreadKey,
-  ): boolean {
+  #skipReconcileWithoutActivity(threadId: string, known: ReconciledThreadKey, before: ReconciledThreadKey): boolean {
     if (
       known.threadId !== before.threadId ||
-      known.mailboxGeneration !== before.mailboxGeneration ||
+      known.hadMailboxActivity ||
+      before.hadMailboxActivity ||
       known.messageChangeSequence === null ||
       before.messageChangeSequence === null ||
       before.messageChangeSequence < known.messageChangeSequence ||
       known.live?.deref() !== before.live?.deref() ||
       known.liveRevision !== before.liveRevision ||
-      known.liveMessageCount !== before.liveMessageCount ||
-      this.#mailbox.hasConversationActivity(agentId)
+      known.liveMessageCount !== before.liveMessageCount
     )
       return false;
     if (before.messageChangeSequence === known.messageChangeSequence) return true;
@@ -263,6 +264,7 @@ export class MailboxSync {
       revision: this.#database.readConversationRevision(agentId, threadId),
       messageChangeSequence: this.#database.threadMessageChangeSequence(threadId),
       mailboxGeneration,
+      hadMailboxActivity: this.#mailbox.hasConversationActivity(agentId),
       live: live ? new WeakRef(live) : undefined,
       liveRevision: live?.revision,
       liveMessageCount: live?.messages.length,
@@ -371,8 +373,14 @@ export class MailboxSync {
 
 function keepPlacedTime(placed: ConversationMessage, mailboxMessage: ConversationMessage): ConversationMessage {
   const movesBack = Date.parse(mailboxMessage.createdAt) < Date.parse(placed.createdAt);
-  const returnedToQueue = placed.steered === true && mailboxMessage.steered !== true;
+  const returnedToQueue =
+    (placed.steered === true && mailboxMessage.steered !== true) ||
+    (mailboxMessage.turnId === undefined && returnsToQueue(placed, mailboxMessage.delivery?.status));
   return movesBack && !returnedToQueue ? { ...mailboxMessage, createdAt: placed.createdAt } : mailboxMessage;
+}
+
+function returnsToQueue(placed: ConversationMessage, status: string | undefined): boolean {
+  return status === "queued" && placed.delivery !== undefined && placed.delivery.status !== "queued";
 }
 
 interface SyncedMessageFields {
@@ -400,7 +408,7 @@ function syncChanged(before: readonly SyncedMessageFields[], snapshot: Conversat
       previous.message === message &&
       previous.exchange === message.exchange &&
       previous.reaction === message.reaction &&
-      JSON.stringify(previous.reactions) === JSON.stringify(message.reactions)
+      sameReactions(previous.reactions, message.reactions)
     )
       return false;
     const { message: previousMessage, ...previousFields } = previous;
@@ -408,12 +416,31 @@ function syncChanged(before: readonly SyncedMessageFields[], snapshot: Conversat
   });
 }
 
+const EMPTY_REACTIONS: readonly NonNullable<ConversationMessage["reactions"]>[number][] = [];
+
+function sameReactions(
+  left: ConversationMessage["reactions"],
+  right: readonly NonNullable<ConversationMessage["reactions"]>[number][] | undefined,
+): boolean {
+  if (left === right) return true;
+  if (!left || !right) return false;
+  if (left.length !== right.length) return false;
+  for (let index = 0; index < left.length; index += 1) {
+    const a = left[index];
+    const b = right[index];
+    if (!a || !b || a.emoji !== b.emoji || a.actor.kind !== b.actor.kind) return false;
+    if (a.actor.kind === "agent" && b.actor.kind === "agent" && a.actor.agentId !== b.actor.agentId) return false;
+  }
+  return true;
+}
+
 function sameReconciledThreadKey(left: ReconciledThreadKey, right: ReconciledThreadKey): boolean {
   return (
     left.threadId === right.threadId &&
     left.revision === right.revision &&
     left.messageChangeSequence === right.messageChangeSequence &&
-    left.mailboxGeneration === right.mailboxGeneration &&
+    left.hadMailboxActivity === right.hadMailboxActivity &&
+    (!left.hadMailboxActivity || left.mailboxGeneration === right.mailboxGeneration) &&
     left.live?.deref() === right.live?.deref() &&
     left.liveRevision === right.liveRevision &&
     left.liveMessageCount === right.liveMessageCount

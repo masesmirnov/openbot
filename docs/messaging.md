@@ -151,8 +151,10 @@ agents.
 
 - A mention starts, or continues, the conversation of its reply chain. In a supergroup, Telegram
   gives each reply chain its own thread, so a reply to the bot, or to a message in the chain, reaches
-  the same agent without a mention. In a forum, each topic is one conversation. A direct chat is one
-  conversation.
+  the same agent without a mention. In a forum, each topic is one conversation, but a message in the
+  topic reaches the agent only as in other groups: with a mention, as a reply to the bot, or as a
+  reply in the reply chain of such a message. The agent gets the other messages of the topic as context
+  with the next one that reaches it. A direct chat is one conversation.
 - The OpenBot bot has privacy mode off, so Telegram sends it every message of a group, and Signal
   passes each one to this computer. OpenBot answers only a mention, a reply to the bot, or a message
   of a reply chain that an agent answers. It keeps the others for 90 days, and an agent can read
@@ -369,7 +371,9 @@ routine prompt, for example "post the summary to #bot-inflow on Discord".
   `<@user ID>` or a Telegram `@username` notifies that person. A Telegram connection posts only in
   its own chat. The result has `messageId`, the ID of the first post, and for Discord a `url` to it.
 - A long text goes in more than one post. When a later part fails, the earlier parts stay posted.
-- A routine posts only when its run calls the tool. The scheduler does not post the run's answer.
+- A routine uses this tool only when its run calls it. OpenBot also sends the answer of a run to a chat
+  app when the user selects a chat in **Send answers to** in the routine settings. An agent cannot set
+  that field; the results of its routine tools say where the answers go.
 - A reply to the post reaches an agent only as usual: it must mention OpenBot, and it goes to the
   Orchestrator. One exception, on Slack: when the post pings a person with `<@user ID>`, that
   person's reply in the post's thread reaches the Slack Orchestrator without a mention. The
@@ -448,7 +452,8 @@ while this computer has no Signal connection is lost, except for a hosted server
   while it cannot reach Signal, is lost. A hosted server that sleeps starts for a message or a button
   press, and gets it when it connects.
 - In a basic Telegram group (not a supergroup), OpenBot finds the reply chain in memory. After a
-  restart, a reply to an older message starts a new conversation.
+  restart, a reply to an older message starts a new conversation. In a forum, after a restart, a reply to
+  an older message of another person does not reach the agent. A mention or a reply to the bot does.
 - When a Telegram group becomes a supergroup, it gets a new ID. OpenBot shows the chat as removed.
   When OpenBot misses that update, it shows the chat as removed after Telegram refuses the first call
   to the old ID.

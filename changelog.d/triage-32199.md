@@ -1,0 +1,3 @@
+### Fixed
+
+- Routines: a scheduled run that waits in the agent's queue no longer starts after the next time of its routine has come, when "If OpenBot was closed or busy at the scheduled time" is "Skip this run" (the default for repeating routines). The routine history shows the reason. Before, runs from the day before started when the queue was free again, for example after a restart. A run that is less than one hour late, a run of a routine set to "Run once when OpenBot opens", and a run that waited for a usage limit to reset still start. Channel routines and one-time routines do not change. On a joined server, the server must also be on the new version.

@@ -130,6 +130,13 @@ export const messages = {
   "settings.keepAwake.title": "Mantener el ordenador activo",
   "settings.keepAwake.description":
     "Las rutinas se ejecutan a tiempo mientras el ordenador está conectado a la corriente. La pantalla puede apagarse.",
+  "settings.keepAwakeOffer.title": "¿Mantener el ordenador activo mientras está enchufado?",
+  "settings.keepAwakeOffer.body":
+    "Tu teléfono y los miembros solo pueden acceder a tus agentes mientras este ordenador está activo. La pantalla puede apagarse. Con batería o con la tapa cerrada, el ordenador aún puede entrar en reposo.",
+  "settings.keepAwakeOffer.accept": "Mantener activo",
+  "settings.keepAwakeOffer.decline": "No, gracias",
+  "settings.keepAwakeOffer.accepted":
+    "Este ordenador permanece activo mientras está enchufado. Puedes cambiarlo en Ajustes > Comportamiento de la aplicación.",
   "settings.keepAwakeOnBattery.title": "También con batería",
   "settings.keepAwakeOnBattery.description":
     "Mantener el ordenador activo también con batería. La batería se agota antes.",
@@ -434,6 +441,9 @@ export const messages = {
     "Mostrar el logotipo de OpenBot y el saludo cuando no hay un estado activo. En una pantalla con muesca, lleva el puntero a la muesca para verlos.",
   "settings.notch.displays.title": "Mostrar en pantallas adicionales",
   "settings.notch.displays.description": "Mostrar Dynamic Island en las pantallas externas conectadas.",
+  "settings.notch.position.title": "Posición",
+  "settings.notch.position.description": "Arrastra la isla a cualquier lugar de la pantalla.",
+  "settings.notch.position.reset": "Restablecer",
   "settings.notch.haptics.title": "Respuesta háptica",
   "settings.notch.haptics.description":
     "Usar el trackpad Force Touch para confirmar las interacciones con Dynamic Island.",
@@ -810,7 +820,7 @@ export const messages = {
   "settings.updates.actionFailed": "No se pudo actualizar OpenBot.",
   "settings.updates.autoInstall.title": "Instalar actualizaciones automáticamente",
   "settings.updates.autoInstall.description":
-    "OpenBot se reinicia con la actualización descargada cuando los agentes están inactivos. Los miembros de tus servidores se desconectan brevemente.",
+    "OpenBot se reinicia con la actualización descargada cuando no estás en el ordenador y los agentes están inactivos. Espera mientras haya texto sin guardar y nunca pide una contraseña. Los miembros de tus servidores se desconectan brevemente.",
   "settings.updates.idleRestart.title": "Reiniciar OpenBot",
   "settings.updates.idleRestart.relaunchDescription":
     "OpenBot se reinicia en cuanto ningún agente esté trabajando. Mientras tanto, las rutinas siguen funcionando.",
@@ -931,11 +941,11 @@ export const messages = {
   "settings.voice.language.modelLanguages":
     "El idioma que hablas. Este modelo solo conoce estos idiomas y no detecta el idioma por sí mismo.",
   "settings.voice.language.parakeetChoose":
-    "Parakeet detecta el idioma hablado por sí mismo. Si escribe en el idioma equivocado, elige aquí el tuyo. El inglés usa Parakeet Unified EN ({englishSize}). Los demás idiomas usan Whisper large-v3 turbo ({size}), que solo muestra el texto cuando te detienes.",
+    "Parakeet detecta el idioma hablado por sí mismo. Si escribe en el idioma equivocado, elige aquí el tuyo. El inglés usa Parakeet Unified EN ({englishSize}). El chino y el cantonés usan Qwen3-ASR ({chineseSize}), que detecta el idioma por sí mismo. Los demás idiomas usan Whisper large-v3 turbo ({size}). Ambos solo muestran el texto cuando te detienes.",
   "settings.voice.language.englishOnly":
     "Bark solo reconoce inglés. Para fijar un idioma, usa Whisper, Cohere o ElevenLabs.",
   "settings.voice.language.parakeetEnglish":
-    "Parakeet Unified solo reconoce inglés. La opción automática usa Parakeet TDT ({automaticSize}). Los demás idiomas usan Whisper large-v3 turbo ({size}), que solo muestra el texto cuando te detienes.",
+    "Parakeet Unified solo reconoce inglés. La opción automática usa Parakeet TDT ({automaticSize}). El chino y el cantonés usan Qwen3-ASR ({chineseSize}), que detecta el idioma por sí mismo. Los demás idiomas usan Whisper large-v3 turbo ({size}). Ambos solo muestran el texto cuando te detienes.",
   "settings.voice.language.automatic": "Automático",
   "settings.voice.pause.title": "Pausa antes de enviar",
   "settings.voice.pause.description":
@@ -1104,7 +1114,8 @@ export const messages = {
   "settings.voice.languages.description":
     "Los modelos que conocen bien estos idiomas aparecen primero, como sugeridos. La voz en directo de Codex también espera oír estos idiomas.",
   "settings.voice.languages.edit": "Editar idiomas preferidos",
-  "settings.voice.languages.dialogDescription": "OpenBot sugiere los modelos de voz que mejor conocen estos idiomas.",
+  "settings.voice.languages.dialogDescription":
+    "OpenBot sugiere los modelos de voz que mejor conocen estos idiomas. La voz en directo de Codex también espera oír estos idiomas.",
   "settings.voice.languages.search": "Buscar idiomas",
   "settings.voice.languages.chosen": "Tus idiomas",
   "settings.voice.languages.all": "Todos los idiomas",

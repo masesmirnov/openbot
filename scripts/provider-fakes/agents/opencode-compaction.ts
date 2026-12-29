@@ -5,6 +5,7 @@ const WINDOW_TOKENS = 200_000;
 const FULL_TOKENS = 180_000;
 const COMPACTED_TOKENS = 20_000;
 const NEARLY_FULL_TOKENS = 150_000;
+const LONG_TURN_TOKENS = [FULL_TOKENS, NEARLY_FULL_TOKENS];
 
 const VERSION = process.env.FAKE_VERSION ?? "2.4.5";
 
@@ -33,6 +34,7 @@ const UNMARKED = {
 type UnmarkedCompaction = (typeof UNMARKED)[keyof typeof UNMARKED];
 const unmarked = new Map<string, UnmarkedCompaction>();
 const noWindow = new Set<string>();
+const longTurns = new Map<string, number>();
 let sessions = 0;
 let compactions = 0;
 
@@ -88,7 +90,7 @@ serveFakeAcpAgent({
           },
         },
       });
-      if (!failed)
+      if (!failed && !longTurns.has(sessionId))
         peer.update(sessionId, { sessionUpdate: "usage_update", used: COMPACTED_TOKENS, size: WINDOW_TOKENS });
       peer.reply(request, { stopReason: "end_turn" });
       return;
@@ -110,6 +112,14 @@ serveFakeAcpAgent({
         stopReason: "end_turn",
         usage: { inputTokens, outputTokens: 40, totalTokens: inputTokens + 40 },
       });
+      return;
+    }
+    const longTurn = longTurns.get(sessionId) ?? 0;
+    if (text.includes("Long turn.")) {
+      longTurns.set(sessionId, longTurn + 1);
+      const used = LONG_TURN_TOKENS[longTurn % LONG_TURN_TOKENS.length] ?? FULL_TOKENS;
+      peer.update(sessionId, { sessionUpdate: "usage_update", used, size: WINDOW_TOKENS });
+      peer.reply(request, { stopReason: "end_turn" });
       return;
     }
     const used = text.includes("After the summary.")

@@ -70,6 +70,10 @@ export const messages = {
   "email.filter.remove": "นำตัวกรอง {name} ออก",
   "email.filter.fromName": "จาก {name}",
   "email.filter.showAnyone": "แสดงอีเมลจากทุกคน",
+  "email.filter.anyTag": "ทุกแท็ก",
+  "email.sort.label": "เรียงตาม",
+  "email.sort.date": "วันที่",
+  "email.sort.tags": "แท็ก",
 
   "email.senders.label": "ผู้ส่งที่อีเมลไปที่ {folder}",
   "email.senders.add": "เพิ่มผู้ส่ง",
@@ -101,6 +105,8 @@ export const messages = {
   "email.thread.attachments": "ไฟล์แนบ",
   "email.attachment.save": "บันทึก {name}",
   "email.thread.truncated": "ข้อความนี้ยาวเกินกว่าจะแสดงทั้งหมดได้",
+  "email.thread.draftNotEditable":
+    "คุณแก้ไขฉบับร่างนี้ที่นี่ไม่ได้ เพราะมีการจัดรูปแบบหรือไฟล์แนบ หรือยาวเกินไป โปรดแก้ไขในแอปอีเมลที่คุณใช้เขียน",
   "email.thread.content": "เนื้อหาข้อความ",
   "email.thread.showPictures": "แสดงรูปภาพ",
   "email.thread.loading": "กำลังโหลดเธรด",
@@ -214,6 +220,9 @@ export const messages = {
   "email.compose.send": "ส่ง",
   "email.compose.sent": "ส่งแล้ว",
   "email.compose.saveFailed": "บันทึกฉบับร่างไม่สำเร็จ",
+  "email.compose.senderReplaced": "ส่งจาก {address}",
+  "email.compose.senderReplacedHint":
+    "Gmail ไม่ได้ใช้ {alias} ตรวจสอบใน Gmail ว่าเพิ่มและยืนยันที่อยู่นี้แล้วที่ การตั้งค่า > บัญชี > ส่งอีเมลในชื่อ",
   "email.compose.failed": "ส่งอีเมลไม่สำเร็จ",
   "email.compose.tooManyRecipients": "ใช้ที่อยู่ไม่เกิน {limit} รายการในช่องถึง สำเนา และสำเนาลับ",
   "email.compose.invalidRecipients": "แก้ไขที่อยู่ที่เป็นสีแดง",

@@ -59,6 +59,7 @@ const REPAIR_MAX_WAIT_MS = 5 * 60_000;
 const REPAIR_GAP_MS = 2 * 60_000;
 const REPAIR_MAX_GAP_MS = 60 * 60_000;
 const PORTAL_INPUT_GRANT = ["cua-driver", "libei-persistent.token"] as const;
+const PERMISSION_RECHECK_INTERVAL_MS = 5_000;
 
 const EMBEDDED_ENV = "CUA_DRIVER_EMBEDDED";
 const PARENT_LIVENESS_ENV = "CUA_DRIVER_PARENT_LIVENESS_STDIN";
@@ -68,7 +69,7 @@ const WAYLAND_ENV = "CUA_DRIVER_RS_ENABLE_WAYLAND";
 const KEEP_DISPLAY_AWAKE_ENV = "CUA_DRIVER_KEEP_DISPLAY_AWAKE";
 const CLICK_HOLD_ENV = "CUA_DRIVER_CLICK_GAP_MS";
 const MAC_CLICK_HOLD_MS = "60";
-const SCRIPTS_OFF_ENV = "CUA_DRIVER_DISABLE_RUN_SCRIPT";
+const SKIP_OWN_CAPTURE_APPROVAL_CHECK_ENV = "CUA_DRIVER_ALLOW_CAPTURE_CONSENT_ALERT";
 
 const REQUIRED_PERMISSIONS: Readonly<Partial<Record<NodeJS.Platform, readonly MacPermissionId[]>>> = {
   darwin: ["screen-recording", "accessibility"],
@@ -232,6 +233,9 @@ export class CuaDriverRuntime {
   #readySince: number | null = null;
   #permissionsRead = false;
   #browserProfileAccess: boolean | undefined;
+  #permissionRecheckRunning = false;
+  #permissionRecheckPending = false;
+  #permissionRecheckAt = Number.NEGATIVE_INFINITY;
 
   constructor(options: CuaDriverRuntimeOptions) {
     this.#options = options;
@@ -337,7 +341,6 @@ export class CuaDriverRuntime {
         { key: EMBEDDED_ENV, value: "1" },
         ...Object.entries({
           ...CUA_DRIVER_VENDOR_CALLS_OFF,
-          ...scriptEnvironment(this.#options.foregroundInput),
         }).map(([key, value]) => ({ key, value })),
       ],
       envPassthrough: [...environmentPassthrough(this.#options.platform)],
@@ -501,6 +504,39 @@ export class CuaDriverRuntime {
     return state;
   }).bind(this);
 
+  readonly recheckMissingPermissions = Effect.fn("CuaDriver.recheckMissingPermissions")(function* (
+    this: CuaDriverRuntime,
+  ) {
+    if (!this.#permissionRecheckWanted()) return;
+    if (this.#permissionRecheckRunning) {
+      this.#permissionRecheckPending = true;
+      return;
+    }
+    this.#permissionRecheckRunning = true;
+    yield* Effect.gen({ self: this }, function* () {
+      do {
+        const wait = this.#permissionRecheckAt + PERMISSION_RECHECK_INTERVAL_MS - performance.now();
+        if (wait > 0) yield* Effect.sleep(wait);
+        if (!this.#permissionRecheckWanted()) return;
+        this.#permissionRecheckPending = false;
+        this.#permissionRecheckAt = performance.now();
+        const state = yield* this.state().pipe(Effect.catch(() => Effect.succeed(null)));
+        if (state?.status === "error") this.#scheduleRecheck();
+      } while (this.#permissionRecheckPending && this.#permissionRecheckWanted());
+    }).pipe(
+      Effect.ensuring(
+        Effect.sync(() => {
+          this.#permissionRecheckRunning = false;
+          this.#permissionRecheckPending = false;
+        }),
+      ),
+    );
+  }).bind(this);
+
+  #permissionRecheckWanted(): boolean {
+    return this.#permissionsRead && this.#state.status === "permissions-required" && !this.#options.quitting?.();
+  }
+
   readonly warmUp = Effect.fn("CuaDriver.warmUp")(function* (this: CuaDriverRuntime) {
     if (!this.#options.supported) return;
     this.#quiet = true;
@@ -570,7 +606,7 @@ export class CuaDriverRuntime {
           [DRIVER_HOME_ENV]: this.#options.stateDirectory,
           ...waylandEnvironment(this.#options.platform),
           ...clickHoldEnvironment(this.#options.platform),
-          ...scriptEnvironment(this.#options.foregroundInput),
+          ...captureApprovalEnvironment(this.#options.platform),
           ...(tapListening ? displayAwakeEnvironment(this.#options.platform) : {}),
         },
         stdio: ["pipe", "pipe", "pipe"],
@@ -959,8 +995,8 @@ function clickHoldEnvironment(platform: NodeJS.Platform): Record<string, string>
   return platform === "darwin" ? { [CLICK_HOLD_ENV]: MAC_CLICK_HOLD_MS } : {};
 }
 
-function scriptEnvironment(foregroundInput = false): Record<string, string> {
-  return foregroundInput ? { [SCRIPTS_OFF_ENV]: "1" } : {};
+function captureApprovalEnvironment(platform: NodeJS.Platform): Record<string, string> {
+  return platform === "darwin" ? { [SKIP_OWN_CAPTURE_APPROVAL_CHECK_ENV]: "1" } : {};
 }
 
 function displayAwakeEnvironment(platform: NodeJS.Platform): Record<string, string> {

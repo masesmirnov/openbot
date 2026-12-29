@@ -613,6 +613,7 @@ export interface HostProviderSettings extends ProviderSettingsActions {
   detectionSettings?: ProviderDetectionSettingsValue | undefined;
   onDetectionSettingsChange?: ((value: ProviderDetectionSettingsValue) => void) | undefined;
   detectionSettingsError?: string | null | undefined;
+  detectionSettingsSaved?: boolean | undefined;
   onShown?: (() => void) | undefined;
   onRecheckMissingProviders?: (() => Promise<void>) | undefined;
 }
@@ -626,15 +627,17 @@ function recheckMissingProvidersOnFocus(
   let armed = false;
   let lastRecheckAt = 0;
   let gapTimer: ReturnType<typeof setTimeout> | undefined;
-  const missing = () =>
-    status()?.providers?.some((row) => row.state === "not-installed" && !row.off && row.id !== "acp") === true;
+  const needsRecheck = () =>
+    status()?.providers?.some(
+      (row) => (row.state === "not-installed" || row.state === "outdated") && !row.off && row.id !== "acp",
+    ) === true;
   const clearGapTimer = () => {
     if (gapTimer) clearTimeout(gapTimer);
     gapTimer = undefined;
   };
   const blur = () => {
     clearGapTimer();
-    armed = recheck() !== undefined && missing();
+    armed = recheck() !== undefined && needsRecheck();
   };
   const focus = () => {
     const run = recheck();
@@ -805,6 +808,7 @@ export function HostProviderSettingsPanel(
               <ProviderDetectionSettings
                 value={value()}
                 error={props.detectionSettingsError}
+                saved={props.detectionSettingsSaved}
                 onServer={props.hostName !== undefined}
                 onChange={(next) => props.onDetectionSettingsChange?.(next)}
               />

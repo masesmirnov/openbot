@@ -141,19 +141,27 @@ interface CentralAuthManagerOptions {
   encrypt: (value: string) => Buffer;
   decrypt: (value: Buffer) => string;
   canPersist?: () => boolean;
-  keyringChanged?: () => boolean;
+  keyringChanged?: (encrypted: Buffer) => boolean;
   fetch?: AuthFetcher;
   startupRetryWindowMs?: number;
   startupRequestTimeoutMs?: number;
   startupRetryDelaysMs?: readonly number[];
   companySignInBrowser?: CompanySignInBrowser | null;
   confirmSessionAtStart?: boolean;
+  keepsSessionInMemory?: boolean;
 }
 
 interface StoredMobileConnectLink {
   host: MobileConnectHostBinding;
   token: string;
   createdAt: number;
+}
+
+export interface AccountSessionRecord {
+  sessionToken: string;
+  user: CentralAuthUser;
+  teamHostTokens: Record<string, string>;
+  mobileConnectLinks: StoredMobileConnectLink[];
 }
 
 const MOBILE_CONNECT_LINK_TOKEN = /^[A-Za-z0-9_-]{32,128}$/u;
@@ -269,6 +277,7 @@ export class CentralAuthManager extends EventEmitter<CentralAuthEvents> {
   #state: CentralAuthState = { status: "loading" };
   #sessionToken: string | null = null;
   #storedSessionToken: string | null = null;
+  #unreadableKeyringSession = false;
   #sessionUser: { token: string; user: CentralAuthUser } | null = null;
   #storedUserJson: string | null = null;
   readonly #teamHostTokens = new Map<string, string>();
@@ -310,7 +319,9 @@ export class CentralAuthManager extends EventEmitter<CentralAuthEvents> {
       startupRetryDelaysMs: options.startupRetryDelaysMs ?? STARTUP_RETRY_DELAYS_MS,
       companySignInBrowser: options.companySignInBrowser ?? null,
       confirmSessionAtStart: options.confirmSessionAtStart ?? false,
+      keepsSessionInMemory: options.keepsSessionInMemory ?? false,
     };
+    if (this.#options.keepsSessionInMemory) this.#state = { status: "signed_out" };
   }
 
   readonly #pending = new Set<Deferred.Deferred<void>>();
@@ -343,6 +354,10 @@ export class CentralAuthManager extends EventEmitter<CentralAuthEvents> {
 
   getState(): CentralAuthState {
     return structuredClone(this.#state);
+  }
+
+  hasUnreadableKeyringSession(): boolean {
+    return this.#unreadableKeyringSession;
   }
 
   stopProfileRefresh(): void {
@@ -618,6 +633,18 @@ export class CentralAuthManager extends EventEmitter<CentralAuthEvents> {
         decodeMobileConnectedDevices,
       );
       return result.devices;
+    },
+    (operation) => this.#owned(operation),
+  ).bind(this);
+
+  readonly accountHasPhone = Effect.fn("CentralAuth.accountHasPhone")(
+    function* (this: CentralAuthManager): Effect.fn.Return<boolean, CentralAuthOperationError, CentralAuthTransport> {
+      const result = yield* this.#authorizedRequestEffect(
+        "/v1/mobile-auth/devices",
+        { method: "GET" },
+        decodeMobileConnectedDevices,
+      );
+      return result.devices.some((device) => device.platform === "ios" || device.platform === "android");
     },
     (operation) => this.#owned(operation),
   ).bind(this);
@@ -2061,24 +2088,31 @@ export class CentralAuthManager extends EventEmitter<CentralAuthEvents> {
     this: CentralAuthManager,
   ): Effect.fn.Return<CentralAuthState, CentralAuthOperationError, CentralAuthTransport> {
     this.#setState({ status: "loading" });
-    let keyringChanged = false;
-    if (this.#options.canPersist()) {
+    if (this.#options.keepsSessionInMemory) {
+      logger.info("The account session of this sign-in is kept in memory only.");
+    } else if (this.#options.canPersist()) {
       let stage: StoredSessionStage = "read";
       const restored = yield* Effect.gen({ self: this }, function* () {
         const encrypted = Buffer.from(yield* authCall(() => readFile(this.#options.storagePath, "utf8")), "base64");
         stage = "decrypt";
-        const value = yield* authDecode(() => this.#options.decrypt(encrypted));
+        const decrypted = yield* Effect.result(authDecode(() => this.#options.decrypt(encrypted)));
+        if (Result.isFailure(decrypted)) {
+          this.#unreadableKeyringSession = this.#options.keyringChanged(encrypted);
+          return yield* decrypted.failure;
+        }
+        this.#unreadableKeyringSession = false;
         stage = "decode";
-        yield* authDecode(() => this.#restoreStoredSession(value));
+        yield* authDecode(() => this.#restoreStoredSession(decrypted.success));
         this.#storedSessionToken = this.#sessionToken;
       }).pipe(Effect.result);
       if (Result.isFailure(restored)) {
         const error = restored.failure.cause;
-        if (!isMissingFileError(error)) {
+        if (isMissingFileError(error)) {
+          this.#unreadableKeyringSession = false;
+        } else {
           this.#forgetSession();
           const failure = storedSessionFailure(stage, error);
           logger.warn("The stored account session could not be restored.", failure);
-          keyringChanged = failure.stage === "decrypt" && this.#options.keyringChanged();
         }
       }
     } else {
@@ -2087,7 +2121,7 @@ export class CentralAuthManager extends EventEmitter<CentralAuthEvents> {
     if (!this.#sessionToken) {
       yield* this.#startupRequestEffect("/health/live", { method: "GET" }, decodeRecordHealth);
       return this.#setState(
-        keyringChanged ? { status: "signed_out", reason: "keyring_changed" } : { status: "signed_out" },
+        this.#unreadableKeyringSession ? { status: "signed_out", reason: "keyring_changed" } : { status: "signed_out" },
       );
     }
     const sessionToken = this.#sessionToken;
@@ -2595,6 +2629,99 @@ export class CentralAuthManager extends EventEmitter<CentralAuthEvents> {
     (operation) => this.#owned(operation),
   ).bind(this);
 
+  heldSession(): AccountSessionRecord | null {
+    if (this.#state.status !== "signed_in" || !this.#sessionToken) return null;
+    return structuredClone({
+      sessionToken: this.#sessionToken,
+      user: this.#state.user,
+      teamHostTokens: Object.fromEntries(this.#teamHostTokens),
+      mobileConnectLinks: [...this.#mobileConnectLinks.values()],
+    });
+  }
+
+  readonly adoptSession = Effect.fn("CentralAuth.adoptSession")(
+    function* (
+      this: CentralAuthManager,
+      record: AccountSessionRecord,
+    ): Effect.fn.Return<CentralAuthState, CentralAuthOperationError, CentralAuthTransport> {
+      const previousState = this.#state;
+      const previousToken = this.#sessionToken;
+      const previousHostTokens = new Map(this.#teamHostTokens);
+      const previousLinks = this.#mobileConnectLinks;
+      const previousUserJson = this.#storedUserJson;
+      const user = this.#resolveUserAvatar(record.user);
+      this.stopProfileRefresh();
+      this.#cancelUnavailableRetry();
+      this.#emailCodeRequest = null;
+      this.#endCompanySignIn();
+      this.#endCompanySignInTest();
+      this.#holdSession(
+        record.sessionToken,
+        new Map(Object.entries(record.teamHostTokens)),
+        new Map(record.mobileConnectLinks.map((link) => [link.host.hostId, link])),
+      );
+      this.#storedUserJson = JSON.stringify(user);
+      const state = this.#setState({ status: "signed_in", user });
+      const stored = yield* this.#writeStoredSession({ required: this.#options.canPersist() }).pipe(Effect.result);
+      if (Result.isFailure(stored)) {
+        if (this.#sessionToken === record.sessionToken) {
+          this.#holdSession(previousToken, previousHostTokens, previousLinks);
+          this.#storedUserJson = previousUserJson;
+          this.#setState(previousState);
+        }
+        return yield* stored.failure;
+      }
+      if (previousToken && previousToken !== record.sessionToken) this.#accessTokens.forget(previousToken);
+      return state;
+    },
+    (operation) => this.#owned(operation),
+  ).bind(this);
+
+  #holdSession(
+    sessionToken: string | null,
+    teamHostTokens: ReadonlyMap<string, string>,
+    mobileConnectLinks: Map<string, StoredMobileConnectLink>,
+  ): void {
+    this.#sessionToken = sessionToken;
+    this.#sessionUser = null;
+    this.#teamHostTokens.clear();
+    for (const [hostId, token] of teamHostTokens) this.#teamHostTokens.set(hostId, token);
+    this.#mobileConnectLinks = mobileConnectLinks;
+    this.#mobileTicket = null;
+    this.#listedTransfers.clear();
+    this.#listedTransfersToken = null;
+  }
+
+  readonly checkSession = Effect.fn("CentralAuth.checkSession")(
+    function* (
+      this: CentralAuthManager,
+      sessionToken: string,
+    ): Effect.fn.Return<CentralAuthUser, CentralAuthOperationError, CentralAuthTransport> {
+      const user = yield* this.#requestEffect(
+        "/v1/me",
+        { method: "GET", headers: { Authorization: `Bearer ${sessionToken}` } },
+        decodeCentralAuthUser,
+        this.#options.startupRequestTimeoutMs,
+      );
+      return this.#resolveUserAvatar(user);
+    },
+    (operation) => this.#owned(operation),
+  ).bind(this);
+
+  readonly endSession = Effect.fn("CentralAuth.endSession")(
+    function* (
+      this: CentralAuthManager,
+      sessionToken: string,
+    ): Effect.fn.Return<void, CentralAuthOperationError, CentralAuthTransport> {
+      yield* this.#requestEffect(
+        "/v1/auth/logout",
+        { method: "POST", headers: { Authorization: `Bearer ${sessionToken}` } },
+        decodeVoid,
+      ).pipe(Effect.ignore);
+    },
+    (operation) => this.#owned(operation),
+  ).bind(this);
+
   readonly #applyClaimedSession = Effect.fn("CentralAuth.applyClaimedSession")(function* (
     this: CentralAuthManager,
     session: { sessionToken: string; user: CentralAuthUser },
@@ -3008,7 +3135,10 @@ export class CentralAuthManager extends EventEmitter<CentralAuthEvents> {
     };
   }
 
-  #writeStoredSession(options: { required?: boolean } = {}) {
+  #writeStoredSession(
+    options: { required?: boolean } = {},
+  ): Effect.Effect<void, CentralAuthOperationError, CentralAuthTransport> {
+    if (this.#options.keepsSessionInMemory) return Effect.void;
     return this.#sessionWrites
       .withPermit(this.#writeStoredSessionNow(options.required === true))
       .pipe(Effect.uninterruptible);
@@ -3059,10 +3189,12 @@ export class CentralAuthManager extends EventEmitter<CentralAuthEvents> {
     this: CentralAuthManager,
   ): Effect.fn.Return<void, CentralAuthOperationError, CentralAuthTransport> {
     this.#forgetSession();
+    if (this.#options.keepsSessionInMemory) return;
     yield* this.#sessionWrites
       .withPermit(authCall(() => rm(this.#options.storagePath, { force: true })))
       .pipe(Effect.uninterruptible);
     this.#storedSessionToken = null;
+    this.#unreadableKeyringSession = false;
     this.#storedUserJson = null;
   });
 
@@ -3126,13 +3258,7 @@ export class CentralAuthManager extends EventEmitter<CentralAuthEvents> {
     }
     this.#sessionToken = stored.sessionToken;
     this.#teamHostTokens.clear();
-    if (isDynamicRecord(stored.teamHostTokens)) {
-      for (const [serverId, token] of Object.entries(stored.teamHostTokens)) {
-        if (/^[0-9a-f-]{36}$/iu.test(serverId) && isString(token) && /^[A-Za-z0-9_-]{32,128}$/u.test(token)) {
-          this.#teamHostTokens.set(serverId.toLowerCase(), token);
-        }
-      }
-    }
+    for (const [hostId, token] of restoreTeamHostTokens(stored.teamHostTokens)) this.#teamHostTokens.set(hostId, token);
     this.#mobileConnectLinks = new Map();
     for (const value of Array.isArray(stored.mobileConnectLinks)
       ? stored.mobileConnectLinks
@@ -3151,6 +3277,7 @@ export class CentralAuthManager extends EventEmitter<CentralAuthEvents> {
 
   #setState(state: CentralAuthState): CentralAuthState {
     if (state.status === "signed_in") {
+      this.#unreadableKeyringSession = false;
       this.#sessionAccountId = state.user.id;
       const sessionToken = this.#sessionToken;
       if (sessionToken) {
@@ -3459,6 +3586,35 @@ function errorMessage(error: unknown, fallback: string): string {
 function isTransientStartupError(error: unknown): boolean {
   if (error instanceof NetworkBlockedError) return false;
   return !(error instanceof AuthApiError) || error.status >= 500;
+}
+
+function restoreTeamHostTokens(value: unknown): [hostId: string, token: string][] {
+  if (!isDynamicRecord(value)) return [];
+  return Object.entries(value).flatMap(([hostId, token]): [string, string][] =>
+    /^[0-9a-f-]{36}$/iu.test(hostId) && isString(token) && /^[A-Za-z0-9_-]{32,128}$/u.test(token)
+      ? [[hostId.toLowerCase(), token]]
+      : [],
+  );
+}
+
+export function restoreAccountSessionRecord(value: unknown): AccountSessionRecord | null {
+  if (!isDynamicRecord(value) || !isString(value.sessionToken) || !value.sessionToken) return null;
+  try {
+    return {
+      sessionToken: value.sessionToken,
+      user: decodeCentralAuthUser(value.user),
+      teamHostTokens: Object.fromEntries(restoreTeamHostTokens(value.teamHostTokens)),
+      mobileConnectLinks: (Array.isArray(value.mobileConnectLinks) ? value.mobileConnectLinks : []).flatMap(
+        (link) => restoreMobileConnectLink(link) ?? [],
+      ),
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function isSessionRefused(error: unknown): boolean {
+  return error instanceof AuthApiError && error.status === 401;
 }
 
 function restoreMobileConnectLink(value: unknown): StoredMobileConnectLink | null {

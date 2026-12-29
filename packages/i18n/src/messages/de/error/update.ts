@@ -13,7 +13,7 @@ export const messages = {
   "error.update.notInstalled":
     "Beim letzten Neustart wurde die Aktualisierung nicht installiert. Starte neu, um es noch einmal zu versuchen.",
   "error.update.notInstalledAgain":
-    "Die Aktualisierung wurde wieder nicht installiert. Starte neu, um die Downloadseite zu öffnen, und installiere OpenBot von dort.",
+    "Die Aktualisierung wurde wieder nicht installiert. Lade OpenBot von openbot.run/download herunter und installiere es manuell.",
   "error.update.needsAdministrator":
     "OpenBot konnte die Aktualisierung nicht selbst installieren, weil macOS ein Administratorpasswort verlangt, um OpenBot zu ersetzen. Klicke auf diesem Computer auf „Neu starten“ und gib dann das Passwort ein.",
   "error.update.downloadFailed": "Die Aktualisierung konnte nicht heruntergeladen werden. Versuche es erneut.",
@@ -27,8 +27,12 @@ export const messages = {
     "Der Aktualisierungsdienst konnte nicht erreicht werden. Prüfe deine Internetverbindung und versuche es erneut.",
   "error.update.checkUnavailable":
     "Der Aktualisierungsdienst hat nicht geantwortet. OpenBot versucht es in einigen Minuten automatisch erneut.",
+  "error.update.checkUnavailableLater":
+    "Der Aktualisierungsdienst hat nicht geantwortet. OpenBot versucht es in etwa einer Stunde automatisch erneut.",
   "error.update.checkNoRelease":
     "Für diese Plattform wurde keine veröffentlichte Aktualisierung gefunden. OpenBot versucht es in einigen Minuten automatisch erneut.",
+  "error.update.checkNoReleaseLater":
+    "Für diese Plattform wurde keine veröffentlichte Aktualisierung gefunden. OpenBot versucht es in etwa einer Stunde automatisch erneut.",
   "error.update.managedByNix":
     "Nix installiert Aktualisierungen für diese Kopie von OpenBot. Aktualisiere sie mit Nix.",
   "error.update.managedByHost":

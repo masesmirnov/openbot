@@ -71,6 +71,10 @@ export const messages = defineMessages("email", {
   "email.filter.remove": "Remove the {name} filter",
   "email.filter.fromName": "From {name}",
   "email.filter.showAnyone": "Show mail from anyone",
+  "email.filter.anyTag": "Any tag",
+  "email.sort.label": "Sort by",
+  "email.sort.date": "Date",
+  "email.sort.tags": "Tags",
 
   "email.senders.label": "Senders that go to {folder}",
   "email.senders.add": "Add senders",
@@ -102,6 +106,8 @@ export const messages = defineMessages("email", {
   "email.thread.attachments": "Attachments",
   "email.attachment.save": "Save {name}",
   "email.thread.truncated": "This message is too long to show in full.",
+  "email.thread.draftNotEditable":
+    "You cannot change this draft here, because it has formatting or attachments, or is too long. Change it in the email app where you wrote it.",
   "email.thread.content": "Message content",
   "email.thread.showPictures": "Show pictures",
   "email.thread.loading": "Loading the thread",
@@ -218,6 +224,9 @@ export const messages = defineMessages("email", {
   "email.compose.send": "Send",
   "email.compose.sent": "Sent",
   "email.compose.saveFailed": "Draft not saved",
+  "email.compose.senderReplaced": "Sent from {address}",
+  "email.compose.senderReplacedHint":
+    "Gmail did not use {alias}. In Gmail, check that it is added and verified in Settings > Accounts > Send mail as.",
   "email.compose.failed": "The email could not be sent.",
   "email.compose.tooManyRecipients": "Use {limit} addresses or fewer in To, Cc and Bcc.",
   "email.compose.invalidRecipients": "Correct the addresses in red.",

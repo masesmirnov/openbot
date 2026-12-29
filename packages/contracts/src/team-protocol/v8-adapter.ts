@@ -211,6 +211,7 @@ export function encodeTeamProtocolV8CurrentHttpResponseValue(
     turnStartedAt?: boolean;
     queueHold?: boolean;
     queueHoldSignIn?: boolean;
+    queueHoldWork?: boolean;
     queueWelcome?: boolean;
   } = {},
 ): TeamProtocolV8BaseJsonValue {
@@ -231,13 +232,16 @@ export function encodeTeamProtocolV8CurrentHttpResponseValue(
     turnStartedAt,
     queueHold,
     queueHoldSignIn,
+    queueHoldWork,
     queueWelcome,
     ...frozen
   } = options;
   let output: TeamProtocolV8BaseJsonValue = encodeFrozenResponseValue(method, path, status, value, frozen);
   if (status >= 400) return output;
   if ((queueHold || queueWelcome) && (isQueueSnapshotRoute(method, path) || isQueueEditRoute(method, path))) {
-    const held = queueHold ? withQueueHold(output, value, true, queueHoldSignIn === true) : output;
+    const held = queueHold
+      ? withQueueHold(output, value, true, queueHoldSignIn === true, queueHoldWork === true)
+      : output;
     return queueWelcome ? withQueueWelcome(held, value) : held;
   }
   const withUsage = usageTertiary && isUsageRoute(method, path);

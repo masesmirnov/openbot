@@ -2,6 +2,7 @@ import {
   type AccountUsage,
   type AccountUsageLimit,
   type AccountUsageMoneyKind,
+  type AccountUsageReadFailedCause,
   type AccountUsageWindow,
   type AgentProviderId,
   agentProviderDescriptor,
@@ -14,10 +15,13 @@ import {
 } from "@openbot/contracts/ipc";
 import type { AppTextKey } from "@openbot/i18n";
 import {
+  joinSharedLoginRows,
   type PlanLimitTone,
   planLimitWindowKind,
   reportedUsageWindows,
   sharedLoginAccountId,
+  USAGE_READ_FAILED_CAUSE_TEXT,
+  type UsageReadingAge,
   usageLimitAccounts,
   usageRemainingPercent,
   usageTone,
@@ -57,6 +61,7 @@ export interface AccountUsageProviderRow {
   sharedQuotaWith: AgentProviderId | null;
   sameAccountAs: string | null;
   readFailed: boolean;
+  readFailedCause: AccountUsageReadFailedCause | null;
   verifyAccount: boolean;
 }
 
@@ -113,6 +118,33 @@ export function accountUsageProviderRows(
     (left, right) =>
       agentProviderDescriptor(left.provider).pickerOrder - agentProviderDescriptor(right.provider).pickerOrder ||
       accountOrder(left) - accountOrder(right),
+  );
+}
+
+const POOL_ORDER = ["active", "member", "excluded"] as const;
+
+function poolRank({ pool }: AccountUsageProviderRow): number {
+  return pool ? POOL_ORDER.indexOf(pool) : POOL_ORDER.length;
+}
+
+export function joinSharedAccountRows(
+  rows: readonly AccountUsageProviderRow[],
+  age: UsageReadingAge,
+): AccountUsageProviderRow[] {
+  return joinSharedLoginRows(
+    rows,
+    age,
+    (provider) => rows.find((row) => row.provider === provider && row.sameAccountAs !== null)?.accountId ?? null,
+    (reading, own, added) => {
+      const [named, other] = poolRank(added) < poolRank(own) ? [added, own] : [own, added];
+      return {
+        ...reading,
+        name: named.name,
+        accountName: named.accountName,
+        pool: named.pool,
+        sameAccountAs: other.accountName ?? null,
+      };
+    },
   );
 }
 
@@ -230,8 +262,19 @@ function usageRow(
         ? providerAccountName(text.t, accounts, DEFAULT_PROVIDER_ACCOUNT_ID)
         : null,
     readFailed: limit?.readFailed === true && windows.length === 0,
+    readFailedCause: (windows.length === 0 && limit?.readFailedCause) || null,
     verifyAccount: limit?.readFailedReason === "accountVerification" && windows.length === 0,
   };
+}
+
+export function accountUsageUnreadText(
+  row: Pick<AccountUsageProviderRow, "provider" | "readFailed" | "readFailedCause" | "verifyAccount">,
+  t: UsageText["t"],
+): string {
+  if (row.verifyAccount) return t("account.usage.verifyAccount");
+  if (row.readFailedCause)
+    return t(USAGE_READ_FAILED_CAUSE_TEXT[row.readFailedCause], { provider: agentProviderName(row.provider) });
+  return t(row.readFailed ? "account.usage.readFailed" : "account.usage.notReported");
 }
 
 export function usageWindowLabel(durationMins: number | null, text: UsageText = currentText()): string {

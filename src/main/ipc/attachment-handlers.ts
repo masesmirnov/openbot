@@ -14,7 +14,7 @@ import {
   SVG_ATTACHMENT_EXTENSIONS,
   supportedAttachmentExtensions,
 } from "@openbot/contracts/attachment-files";
-import { ATTACHMENT_LIMITS, INPUT_LIMITS } from "@openbot/contracts/input-limits";
+import { ATTACHMENT_LIMITS } from "@openbot/contracts/input-limits";
 import {
   type DownloadAttachmentsInput,
   decodeFoundWorkspacePath,
@@ -37,6 +37,10 @@ import {
   TEAM_SVG_ATTACHMENTS_CAPABILITY,
   TEAM_ZIP_ATTACHMENTS_CAPABILITY,
 } from "@openbot/contracts/team-protocol/current";
+import {
+  MESSAGE_ATTACHMENTS_CAPABILITY,
+  messageAttachmentLimit,
+} from "@openbot/contracts/team-protocol/message-attachments-v1";
 import {
   SPREADSHEET_CELLS_CAPABILITY,
   SPREADSHEET_CELLS_ROUTES,
@@ -117,7 +121,7 @@ export interface AttachmentIpcDependencies {
     | "resolveLocalWorkspaceFile"
     | "listLocalWorkspaceDirectory"
   >;
-  mailbox: Pick<MailboxStore, "resolveAttachment">;
+  mailbox: Pick<MailboxStore, "resolveAttachment" | "attachmentPathToOpen">;
   remoteServers: Pick<
     RemoteServerManager,
     | "supportsCapability"
@@ -463,7 +467,7 @@ export function attachmentIpcHandlers({
 }
 
 export type OpenAttachmentDependencies = Pick<AttachmentIpcDependencies, "getMainWindow" | "translate"> & {
-  mailbox: Pick<MailboxStore, "resolveAttachment">;
+  mailbox: Pick<MailboxStore, "resolveAttachment" | "attachmentPathToOpen">;
   remoteServers: Pick<RemoteServerManager, "downloadAttachment">;
 };
 
@@ -474,25 +478,24 @@ export function openAttachmentForServer(
 ): Promise<void> {
   return routeToServer<void>(serverId, {
     local: async () => {
+      if (input.action !== "save" && input.action !== "download") {
+        const path = await runCauseEffect(mailbox.attachmentPathToOpen(input.attachmentId));
+        if (!path) throw new Error(sourceText("error.attachment.unavailable"));
+        if (input.action === "reveal") shell.showItemInFolder(path);
+        else await openOrRevealPath(path);
+        return;
+      }
       const attachment = await runCauseEffect(mailbox.resolveAttachment(input.attachmentId));
       if (!attachment) throw new Error(sourceText("error.attachment.unavailable"));
       if (input.action === "save") {
         await saveInDownloads(attachment.name, (path) => copyFile(attachment.path, path, constants.COPYFILE_EXCL));
         return;
       }
-      if (input.action === "download") {
-        const safeId = basename(input.attachmentId).replace(/[^a-z0-9_-]/gi, "-") || "attachment";
-        const suggestedName = basename(attachment.name) || `attachment-${safeId}`;
-        const filePath = await chooseSavePath(getMainWindow(), translate, suggestedName);
-        if (!filePath) return;
-        await copyFile(attachment.path, filePath);
-        return;
-      }
-      if (input.action === "reveal") {
-        shell.showItemInFolder(attachment.path);
-        return;
-      }
-      await openOrRevealPath(attachment.path);
+      const safeId = basename(input.attachmentId).replace(/[^a-z0-9_-]/gi, "-") || "attachment";
+      const suggestedName = basename(attachment.name) || `attachment-${safeId}`;
+      const filePath = await chooseSavePath(getMainWindow(), translate, suggestedName);
+      if (!filePath) return;
+      await copyFile(attachment.path, filePath);
     },
     remote: async (target) => {
       const chosenPath =
@@ -703,15 +706,15 @@ function assertUploadSizes(sizes: readonly number[]): void {
   }
 }
 
+const PARALLEL_UPLOADS = 8;
+
 const uploadRemotePaths = Effect.fn("AttachmentIpc.uploadRemotePaths")(function* (
   remoteServers: AttachmentIpcDependencies["remoteServers"],
   serverId: string,
   paths: string[],
 ) {
   yield* remoteDecode(() => {
-    if (paths.length > INPUT_LIMITS.attachments) {
-      throw new Error(sourceText("error.attachment.tooMany", { limit: INPUT_LIMITS.attachments }));
-    }
+    assertRemoteAttachmentCount(remoteServers, serverId, paths.length);
     assertRemoteAttachmentSupport(
       remoteServers,
       serverId,
@@ -728,9 +731,7 @@ export const uploadRemoteImports = Effect.fn("AttachmentIpc.uploadRemoteImports"
   input: ImportAttachmentsInput,
 ) {
   yield* remoteDecode(() => {
-    if (input.paths.length + input.data.length > INPUT_LIMITS.attachments) {
-      throw new Error(sourceText("error.attachment.tooMany", { limit: INPUT_LIMITS.attachments }));
-    }
+    assertRemoteAttachmentCount(remoteServers, serverId, input.paths.length + input.data.length);
     assertRemoteAttachmentSupport(remoteServers, serverId, [
       ...input.paths.map((path) => basename(path)),
       ...input.data.map((item) => basename(item.name)),
@@ -763,10 +764,19 @@ function uploadRemoteFiles(
       Effect.forEach(
         files,
         (file) => remoteServers.uploadAttachment(file.name, file.mimeType, file.bytes, serverId, progressId),
-        { concurrency: "unbounded" },
+        { concurrency: PARALLEL_UPLOADS },
       ),
     ),
   );
+}
+
+function assertRemoteAttachmentCount(
+  remoteServers: AttachmentIpcDependencies["remoteServers"],
+  serverId: string,
+  count: number,
+): void {
+  const limit = messageAttachmentLimit(remoteServers.supportsCapability(serverId, MESSAGE_ATTACHMENTS_CAPABILITY));
+  if (count > limit) throw new Error(sourceText("error.attachment.tooMany", { limit }));
 }
 
 function assertRemoteAttachmentNames(

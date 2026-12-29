@@ -44,7 +44,8 @@ import {
 } from "./mcp-approval-relay";
 import { McpOperationError, mcpCall, mcpSync } from "./mcp-effects";
 import type { McpScopeRefusal } from "./mcp-oauth-provider";
-import { withResourceLinksAsText } from "./mcp-resource-links";
+import { RequestEdges, refuseLargeRequest } from "./mcp-request-body";
+import { withResultAsText } from "./mcp-result-text";
 import { handleMicrosoftGraphMcpRequest } from "./microsoft-graph-mcp";
 import { withoutHeaderLimit } from "./without-header-limit";
 
@@ -57,17 +58,12 @@ const MAX_ANSWER_BYTES = 4 * 1024 * 1024;
 const MAX_BUFFERED_BYTES = 2 * MAX_BODY_BYTES;
 const BODY_COPIES_IN_MEMORY = 2;
 const UNCOUNTED_BODY_BYTES = 64 * 1024;
-const REFUSED_BODY_EDGE_BYTES = 4 * 1024;
 const POST_HEADER_TIMEOUT_MS = 5 * 60_000;
 const MIN_UPLOAD_BYTES_PER_SECOND = 128 * 1024;
 const OTHER_HEADER_TIMEOUT_MS = 30_000;
 const MAX_REDIRECTS = 3;
 const SIGN_IN_NEEDED_CODE = -32001;
 const INTERNAL_ERROR_CODE = -32603;
-const REQUEST_TOO_LARGE_CODE = -32000;
-const LEADING_REQUEST_ID =
-  /^\s*\{\s*(?:"jsonrpc"\s*:\s*"2\.0"\s*,\s*)?"id"\s*:\s*(-?\d{1,16}|"(?:[^"\\]|\\.){0,256}")/u;
-const TRAILING_REQUEST_ID = /,\s*"id"\s*:\s*(-?\d{1,16}|"(?:[^"\\]|\\.){0,256}")\s*\}\s*$/u;
 const MAX_INITIALIZE_BYTES = 64 * 1024;
 const MAX_AGENT_NAME_LENGTH = 80;
 
@@ -115,7 +111,7 @@ export interface McpOAuthProxyOptions {
   signInAsked?: (route: string) => boolean;
   googleAppsStopped?: (agentKey: string, stop: GoogleAppsStopEvent) => void;
   hidesElicitation?: (agentKey: string) => boolean;
-  resourceLinksAsText?: (agentKey: string) => boolean;
+  resultsAsText?: (agentKey: string) => boolean;
   approve?: McpApprovalHandler;
   toolCallLimitMs?: (agentKey: string) => number;
   client?: McpOAuthProxyClient;
@@ -299,7 +295,7 @@ export class McpOAuthProxy {
     const reservation = { bytes: 0 };
     yield* Effect.gen({ self: this }, function* () {
       const read = method === "POST" ? yield* this.#readBody(request, reservation) : { body: null, reservation };
-      if ("reason" in read) return refuseLargeRequest(response, read);
+      if ("reason" in read) return refuseLargeRequest(response, read.id, refusalMessage(read.reason));
       const initialize = read.body !== null && initializeRequest(read.body, request) !== null;
       const start = { answered: false };
       const relay = this.#relay(request, response, method, read, route, agentKey ?? null, controller, start);
@@ -350,14 +346,12 @@ export class McpOAuthProxy {
       let refused = Number.isSafeInteger(declared) ? fits(declared) : null;
       const chunks: Buffer[] = [];
       let size = 0;
-      let head = Buffer.alloc(0);
-      let tail = Buffer.alloc(0);
+      const edges = new RequestEdges();
       for await (const chunk of request) {
         const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
         size += buffer.length;
         if (size > MAX_DISCARDED_BODY_BYTES) break;
-        if (head.length < REFUSED_BODY_EDGE_BYTES)
-          head = Buffer.concat([head, buffer.subarray(0, REFUSED_BODY_EDGE_BYTES - head.length)]);
+        edges.addHead(buffer);
         refused ??= fits(size);
         if (refused === null) {
           chunks.push(buffer);
@@ -365,11 +359,11 @@ export class McpOAuthProxy {
         }
         chunks.length = 0;
         this.#release(reservation);
-        tail = lastBytes(tail, buffer);
+        edges.addTail(buffer);
       }
       if (refused === null) return { body: Buffer.concat(chunks), reservation };
       logger.warn("The sign-in proxy refused an MCP request because of its size.", { bytes: size, reason: refused });
-      return { reason: refused, id: refusedRequestId(head, tail) };
+      return { reason: refused, id: edges.requestId() };
     });
   });
 
@@ -421,10 +415,10 @@ export class McpOAuthProxy {
       held.body,
       controller,
     ).pipe(Effect.tapError(giveBack));
-    const givesLinksAsText =
-      this.#takesLinksAsText(agentKey) && (method === "GET" || toolCallNames(held.body).length > 0);
+    const givesResultAsText =
+      this.#takesResultsAsText(agentKey) && (method === "GET" || toolCallNames(held.body).length > 0);
     const upstream =
-      givesLinksAsText && received instanceof Response ? rewrittenAnswer(received, withResourceLinksAsText) : received;
+      givesResultAsText && received instanceof Response ? rewrittenAnswer(received, withResultAsText) : received;
     if (upstream instanceof Response && upstream.status === 429 && target.meter && tools.length > 0) {
       yield* target.meter.give(tools);
       yield* discard(upstream);
@@ -766,11 +760,11 @@ export class McpOAuthProxy {
     const message = answerFor(text, answer.headers.get("content-type"), call.id);
     if (!answer.ok && !message)
       logger.warn("An MCP server refused the approval call of the sign-in proxy.", { status: answer.status });
-    return message && this.#takesLinksAsText(agentKey) ? withResourceLinksAsText(message) : message;
+    return message && this.#takesResultsAsText(agentKey) ? withResultAsText(message) : message;
   });
 
-  #takesLinksAsText(agentKey: string | null): boolean {
-    return agentKey !== null && this.#options.resourceLinksAsText?.(agentKey) === true;
+  #takesResultsAsText(agentKey: string | null): boolean {
+    return agentKey !== null && this.#options.resultsAsText?.(agentKey) === true;
   }
 }
 
@@ -893,11 +887,11 @@ function withClientInfo(
   return Buffer.from(JSON.stringify({ ...parsed, params }));
 }
 
-function allowedHost(host: string | undefined, port: number): boolean {
+export function allowedHost(host: string | undefined, port: number): boolean {
   return host === `127.0.0.1:${port}` || host === `localhost:${port}`;
 }
 
-function authorized(request: IncomingMessage, bearer: string): boolean {
+export function authorized(request: IncomingMessage, bearer: string): boolean {
   const header = request.headers.authorization;
   if (!header?.startsWith("Bearer ")) return false;
   const candidate = Buffer.from(header.slice("Bearer ".length));
@@ -905,7 +899,7 @@ function authorized(request: IncomingMessage, bearer: string): boolean {
   return candidate.length === expected.length && timingSafeEqual(candidate, expected);
 }
 
-function refuse(response: ServerResponse, status: number): void {
+export function refuse(response: ServerResponse, status: number): void {
   response.writeHead(status, { "content-type": "application/json" });
   response.end(JSON.stringify({ error: "forbidden" }));
 }
@@ -917,34 +911,13 @@ interface HeldBody {
 
 interface BodyRefusal {
   reason: "too-large" | "busy";
-  id: JsonRpcId | undefined;
+  id: string | number | undefined;
 }
 
-function refuseLargeRequest(response: ServerResponse, refusal: BodyRefusal): void {
-  const message =
-    refusal.reason === "too-large"
-      ? sourceText("error.backend.mcpOAuthRequestTooLarge", { limit: MAX_BODY_MB })
-      : sourceText("error.backend.mcpOAuthProxyBusy");
-  response.writeHead(refusal.id === undefined ? 413 : 200, { "content-type": "application/json" });
-  response.end(
-    JSON.stringify({ jsonrpc: "2.0", id: refusal.id ?? null, error: { code: REQUEST_TOO_LARGE_CODE, message } }),
-  );
-}
-
-function lastBytes(tail: Buffer<ArrayBuffer>, buffer: Buffer): Buffer<ArrayBuffer> {
-  if (buffer.length >= REFUSED_BODY_EDGE_BYTES) return Buffer.from(buffer.subarray(-REFUSED_BODY_EDGE_BYTES));
-  return Buffer.concat([tail, buffer]).subarray(-REFUSED_BODY_EDGE_BYTES);
-}
-
-function refusedRequestId(head: Buffer, tail: Buffer): JsonRpcId | undefined {
-  const match = LEADING_REQUEST_ID.exec(head.toString("utf8")) ?? TRAILING_REQUEST_ID.exec(tail.toString("utf8"));
-  if (!match?.[1]) return undefined;
-  try {
-    const id = JSON.parse(match[1]);
-    return isString(id) || typeof id === "number" ? id : undefined;
-  } catch {
-    return undefined;
-  }
+function refusalMessage(reason: BodyRefusal["reason"]): string {
+  return reason === "too-large"
+    ? sourceText("error.backend.mcpOAuthRequestTooLarge", { limit: MAX_BODY_MB })
+    : sourceText("error.backend.mcpOAuthProxyBusy");
 }
 
 const send = Effect.fn("McpOAuthProxy.send")(function* (
@@ -964,8 +937,18 @@ const send = Effect.fn("McpOAuthProxy.send")(function* (
       signal: controller.signal,
     });
   }
-  const origin = new URL(target.url).origin;
-  let url = new URL(target.url);
+  return yield* sendToMcpServer(target.url, headers, method, body, controller);
+});
+
+export const sendToMcpServer = Effect.fn("McpOAuthProxy.sendToServer")(function* (
+  address: string,
+  headers: Headers,
+  method: string,
+  body: Buffer<ArrayBuffer> | null,
+  controller: AbortController,
+): Effect.fn.Return<Response, McpOperationError> {
+  const origin = new URL(address).origin;
+  let url = new URL(address);
   url.hash = "";
   for (let hop = 0; ; hop += 1) {
     const answer = yield* upstreamFetch(
@@ -1002,6 +985,12 @@ function upstreamHeaders(target: McpOAuthProxyTarget, token: string, requestHead
   for (const { key, value } of target.headers) {
     if (key.trim().toLowerCase() !== "authorization") headers.set(key.trim(), value);
   }
+  copyMcpRequestHeaders(headers, requestHeaders);
+  headers.set("authorization", `Bearer ${token}`);
+  return headers;
+}
+
+export function copyMcpRequestHeaders(headers: Headers, requestHeaders: IncomingHttpHeaders): void {
   for (const [name, value] of Object.entries(requestHeaders)) {
     if (
       isString(value) &&
@@ -1009,8 +998,6 @@ function upstreamHeaders(target: McpOAuthProxyTarget, token: string, requestHead
     )
       headers.set(name, value);
   }
-  headers.set("authorization", `Bearer ${token}`);
-  return headers;
 }
 
 function upstreamFetch(
@@ -1051,7 +1038,7 @@ function discard(answer: Response): Effect.Effect<void> {
   return mcpCall(() => answer.body?.cancel()).pipe(Effect.catch(() => Effect.void));
 }
 
-async function pipeBody(
+export async function pipeBody(
   body: ReadableStream<Uint8Array>,
   response: ServerResponse,
   signal: AbortSignal,
@@ -1179,7 +1166,7 @@ function singleToolCallId(body: Buffer | null): JsonRpcId {
   return request && request.tool !== null ? request.id : null;
 }
 
-function forwardedHeaders(upstream: Response): Record<string, string> {
+export function forwardedHeaders(upstream: Response): Record<string, string> {
   const headers: Record<string, string> = {};
   for (const name of FORWARDED_RESPONSE_HEADERS) {
     const value = upstream.headers.get(name);

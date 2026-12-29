@@ -72,6 +72,10 @@ export const messages = {
   "email.filter.remove": "Убрать фильтр {name}",
   "email.filter.fromName": "От: {name}",
   "email.filter.showAnyone": "Показать письма от всех",
+  "email.filter.anyTag": "Любая метка",
+  "email.sort.label": "Сортировать по",
+  "email.sort.date": "Дате",
+  "email.sort.tags": "Меткам",
 
   "email.senders.label": "Отправители, письма которых идут в {folder}",
   "email.senders.add": "Добавить отправителей",
@@ -113,6 +117,8 @@ export const messages = {
   "email.thread.attachments": "Вложения",
   "email.attachment.save": "Сохранить {name}",
   "email.thread.truncated": "Это письмо слишком длинное, чтобы показать его полностью.",
+  "email.thread.draftNotEditable":
+    "Этот черновик нельзя изменить здесь: в нём есть форматирование или вложения, либо он слишком длинный. Измените его в почтовом приложении, где вы его написали.",
   "email.thread.content": "Содержимое письма",
   "email.thread.showPictures": "Показать изображения",
   "email.thread.loading": "Загрузка цепочки",
@@ -231,6 +237,9 @@ export const messages = {
   "email.compose.send": "Отправить",
   "email.compose.sent": "Отправлено",
   "email.compose.saveFailed": "Черновик не сохранён",
+  "email.compose.senderReplaced": "Отправлено с адреса {address}",
+  "email.compose.senderReplacedHint":
+    "Gmail не использовал {alias}. Проверьте в Gmail, что адрес добавлен и подтверждён: Настройки > Аккаунты > Отправлять письма как.",
   "email.compose.failed": "Не удалось отправить письмо.",
   "email.compose.tooManyRecipients": "Укажите не более {limit} адресов в полях «Кому», «Копия» и «Скрытая».",
   "email.compose.invalidRecipients": "Исправьте адреса, выделенные красным.",

@@ -7,6 +7,7 @@ import type {
   EmailThread,
   EmailThreadSummary,
 } from "@openbot/contracts/ipc";
+import { isFormattedEmailHtml } from "@openbot/contracts/ipc";
 import { EMAIL_DRAFTS_CAPABILITY, EMAIL_DRAFTS_ROUTES } from "@openbot/contracts/team-protocol/email-drafts-v1";
 import {
   EMAIL_ADMIN_ROUTES,
@@ -15,6 +16,7 @@ import {
   EMAIL_LINKS_CAPABILITY,
   EMAIL_ROUTES,
   EMAIL_SEND_REFUSALS_CAPABILITY,
+  EMAIL_SENT_FROM_ROUTE,
   EMAIL_SENT_RECIPIENT_CAPABILITY,
   EMAIL_SIGNATURE_CARD_ROUTES,
   EMAIL_SIGNATURE_CARDS_CAPABILITY,
@@ -65,7 +67,12 @@ import {
 
 const DRAFT_PATHS: ReadonlySet<string> = new Set(Object.values(EMAIL_DRAFTS_ROUTES));
 const LINK_PATHS: ReadonlySet<string> = new Set(Object.values(EMAIL_LINK_ROUTES));
-const EMAIL_PATHS: ReadonlySet<string> = new Set([...Object.values(EMAIL_ROUTES), ...DRAFT_PATHS, ...LINK_PATHS]);
+const EMAIL_PATHS: ReadonlySet<string> = new Set([
+  ...Object.values(EMAIL_ROUTES),
+  ...DRAFT_PATHS,
+  ...LINK_PATHS,
+  EMAIL_SENT_FROM_ROUTE,
+]);
 const CARD_PATHS: ReadonlySet<string> = new Set(Object.values(EMAIL_SIGNATURE_CARD_ROUTES));
 const TEMPLATE_PATHS: ReadonlySet<string> = new Set([...Object.values(EMAIL_TEMPLATE_ROUTES), ...CARD_PATHS]);
 
@@ -146,8 +153,9 @@ function fittedList(page: EmailListPage, folderPath: string): EmailListPage {
   return fitted({ ...page, threads, next: cursorAfter(dropped, folderPath) ?? page.next });
 }
 
-function withoutRich({ html: _html, inline: _inline, ...message }: EmailMessage): EmailMessage {
-  return message;
+function withoutRich({ html, inline: _inline, ...message }: EmailMessage): EmailMessage {
+  const losesFormatting = message.draft === true && html !== undefined && isFormattedEmailHtml(html);
+  return losesFormatting ? { ...message, truncated: true } : message;
 }
 
 function oldestFirst(messages: readonly EmailMessage[]): number[] {
@@ -156,7 +164,7 @@ function oldestFirst(messages: readonly EmailMessage[]): number[] {
     .sort((a, b) => Date.parse(messages[a]?.at ?? "") - Date.parse(messages[b]?.at ?? ""));
 }
 
-function fittedThread(thread: EmailThread): EmailThread {
+export function fittedThread(thread: EmailThread): EmailThread {
   let bytes = jsonBytes(thread);
   if (bytes <= WEBRTC_FRAME_BODY_BUDGET) return thread;
   const messages = [...thread.messages];
@@ -273,6 +281,8 @@ export async function routeEmail(
       return json(200, await run(email.messageLink(parse(parseEmailMessageLink, body))));
     case EMAIL_LINK_ROUTES.locate:
       return json(200, fitted(await run(email.locate(parse(parseEmailLocate, body)))));
+    case EMAIL_SENT_FROM_ROUTE:
+      return json(200, await run(email.sentFrom(parse(parseEmailLocate, body))));
     case EMAIL_ROUTES.attachment:
       return sendEmailFile(response, await run(email.attachment(parse(parseEmailAttachment, body))));
   }

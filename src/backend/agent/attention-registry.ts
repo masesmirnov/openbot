@@ -19,6 +19,8 @@ import type {
   LocalBrowserSecretResponse,
   MediaApprovalChoice,
   MediaApprovalOffer,
+  OpenRequestKind,
+  OpenRequestTime,
   RespondToApprovalInput,
   RespondToBrowserTakeoverInput,
   RespondToCreditsHoldInput,
@@ -33,6 +35,7 @@ import {
   cardBrand,
   NEAR_PAYMENT_ITEM_TYPE,
   NEAR_WALLET_LIMITS,
+  openRequestId,
 } from "@openbot/contracts/ipc";
 import { type DynamicRecord, isOneOf, isString } from "@openbot/contracts/runtime-values";
 import { normalizeTwoStepKey, twoStepKeySecret } from "@openbot/contracts/two-step-code";
@@ -136,6 +139,7 @@ import {
   apiKeyPromptResult,
   apiKeyWaitingResult,
   approvalPermissions,
+  browserTakeoverBlocksTools,
   browserTakeoverError,
   browserTakeoverExpiredResult,
   browserTakeoverLateNotes,
@@ -163,6 +167,7 @@ import {
   lateAnswerText,
   locationPromptResult,
   MCP_TOOL_CONSENT_ALLOW_ONCE,
+  mcpAnswersWithinChoices,
   mcpElicitationQuestions,
   mcpElicitationResult,
   mcpToolCallConsent,
@@ -188,6 +193,7 @@ import {
   teammateAnswerNote,
   UNANSWERED_QUESTION_NOTE,
   UNANSWERED_WORKFLOW_STEP_QUESTION_NOTE,
+  type UserFinishedStep,
   uiBlockPromptResult,
   unknownLoginNote,
   userMessagePromptResult,
@@ -397,6 +403,7 @@ export type LateAnswerKind = "answer" | "takeover";
 export interface LateAnswerTarget {
   taskId?: string;
   untilNextRun?: true;
+  requestTurnId?: string;
 }
 
 export interface SurfacedUiBlock {
@@ -935,6 +942,7 @@ interface PendingBrowserTakeover {
   personCancelled?: true;
   typedPasswordNote?: string;
   secureInputFailed?: string;
+  userFinished?: UserFinishedStep;
   savedLoginNotKept?: string;
   pageReloaded?: true;
   clearedCode?: ClearedSecretCode;
@@ -1011,6 +1019,7 @@ export interface AttentionBrowserHost {
   endTakeover(tabId: string, completed?: boolean): void;
   untriedCheckHost?(tabId: string): string | undefined;
   takeoverSignInArrived?(tabId: string): boolean;
+  takeoverMoved?(tabId: string): boolean;
   takeoverInputAt?(tabId: string): number | undefined;
   takeoverRecovery?(tabId: string): Effect.Effect<boolean> | undefined;
 }
@@ -1134,6 +1143,7 @@ export class AttentionRegistry {
   readonly #fileChangeTargets = new WeakMap<AgentClient, FileChangeTargets>();
   readonly #userDeclinedThreads = new Set<string>();
   readonly #takeovers = new Map<RequestId, PendingBrowserTakeover>();
+  readonly #askedAt = new WeakMap<object, number>();
   readonly #heldTakeoverResults = new Map<string, HeldTakeoverResult>();
   readonly #recoveringTakeovers = new Map<
     string,
@@ -1511,6 +1521,42 @@ export class AttentionRegistry {
     };
   }
 
+  openRequestTimes(): OpenRequestTime[] {
+    const { prompts, approvals, takeovers } = this.pendingAttention();
+    const time = (kind: OpenRequestKind) => (request: { agentId: string; requestId: RequestId }) => {
+      const askedAt = this.requestAskedAt(request.requestId);
+      return askedAt === null
+        ? []
+        : [
+            {
+              id: openRequestId(kind, request.agentId, request.requestId),
+              askedAt: new Date(askedAt).toISOString(),
+              ...(this.requestNeedsChat(request.requestId) ? { chatOnly: true } : {}),
+            },
+          ];
+    };
+    return [
+      ...prompts.flatMap(time("question")),
+      ...approvals.flatMap(time("approval")),
+      ...takeovers.flatMap(time("takeover")),
+    ];
+  }
+
+  requestWaits(requestId: RequestId): boolean {
+    const prompt = this.#prompts.get(requestId);
+    if (prompt) return !prompt.keptAfterMessage && prompt.autoAnswer === undefined;
+    return this.#approvals.has(requestId) || this.#takeovers.has(requestId);
+  }
+
+  requestNeedsChat(requestId: RequestId): boolean {
+    return this.#prompts.get(requestId)?.uiBlock !== undefined;
+  }
+
+  requestAskedAt(requestId: RequestId): number | null {
+    const pending = this.#prompts.get(requestId) ?? this.#approvals.get(requestId) ?? this.#takeovers.get(requestId);
+    return (pending && this.#askedAt.get(pending)) ?? null;
+  }
+
   waitsForUser(agentId: string, threadId: string): boolean {
     for (const pending of this.#prompts.values())
       if (pending.agentId === agentId && pending.publicThreadId === threadId) return true;
@@ -1581,9 +1627,20 @@ export class AttentionRegistry {
       if (Object.keys(answers).some((id) => !questionIds.has(id))) {
         throw new Error(sourceText("error.backend.promptAnswerMismatch"));
       }
+      const mcpAnswers =
+        pending.responseKind === "mcp-elicitation"
+          ? mcpAnswersWithinChoices(pending.params, pending.questions, answers)
+          : answers;
       const typedOutsideChoices =
-        !pending.detached && !pending.uiBlock && answersOutsideChoices(pending.params, answers);
-      const typedTarget = typedOutsideChoices ? this.#lateAnswerTarget(pending.agentId, pending.publicThreadId) : null;
+        mcpAnswers === null ||
+        (!pending.detached && !pending.uiBlock && answersOutsideChoices(pending.params, answers));
+      const typedText = typedOutsideChoices
+        ? lateAnswerText(
+            pending.questions.filter((question) => !question.isSecret),
+            answers,
+          )
+        : "";
+      const typedTarget = typedText ? this.#lateAnswerTarget(pending.agentId, pending.publicThreadId) : null;
       if (typedOutsideChoices && !typedTarget)
         throw new UnlistedPromptAnswer(sourceText("error.backend.promptChoiceOnly"));
       const uiBlockResponse = pending.uiBlock ? uiBlockAnswer(pending.uiBlock.spec, answers, responder) : null;
@@ -1615,7 +1672,9 @@ export class AttentionRegistry {
                   : pending.responseKind === "dynamic-tool"
                     ? dynamicPromptResult(pending.questions, answers, responder?.teammate)
                     : pending.responseKind === "mcp-elicitation"
-                      ? mcpElicitationResult(pending.params, answers)
+                      ? mcpAnswers
+                        ? mcpElicitationResult(pending.params, mcpAnswers)
+                        : expiredPromptResult("mcp-elicitation")
                       : {
                           answers: Object.fromEntries(
                             Object.entries(answers).map(([id, values]) => [
@@ -1670,10 +1729,9 @@ export class AttentionRegistry {
             preview,
           );
         } else {
-          const resolution = answeredByTeammate(
-            answeredPromptResolution(pending.questions, answers),
-            responder?.teammate,
-          );
+          const resolution: AgentPromptResolution = mcpAnswers
+            ? answeredByTeammate(answeredPromptResolution(pending.questions, mcpAnswers), responder?.teammate)
+            : { status: "cancelled", closedBy: "message" };
           this.#resolvePersistedPrompt(pending, resolution);
           this.#showWelcomeAnswer(pending, resolution, responder);
         }
@@ -1696,13 +1754,7 @@ export class AttentionRegistry {
               : lateAnswerText(pending.questions, answers) || skippedLateAnswerText(pending.questions, answers);
       if (pending.detached && lateAnswer)
         this.#sendLateAnswer(pending.agentId, pending.detached, lateAnswer, responder?.sender);
-      if (typedTarget)
-        this.#sendLateAnswer(
-          pending.agentId,
-          typedTarget,
-          lateAnswerText(pending.questions, answers),
-          responder?.sender,
-        );
+      if (typedTarget) this.#sendLateAnswer(pending.agentId, typedTarget, typedText, responder?.sender);
       this.#emitRuntimeSnapshot();
     });
   }).bind(this);
@@ -1977,10 +2029,11 @@ export class AttentionRegistry {
     }
   }
 
-  browserTakeoverBlocks(agentId: string, threadId: string, tabId: string | undefined): boolean {
-    return [...this.#takeovers.values()].some(
+  browserTakeoverBlock(agentId: string, threadId: string, tabId: string | undefined): string | undefined {
+    const blocking = [...this.#takeovers.values()].find(
       ({ request }) => request.agentId === agentId && (request.tabId === tabId || request.threadId === threadId),
     );
+    return blocking && browserTakeoverBlocksTools(blocking.request.reason);
   }
 
   readonly respondToBrowserTakeover = Effect.fn("AttentionRegistry.respondToBrowserTakeover")(
@@ -2198,6 +2251,7 @@ export class AttentionRegistry {
     };
     const held = { ...pending, approval, executionThreadId };
     this.#approvals.set(pending.id, held);
+    this.#askedAt.set(held, Date.now());
     this.#routines.markNeedsAttention(approval.turnId);
     this.#emit({ type: "approval", approval });
     return held;
@@ -2739,6 +2793,7 @@ export class AttentionRegistry {
       ...(request.subagent ? { subagent: true as const } : {}),
     };
     this.#takeovers.set(requestId, pending);
+    this.#askedAt.set(pending, Date.now());
     const show = Effect.gen({ self: this }, function* () {
       const prepare = Effect.gen({ self: this }, function* () {
         if (params.tool === "submit_secret") {
@@ -3422,6 +3477,7 @@ export class AttentionRegistry {
       takesLateAnswer && closesWithWorkflowStep(pending) ? this.#routines.workflowStepOfTurn?.(turnId) : null;
     if (workflowStepId) pending.workflowStepId = workflowStepId;
     this.#prompts.set(id, pending);
+    this.#askedAt.set(pending, Date.now());
     this.#routines.markNeedsAttention(turnId);
     this.#emit({
       type: "prompt",
@@ -4046,7 +4102,9 @@ export class AttentionRegistry {
   }
 
   #targetUntilNextRun(pending: PendingPrompt): LateAnswerTarget | null {
-    return mayWaitAfterRoutineRun(pending) ? this.#routineAnswerTarget(pending.agentId, pending.publicThreadId) : null;
+    if (!mayWaitAfterRoutineRun(pending)) return null;
+    const target = this.#routineAnswerTarget(pending.agentId, pending.publicThreadId);
+    return target && { ...target, requestTurnId: pending.turnId };
   }
 
   #keepUntilNextRun(requestId: RequestId, pending: PendingPrompt): boolean {
@@ -4445,6 +4503,8 @@ export class AttentionRegistry {
       pending.memberCompleted === true &&
       pending.request.reason === "sign-in-blocked" &&
       !signInMissing;
+    if (decision === "complete" && pending.personCompleted && pending.secureInputFailed !== undefined)
+      pending.userFinished = { tabMoved: this.#browser.takeoverMoved?.(pending.request.tabId) === true };
     let recovery: Effect.Effect<boolean> | undefined;
     if (![...this.#takeovers.values()].some((candidate) => candidate.request.tabId === pending.request.tabId)) {
       this.#browser.endTakeover(pending.request.tabId, pending.personCompleted === true);
@@ -4526,6 +4586,7 @@ export class AttentionRegistry {
         signInUnchecked,
         pending.clearedCode,
         pending.pageAlert,
+        pending.userFinished,
       );
       this.#sendLateAnswer(
         pending.request.agentId,
@@ -4547,6 +4608,7 @@ export class AttentionRegistry {
         signInUnchecked,
         pending.clearedCode,
         pending.pageAlert,
+        pending.userFinished,
       ),
     );
   }

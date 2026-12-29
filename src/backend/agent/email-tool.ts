@@ -20,6 +20,7 @@ import {
   type EmailInlinePart,
   type EmailListInput,
   type EmailListPage,
+  type EmailLocateInput,
   type EmailMessage,
   type EmailMessageLinkInput,
   type EmailMessageLinkResult,
@@ -29,6 +30,7 @@ import {
   type EmailSaveResult,
   type EmailSendInput,
   type EmailSendResult,
+  type EmailSentFromResult,
   type EmailSettings,
   type EmailSignatureCardInput,
   type EmailSignatureCardList,
@@ -60,6 +62,7 @@ import { EMAIL_ERROR_KEYS } from "@openbot/user-errors/email";
 import { Effect, Predicate, Result } from "effect";
 import { z } from "zod";
 import { richerHtmlText, withoutLeadingMimeHeaders } from "../mail-text";
+import type { AgentAppLinks } from "./app-links";
 import { type OpenBotToolResponse, openBotToolFailure, openBotToolResult } from "./openbot-tool-result";
 
 export interface AgentEmailFailure {
@@ -91,6 +94,7 @@ export interface AgentEmail {
   saveSignatureCard(input: EmailSignatureCardInput): Effect.Effect<EmailSignatureResult, AgentEmailFailure>;
   attachment(input: EmailAttachmentInput): Effect.Effect<AgentEmailFile, AgentEmailFailure>;
   messageLink(input: EmailMessageLinkInput): Effect.Effect<EmailMessageLinkResult, AgentEmailFailure>;
+  sentFrom(input: EmailLocateInput): Effect.Effect<EmailSentFromResult, AgentEmailFailure>;
   sendsWithoutAsking(agentId: string): Effect.Effect<boolean, AgentEmailFailure>;
   setSendsWithoutAsking(agentId: string, allowed: boolean): Effect.Effect<void, AgentEmailFailure>;
 }
@@ -370,12 +374,7 @@ export interface EmailToolContext {
   requestedByAdministrator: () => boolean;
 }
 
-export interface AgentEmailLinks {
-  serverId: string;
-  webOrigin: string;
-}
-
-function threadLink(email: AgentEmail, target: AgentEmailLinks, handle: Handle) {
+function threadLink(email: AgentEmail, target: AgentAppLinks, handle: Handle) {
   const ref = handle.refs.at(-1);
   if (!ref) return Effect.succeed(null);
   return email.messageLink({ accountId: handle.accountId, ref }).pipe(
@@ -393,7 +392,7 @@ export class AgentEmailTools {
 
   constructor(
     readonly email: () => AgentEmail | null,
-    readonly links: () => AgentEmailLinks | null = () => null,
+    readonly links: () => AgentAppLinks | null = () => null,
   ) {}
 
   readonly handle = Effect.fn("AgentEmailTools.handle")(function* (
@@ -461,6 +460,7 @@ export class AgentEmailTools {
   send(
     letter: EmailSendInput,
     sentBy: EmailSentBy = "person",
+    whenSent: Effect.Effect<Readonly<Record<string, string>>> = Effect.succeed({}),
   ): Effect.Effect<Readonly<Record<string, string>>, { readonly cause: unknown }> {
     const email = this.email();
     if (!email) return Effect.fail({ cause: new Error(sourceText(EMAIL_ERROR_KEYS.missing)) });
@@ -468,7 +468,13 @@ export class AgentEmailTools {
       Effect.mapError((failure) => ({ cause: new Error(failure.message) })),
       Effect.flatMap((result) =>
         result.ok
-          ? Effect.succeed({ status: "sent", sentBy, from: letter.from, to: letter.to.join(", ") })
+          ? Effect.map(Effect.all([whenSent, shownSender(email, letter, result.sentId)]), ([settled, sender]) => ({
+              status: "sent",
+              sentBy,
+              ...sender,
+              to: letter.to.join(", "),
+              ...settled,
+            }))
           : Effect.fail({ cause: new Error(sourceText(EMAIL_ERROR_KEYS[result.error])) }),
       ),
     );
@@ -497,14 +503,11 @@ export class AgentEmailTools {
   ): Effect.Effect<Readonly<Record<string, string>>, { readonly cause: unknown }> {
     const email = this.email();
     if (!email) return Effect.fail({ cause: new Error(sourceText(EMAIL_ERROR_KEYS.missing)) });
-    return this.send(letter).pipe(
-      Effect.flatMap((sent) =>
-        email.setSendsWithoutAsking(agentId, true).pipe(
-          Effect.as({ ...sent, sendMode: "automatic" }),
-          Effect.orElseSucceed(() => ({ ...sent, sendMode: "ask" })),
-        ),
-      ),
+    const stopAsking = email.setSendsWithoutAsking(agentId, true).pipe(
+      Effect.as({ sendMode: "automatic" }),
+      Effect.orElseSucceed(() => ({ sendMode: "ask" })),
     );
+    return this.send(letter, "person", stopAsking);
   }
 
   #rememberMailRead(context: EmailToolContext): void {
@@ -902,6 +905,29 @@ export class AgentEmailTools {
       } satisfies EmailSendPlan;
     });
   }
+}
+
+function shownSender(
+  email: AgentEmail,
+  { accountId, from: selected }: EmailSendInput,
+  sentId: string | undefined,
+): Effect.Effect<{ from: string; note?: string }> {
+  if (sentId === undefined) return Effect.succeed({ from: selected });
+  return email.sentFrom({ accountId, messageId: sentId }).pipe(
+    Effect.orElseSucceed(() => ({ from: null })),
+    Effect.map(({ from }) => {
+      if (from === null)
+        return {
+          from: selected,
+          note: "The sender is not confirmed: Gmail can replace an alias, and the copy in Sent was not found yet. The email is sent. Do not send it again. Check From in Sent.",
+        };
+      if (from.toLowerCase() === selected.toLowerCase()) return { from: selected };
+      return {
+        from,
+        note: `Gmail sent this email from ${from}, not from ${selected}. The email is sent. Do not send it again. Tell the user, and tell them to check in Gmail, in Settings > Accounts > Send mail as, that ${selected} is added and verified.`,
+      };
+    }),
+  );
 }
 
 function turnKey(context: Pick<EmailToolContext, "agentId" | "turnId">): string {

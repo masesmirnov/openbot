@@ -296,6 +296,13 @@ The desktop sends `ingressHome` in `POST /v2/remote/hosts/<id>/ingress-tickets`:
 - `keep`: more routes for the open socket (`ingress-routes`). The Worker keeps the stored home.
 - No field (a released desktop): the same as `entry`. A released desktop always stays on the entry.
 
+The desktop sends one of these requests at a time (`#homeRequestOrder` in `signal-ingress.ts`), and
+skips a request that a newer one replaced. Without this, `place` for Telegram and `entry` for Discord
+overlapped at a start: the late `place` saved the host's home while the socket opened on the entry, and
+the events that reached another home were lost (#39916). The Worker cannot repair the order: with uneven
+D1 delays, the older write can come last. `bun run test:signal-home-stop-gate` checks eight starts with
+uneven D1 delays.
+
 A resume token keeps the `signal` claim, so a socket resumes on its home after a handoff. The desktop
 uses a resume token from a socket on the home only when it asks for `place` again.
 
@@ -358,8 +365,11 @@ All hosts do this at the same time, so a restart sent a burst to the Worker and 
   ended sessions apply to a resumed socket as to a socket with tickets. A route revoked before the
   move is not delivered.
 
-`scripts/signal-ingress-resume-e2e.ts` tests this with the real `SignalIngress` and two handoffs and a
-cold start. It writes `.openbot-build/signal-ingress-resume/report.json`.
+Before each connection, the desktop asks Electron for the proxy settings. A proxy script that does not end
+gives no answer, so the desktop waits 15 s and then connects directly. It writes a warning to the log.
+
+`scripts/signal-ingress-resume-e2e.ts` tests this with the real `SignalIngress`, two handoffs, a cold start
+and proxy settings that never answer. It writes `.openbot-build/signal-ingress-resume/report.json`.
 
 ## Metrics
 

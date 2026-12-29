@@ -383,6 +383,14 @@ async function flow() {
     ),
   );
 
+  check(
+    "an agent whose own media tool has no balance may use credits only when the user agrees",
+    CREDIT_MEDIA_TOOL_DEFINITIONS.filter((definition) => definition.name !== "list_media_models").every(
+      ({ description }) =>
+        description.includes("yours fails for balance, sign-in or usage limit and the user, asked once, agrees"),
+    ),
+  );
+
   const listed = await call("list_media_models", {});
   const listedModels = listed.data?.models ?? [];
   check(

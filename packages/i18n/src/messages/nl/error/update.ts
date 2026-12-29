@@ -13,7 +13,7 @@ export const messages = {
   "error.update.notInstalled":
     "Bij de laatste herstart is de update niet geïnstalleerd. Start opnieuw om het nog eens te proberen.",
   "error.update.notInstalledAgain":
-    "De update is opnieuw niet geïnstalleerd. Start opnieuw om de downloadpagina te openen en installeer OpenBot vanaf daar.",
+    "De update is opnieuw niet geïnstalleerd. Download OpenBot van openbot.run/download en installeer het handmatig.",
   "error.update.needsAdministrator":
     "OpenBot kon de update niet zelf installeren, omdat macOS om een beheerderswachtwoord vraagt om OpenBot te vervangen. Klik op deze computer op Herstarten en voer dan het wachtwoord in.",
   "error.update.downloadFailed": "Kan de update niet downloaden. Probeer het opnieuw.",
@@ -27,8 +27,12 @@ export const messages = {
     "Kan de updateservice niet bereiken. Controleer je internetverbinding en probeer het opnieuw.",
   "error.update.checkUnavailable":
     "De updateservice reageerde niet. OpenBot probeert het over een paar minuten zelf opnieuw.",
+  "error.update.checkUnavailableLater":
+    "De updateservice reageerde niet. OpenBot probeert het over ongeveer een uur zelf opnieuw.",
   "error.update.checkNoRelease":
     "Er is geen gepubliceerde update gevonden voor dit platform. OpenBot probeert het over een paar minuten zelf opnieuw.",
+  "error.update.checkNoReleaseLater":
+    "Er is geen gepubliceerde update gevonden voor dit platform. OpenBot probeert het over ongeveer een uur zelf opnieuw.",
   "error.update.managedByNix": "Nix installeert updates voor deze kopie van OpenBot. Werk hem bij met Nix.",
   "error.update.managedByHost":
     "Updates op deze Mac worden door de host geïnstalleerd. De update blijft klaarstaan tot het onderhoud van de host draait.",

@@ -18,8 +18,13 @@ import {
 } from "@openbot/contracts/team-protocol/current";
 import { FRAME_DEFLATE_CAPABILITY } from "@openbot/contracts/team-protocol/frame-deflate-v1";
 import { readInlineFileBody } from "@openbot/contracts/team-protocol/inline-file-bodies-v1";
+import { mergeMoreAttachments } from "@openbot/contracts/team-protocol/message-attachments-v1";
 import { addNearPayments } from "@openbot/contracts/team-protocol/near-payment-v1";
-import { optionalTeamEvent, optionalTeamEventToCurrent } from "@openbot/contracts/team-protocol/optional-events";
+import {
+  eventSkipsMessageExtensions,
+  optionalTeamEvent,
+  optionalTeamEventToCurrent,
+} from "@openbot/contracts/team-protocol/optional-events";
 import { addPromptAnsweringAgents } from "@openbot/contracts/team-protocol/prompt-answered-by-v1";
 import { addPromptCloseReasons } from "@openbot/contracts/team-protocol/prompt-close-reason-v1";
 import { addPromptQuestionDetails } from "@openbot/contracts/team-protocol/prompt-detail-v1";
@@ -960,6 +965,7 @@ export class TeamWebRtcClientTransport extends EventEmitter<TeamWebRtcClientTran
           addNearPayments(body, wire.body);
         }
         addVoiceRecordings(body, wire.body);
+        mergeMoreAttachments(body, wire.body);
         addAttachmentDimensions(body, wire.body);
         if (method === "GET" && path === "/v1/compatibility" && status === 200)
           yield* remoteDecode(() => this.#learnHostSupport(hostId, body));
@@ -1920,7 +1926,7 @@ export class TeamWebRtcClientTransport extends EventEmitter<TeamWebRtcClientTran
       clientFingerprint: binding.localFingerprint,
       hostFingerprint: binding.remoteFingerprint,
     });
-    yield* remoteDecode(() =>
+    const frame = yield* remoteDecode(() =>
       encodeTeamProtocolV2Frame({
         version: 2,
         type: "auth-init",
@@ -1930,10 +1936,26 @@ export class TeamWebRtcClientTransport extends EventEmitter<TeamWebRtcClientTran
         signature: sign(null, Buffer.from(transcript), authentication.clientPrivateKey).toString("base64url"),
       }),
     ).pipe(
-      Effect.flatMap((frame) => TeamClientBridge.use((bridge) => bridge.send(hostId, "rpc", frame))),
-      Effect.catch(() => Effect.sync(() => this.#failProtocol(hostId, "The client authentication handshake failed."))),
+      Effect.tapError(() =>
+        Effect.sync(() => this.#failProtocol(hostId, "The client authentication handshake failed.")),
+      ),
     );
+    yield* this.#sendSignInFrame(hostId, active, frame);
   });
+
+  #sendSignInFrame(hostId: string, active: ActiveHost, frame: string): Effect.Effect<void, never, TeamClientBridge> {
+    return TeamClientBridge.use((bridge) => bridge.send(hostId, "rpc", frame)).pipe(
+      Effect.catch(() =>
+        Effect.sync(() => {
+          if (this.#active.get(hostId) === active && !active.connected) this.#emitSignInClosed(hostId);
+        }),
+      ),
+    );
+  }
+
+  #emitSignInClosed(hostId: string): void {
+    this.emit("error", hostId, "sign_in_closed", sourceText("error.remote.signInConnectionClosed"));
+  }
 
   #finishConnected(
     hostId: string,
@@ -1982,7 +2004,7 @@ export class TeamWebRtcClientTransport extends EventEmitter<TeamWebRtcClientTran
   ): void => {
     const active = this.#active.get(hostId);
     if (!active?.authentication?.started) return;
-    const authFrame = isString(data) && channel === "rpc" ? authenticationFrame(data) : null;
+    const authFrame = !active.connected && isString(data) && channel === "rpc" ? authenticationFrame(data) : null;
     if (!active.connected && authFrame?.type !== "auth-ready" && authFrame?.type !== "auth-confirmed") {
       if (channel === "events" && isString(data) && holdEarlyEvent(active, data)) return;
       this.#failProtocol(hostId, "The host sent data before end-to-end authentication.");
@@ -2051,7 +2073,7 @@ export class TeamWebRtcClientTransport extends EventEmitter<TeamWebRtcClientTran
       const completion = yield* remoteDecode(() =>
         encodeAuthenticationCompletion(authentication.clientNonce, frame.hostNonce, sync),
       );
-      yield* TeamClientBridge.use((bridge) => bridge.send(hostId, "rpc", completion));
+      yield* this.#sendSignInFrame(hostId, active, completion);
     }).pipe(
       Effect.catch(() =>
         Effect.sync(() => {
@@ -2181,19 +2203,22 @@ export class TeamWebRtcClientTransport extends EventEmitter<TeamWebRtcClientTran
         return;
       }
       if (decoded.status === "known") {
-        if (this.#sendsWireExtensions(hostId)) {
-          addSkillSuggestionNames(decoded.event, frame.payload);
-          addPromptQuestionDetails(decoded.event, frame.payload);
-          addPromptCloseReasons(decoded.event, frame.payload);
-          addPromptAnsweringAgents(decoded.event, frame.payload);
-          addRecipientThreads(decoded.event, frame.payload);
-          addUiBlockAdminActions(decoded.event, frame.payload);
-          addUiBlockArchiveThreads(decoded.event, frame.payload);
-          addReplySteps(decoded.event, frame.payload);
-          addNearPayments(decoded.event, frame.payload);
+        if (!eventSkipsMessageExtensions(decoded.event.type)) {
+          if (this.#sendsWireExtensions(hostId)) {
+            addSkillSuggestionNames(decoded.event, frame.payload);
+            addPromptQuestionDetails(decoded.event, frame.payload);
+            addPromptCloseReasons(decoded.event, frame.payload);
+            addPromptAnsweringAgents(decoded.event, frame.payload);
+            addRecipientThreads(decoded.event, frame.payload);
+            addUiBlockAdminActions(decoded.event, frame.payload);
+            addUiBlockArchiveThreads(decoded.event, frame.payload);
+            addReplySteps(decoded.event, frame.payload);
+            addNearPayments(decoded.event, frame.payload);
+          }
+          addVoiceRecordings(decoded.event, frame.payload);
+          mergeMoreAttachments(decoded.event, frame.payload);
+          addAttachmentDimensions(decoded.event, frame.payload);
         }
-        addVoiceRecordings(decoded.event, frame.payload);
-        addAttachmentDimensions(decoded.event, frame.payload);
         const event = this.#hostSupport.get(hostId)?.queueWelcome
           ? withQueueEventWelcome(decoded.event, frame.payload)
           : decoded.event;
@@ -2259,7 +2284,7 @@ export class TeamWebRtcClientTransport extends EventEmitter<TeamWebRtcClientTran
     const active = this.#active.get(hostId);
     if (!active) return;
     if (code === "data_channel_error" && !active.connected && active.authentication?.started)
-      this.emit("error", hostId, "sign_in_closed", sourceText("error.remote.signInConnectionClosed"));
+      this.#emitSignInClosed(hostId);
     else this.emit("error", hostId, code, message);
   };
 

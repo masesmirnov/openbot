@@ -9,6 +9,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import { type DynamicRecord, isDynamicRecord, isValueArray } from "@openbot/contracts/runtime-values";
 import { sourceText } from "@openbot/i18n/source";
 import { Effect } from "effect";
+import { shippedCuaDriverPath } from "../src/main/cua-driver-artifact";
 import { CuaDriverDaemonClient } from "../src/main/cua-driver-daemon-client";
 import { CuaDriverRuntime } from "../src/main/cua-driver-runtime";
 
@@ -18,10 +19,11 @@ const CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 const TITLE = "OpenBot profile fixture";
 const MEMBER = "Signed in as Test Member";
 const SESSION = "profile-check";
+const READ_PAGE = { expression: "document.body.innerText", returnByValue: true };
 
 function runtime(directory: string) {
   return new CuaDriverRuntime({
-    executable: join(ROOT, "build/cua-driver", process.platform, process.arch, "cua-driver"),
+    executable: shippedCuaDriverPath(join(ROOT, "build/cua-driver"), process.platform, process.arch),
     endpoint: { kind: "unix-socket", directory: join(directory, "socket") },
     stateDirectory: join(directory, "driver"),
     platform: process.platform,
@@ -74,16 +76,16 @@ async function checkProfile(directory: string, pid: number) {
     const attached = await call(client, "browser_prepare", args);
     assert(isDynamicRecord(attached) && attached.action === "attached_existing_profile");
     assert.equal(attached.prepared_pid, pid);
-    assert(isDynamicRecord(attached.side_effects) && attached.side_effects.copied_profile_data === false);
+    assert(isDynamicRecord(attached.side_effects) && attached.side_effects.created_profile === false);
     const bound = await call(client, "get_browser_state", window);
     assert(isDynamicRecord(bound) && isValueArray(bound.tabs));
     const tab = bound.tabs.filter(isDynamicRecord).find((row) => row.title === TITLE);
     assert(tab && typeof tab.tab_id === "string" && typeof bound.target_id === "string");
-    const target = { target_id: bound.target_id, tab_id: tab.tab_id, snapshot_format: "semantic_v2" };
-    const page = await call(client, "get_browser_state", target);
+    const target = { target_id: bound.target_id, tab_id: tab.tab_id, method: "Runtime.evaluate", params: READ_PAGE };
+    const page = await call(client, "browser_cdp", target);
     assert(JSON.stringify(page).includes(MEMBER));
     assert.equal((await Effect.runPromise(driver.setBrowserProfileAccess(false))).browserProfileAccess, false);
-    const stale = await call(client, "get_browser_state", target);
+    const stale = await call(client, "browser_cdp", target);
     assert(isDynamicRecord(stale) && stale.status === "refused");
     await checkDenied(client, args);
     await Effect.runPromise(driver.stop());
@@ -105,8 +107,7 @@ async function checkProfile(directory: string, pid: number) {
     return {
       enabledByDefault: initial.browserProfileAccess,
       signedIn: true,
-      copiedProfile: false,
-      debuggingEnabledByDriver: attached.side_effects.enabled_remote_debugging,
+      createdProfile: false,
       stopSurvivedRestart: true,
       saved: true,
       revoked: true,
@@ -140,7 +141,7 @@ try {
       "--no-first-run",
       "--no-default-browser-check",
       "--disable-background-networking",
-      ...(process.argv.includes("--allow-mutations") ? [] : ["--remote-debugging-port=0"]),
+      "--remote-debugging-port=0",
       `http://127.0.0.1:${address.port}/login`,
     ],
     { stdio: "ignore" },

@@ -29,6 +29,7 @@ import type {
   EmailSaveResult,
   EmailSendInput,
   EmailSendResult,
+  EmailSentFromResult,
   EmailSettings,
   EmailSignatureCardInput,
   EmailSignatureCardList,
@@ -95,6 +96,7 @@ export interface EmailHost {
   suggest(input: EmailSuggestInput): Promise<EmailSuggestResult>;
   messageLink(input: EmailMessageLinkInput): Promise<EmailMessageLinkResult>;
   locate(input: EmailLocateInput): Promise<EmailLocateResult>;
+  sentFrom(input: EmailLocateInput): Promise<EmailSentFromResult>;
   previewPdf(input: EmailAttachmentInput): Promise<EmailPdfPreview | null>;
   saveAttachment(input: EmailAttachmentInput): Promise<boolean>;
   inlinePicture(input: EmailAttachmentInput): Promise<EmailInlinePicture>;
@@ -135,6 +137,7 @@ export function desktopEmailHost(serverId: string): EmailHost {
     suggest: (input) => api().suggest(input, serverId),
     messageLink: (input) => api().messageLink(input, serverId),
     locate: (input) => api().locate(input, serverId),
+    sentFrom: (input) => api().sentFrom(input, serverId),
     async previewPdf(input) {
       const url = await api().previewPdf(input, serverId);
       return url ? { url, release: () => releaseFilePreviewPage(url) } : null;

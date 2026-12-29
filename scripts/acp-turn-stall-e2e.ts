@@ -1,8 +1,11 @@
 import assert from "node:assert/strict";
+import { execFile } from "node:child_process";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { createServer, type Server } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { promisify } from "node:util";
+import { AGENT_PROVIDERS } from "@openbot/contracts/ipc";
 import { sourceText } from "@openbot/i18n/source";
 import { Effect } from "effect";
 import { AcpAgentClient } from "../src/backend/acp-client";
@@ -24,6 +27,7 @@ import { runCauseEffect } from "../src/backend/effect-boundary";
 import { acceptsConnections } from "../src/backend/network-address";
 import { type AppServerNotification, getString, isRecord } from "../src/backend/protocol";
 import {
+  idleAgentBrowser,
   installFakeAgent,
   readJsonl,
   runTurn,
@@ -32,6 +36,7 @@ import {
   type TurnResult,
   waitForEntry,
 } from "./provider-fakes/host";
+import { waitFor, waitForIdle } from "./wait-for";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/acp-turn-stall-e2e");
 const STALL_MS = 1_500;
@@ -107,8 +112,8 @@ interface Report {
   stream?: { deltaBeforeCompletion: boolean; reply: string };
   antigravity?: { stalled: boolean; stopStatus: string | null };
   antigravitySilent?: { status: string | null; error: string | null; elapsedMs: number };
-  antigravityBusyList?: { endedBeforeStop: boolean; lists: number; stopStatus: string | null };
-  antigravityHungList?: { mode: string; status: string | null; error: string | null; elapsedMs: number }[];
+  antigravityBusyCheck?: { endedBeforeStop: boolean; checks: number; stopStatus: string | null };
+  antigravityHungCheck?: { mode: string; status: string | null; error: string | null; elapsedMs: number }[];
   slowResume?: { status: string | null; reply: string; resumes: number };
   antigravityOpenStep?: {
     longStepStatus: string | null;
@@ -136,6 +141,7 @@ interface Report {
   silentWithoutWork?: Record<"hermesSilent" | "hermesRetrying" | "hermesAnswered" | "otherAgentSilent", StallError>;
   heldSession?: Record<string, ActiveSessionReport>;
   closedHeldSession?: ActiveSessionReport;
+  savedChatOpens?: Record<"resume" | "load", SavedChatOpens>;
   failure?: string;
 }
 
@@ -143,6 +149,21 @@ interface StepEnd {
   status: string | null;
   error: string | null;
   elapsedMs: number;
+}
+
+interface SavedChatOpens {
+  recovered: SavedChatOpen;
+  exhausted: SavedChatOpen;
+  message: SavedChatOpen & { provider: string | undefined };
+}
+
+interface SavedChatOpen {
+  status: string;
+  error: string | null;
+  retryMinutes: number[];
+  opens: number;
+  sessions: number;
+  prompts: number;
 }
 
 interface ActiveSessionReport {
@@ -289,7 +310,186 @@ async function timed<T>(run: () => Promise<T>): Promise<{ value: T; elapsedMs: n
   return { value, elapsedMs: Date.now() - started };
 }
 
+const routineRetryMinutes: number[] = [];
+
+function shortenRoutineRetries(): void {
+  const realSetTimeout = globalThis.setTimeout;
+  const shortened = (handler: () => void, delay?: number, ...values: unknown[]) => {
+    const isRetry = new Error("stack").stack?.includes("routine-start-retry") === true;
+    if (isRetry && delay !== undefined) routineRetryMinutes.push(delay / 60_000);
+    return realSetTimeout(handler, isRetry ? 50 : delay, ...values);
+  };
+  globalThis.setTimeout = Object.assign(shortened, realSetTimeout);
+}
+
+async function savedChatOpens(method: "resume" | "load"): Promise<SavedChatOpens> {
+  const folder = join(root, `saved-chat-${method}`);
+  const hold = join(folder, "hold");
+  const log = join(folder, "cline.jsonl");
+  const executables = { cline: join(folder, "bin", "cline"), opencode: join(folder, "bin", "opencode") };
+  for (const [provider, executable] of Object.entries(executables))
+    await installFakeAgent(executable, "stall", {
+      FAKE_LOG: provider === "cline" ? log : join(folder, "opencode.jsonl"),
+      FAKE_CHECK: "noisy",
+      FAKE_HOLD_RESTORE: hold,
+      ...(method === "resume" ? { FAKE_RESUME: "1" } : {}),
+    });
+  Object.assign(process.env, {
+    HOME: join(folder, "home"),
+    OPENBOT_CLINE_PATH: executables.cline,
+    OPENBOT_OPENCODE_PATH: executables.opencode,
+  });
+  const { AgentService } = await import("../src/backend/agent-service");
+  const { AgentStore } = await import("../src/backend/agent-store");
+  const { MailboxStore } = await import("../src/backend/mailbox-store");
+  const { OpenBotDatabase } = await import("../src/backend/openbot-database");
+  const database = new OpenBotDatabase(join(folder, "user-data"));
+  const store = new AgentStore(join(folder, "user-data"), join(folder, "home"), database);
+  const mailbox = new MailboxStore(join(folder, "user-data"), store.sharedRoot, store.database);
+  const programs: AgentClient[] = [];
+  const agents = new AgentService({
+    store,
+    mailbox,
+    browser: idleAgentBrowser,
+    preferredProvider: "cline",
+    offProviders: AGENT_PROVIDERS.filter((provider) => provider !== "cline" && provider !== "opencode"),
+    providerIdleRelease: { afterMs: 200, checkMs: 50 },
+    clientFactory: (provider, cli) => {
+      const client = new AcpAgentClient(cli, 20_000, {
+        provider,
+        flavor: provider === "opencode" ? OPENCODE_ACP_FLAVOR : {},
+        argv: ["acp"],
+        env: {},
+        signInMessage: "Sign in to the fake agent.",
+        turnStallMs: STALL_MS,
+      });
+      if (provider === "cline") programs.push(client);
+      return client;
+    },
+  });
+  shortenRoutineRetries();
+  const requests = () => readJsonl<LogEntry>(log);
+  const opens = (entries: readonly LogEntry[]) => entries.filter((entry) => entry.event === `session/${method}`);
+  const observe = async (start: () => Promise<string>, releaseAfterOpens: number | null): Promise<SavedChatOpen> => {
+    await waitFor("the idle agent program to stop", () => programs.every((program) => !program.running));
+    const before = (await requests()).length;
+    routineRetryMinutes.length = 0;
+    await writeFile(hold, "");
+    const deliveryId = await start();
+    if (releaseAfterOpens !== null) {
+      await waitFor("the held opens", async () => {
+        const status = mailbox.getDelivery(deliveryId)?.delivery.status;
+        return opens((await requests()).slice(before)).length === releaseAfterOpens && status === "queued";
+      });
+      await rm(hold);
+    }
+    const delivery = await waitFor("the delivery to end", () => {
+      const current = mailbox.getDelivery(deliveryId)?.delivery;
+      return current && ["completed", "failed"].includes(current.status) ? current : null;
+    });
+    await rm(hold, { force: true });
+    const entries = (await requests()).slice(before);
+    return {
+      status: delivery.status,
+      error: delivery.error ?? null,
+      retryMinutes: [...routineRetryMinutes],
+      opens: opens(entries).length,
+      sessions: new Set(opens(entries).map((entry) => entry.sessionId)).size,
+      prompts: entries.filter((entry) => entry.event === "prompt").length,
+    };
+  };
+  try {
+    await runCauseEffect(agents.initialize());
+    const agent = await runCauseEffect(
+      agents.createAgent({
+        name: "Checker",
+        description: "Checks the disk.",
+        avatarSeed: "checker",
+        avatarHue: null,
+        initialMessage: "Hello.",
+      }),
+    );
+    await waitForIdle(agents, agent.id);
+    const routine = agents.createRoutine({
+      agentId: agent.id,
+      name: "Disk check",
+      instruction: "Check the disk.",
+      active: false,
+      timezone: "UTC",
+      schedule: { kind: "daily", time: "09:00" },
+      runIn: "thread",
+    });
+    const runRoutine = async () => {
+      const run = await runCauseEffect(agents.testRoutine({ agentId: agent.id, routineId: routine.id }));
+      assert.ok(run.deliveryId, "The routine run has a delivery.");
+      return run.deliveryId;
+    };
+    await runRoutine();
+    await waitForIdle(agents, agent.id);
+    const recovered = await observe(runRoutine, 2);
+    const exhausted = await observe(runRoutine, null);
+    await runCauseEffect(
+      agents.updateAgent({
+        agentId: agent.id,
+        backupModels: { automatic: true, order: [{ provider: "opencode", model: "fake-alpha" }] },
+      }),
+    );
+    const message = await observe(async () => {
+      const receipt = await runCauseEffect(agents.sendMessage({ agentId: agent.id, text: "Ping." }));
+      const deliveryId = receipt.deliveries[0]?.id;
+      assert.ok(deliveryId, "The message has a delivery.");
+      return deliveryId;
+    }, null);
+    const provider = store.list().find((item) => item.id === agent.id)?.provider;
+    return { recovered, exhausted, message: { ...message, provider } };
+  } finally {
+    await runCauseEffect(agents.stop()).catch(() => {});
+    database.close();
+  }
+}
+
+function checkSavedChatOpens({ recovered, exhausted, message }: SavedChatOpens): void {
+  const slowOpen = sourceText("error.provider.acpSessionOpenTimedOut", { provider: "Cline" });
+  assert.deepEqual(
+    recovered,
+    { status: "completed", error: null, retryMinutes: [5, 15], opens: 3, sessions: 1, prompts: 1 },
+    "A routine run whose saved chat opens slowly tries again in the same session and sends its prompt once.",
+  );
+  assert.deepEqual(
+    exhausted,
+    { status: "failed", error: slowOpen, retryMinutes: [5, 15, 30], opens: 4, sessions: 1, prompts: 0 },
+    "A routine run fails with the slow-open text after its last try.",
+  );
+  assert.deepEqual(
+    message,
+    { status: "failed", error: slowOpen, retryMinutes: [], opens: 1, sessions: 1, prompts: 0, provider: "cline" },
+    "A chat message whose saved chat opens slowly fails at once and stays on its model.",
+  );
+}
+
+async function savedChatOpensInOwnProcess(method: "resume" | "load"): Promise<SavedChatOpens> {
+  const { stdout } = await promisify(execFile)(process.execPath, [import.meta.filename, `--saved-chat=${method}`], {
+    timeout: 60_000,
+    maxBuffer: 16 * 1024 * 1024,
+  });
+  const line = stdout.split("\n").find((candidate) => candidate.startsWith("SAVED-CHAT "));
+  assert.ok(line, "The saved chat check wrote no result.");
+  const result: SavedChatOpens = JSON.parse(line.slice("SAVED-CHAT ".length));
+  checkSavedChatOpens(result);
+  return result;
+}
+
+const savedChatMethod = (["resume", "load"] as const).find((method) => process.argv[2] === `--saved-chat=${method}`);
+if (savedChatMethod) {
+  const result = await savedChatOpens(savedChatMethod).finally(() => rm(root, { recursive: true, force: true }));
+  process.stdout.write(`\nSAVED-CHAT ${JSON.stringify(result)}\n`);
+  process.exit(0);
+}
+
 try {
+  const [resume, load] = await Promise.all([savedChatOpensInOwnProcess("resume"), savedChatOpensInOwnProcess("load")]);
+  report.savedChatOpens = { resume, load };
+
   const workspace = join(root, "workspace");
   await mkdir(workspace);
 
@@ -870,71 +1070,71 @@ try {
   assert.equal(silentTurn.value.status, "failed", "A silent Antigravity prompt ends at its silent limit.");
   assert.ok(silentTurn.elapsedMs >= STALL_MS * 2, "The silent prompt is not ended before its silent limit.");
 
-  const busyListLog = join(root, "antigravity-busy-list.jsonl");
-  const busyList = await open(
+  const busyCheckLog = join(root, "antigravity-busy-check.jsonl");
+  const busyCheck = await open(
     "antigravity",
     ANTIGRAVITY_ACP_FLAVOR,
-    busyListLog,
-    { FAKE_LIST: "busy" },
+    busyCheckLog,
+    { FAKE_CHECK: "busy" },
     undefined,
     undefined,
     STALL_MS,
     ["acp"],
     STALL_MS,
   );
-  const busyListThread = await startThread(busyList, { cwd: workspace });
-  const busyListKept = new Promise<void>((settle) => {
-    busyList.on("diagnostic", (message: string) => {
+  const busyCheckThread = await startThread(busyCheck, { cwd: workspace });
+  const busyCheckKept = new Promise<void>((settle) => {
+    busyCheck.on("diagnostic", (message: string) => {
       if (message.includes("keeping its process")) settle();
     });
   });
-  let busyListEnded = false;
-  const busyListTurn = runTurn(busyList, busyListThread, { text: "hang", timeoutMs: STALL_MS * 20 }).finally(() => {
-    busyListEnded = true;
+  let busyCheckEnded = false;
+  const busyCheckTurn = runTurn(busyCheck, busyCheckThread, { text: "hang", timeoutMs: STALL_MS * 20 }).finally(() => {
+    busyCheckEnded = true;
   });
-  await busyListKept;
-  const busyListEndedBeforeStop = busyListEnded;
-  await runCauseEffect(busyList.request("turn/interrupt", { threadId: busyListThread }, (value) => value));
-  const busyListStop = await busyListTurn;
-  report.antigravityBusyList = {
-    endedBeforeStop: busyListEndedBeforeStop,
-    lists: (await readJsonl<LogEntry>(busyListLog)).filter((entry) => entry.event === "session/list").length,
-    stopStatus: busyListStop.status,
+  await busyCheckKept;
+  const busyCheckEndedBeforeStop = busyCheckEnded;
+  await runCauseEffect(busyCheck.request("turn/interrupt", { threadId: busyCheckThread }, (value) => value));
+  const busyCheckStop = await busyCheckTurn;
+  report.antigravityBusyCheck = {
+    endedBeforeStop: busyCheckEndedBeforeStop,
+    checks: (await readJsonl<LogEntry>(busyCheckLog)).filter((entry) => entry.event === "check").length,
+    stopStatus: busyCheckStop.status,
   };
-  assert.ok(report.antigravityBusyList.lists >= 1, "OpenBot checks the silent Antigravity session.");
-  assert.equal(busyListEndedBeforeStop, false, "A session process that still writes output is kept.");
-  assert.equal(busyListStop.status, "interrupted", "A stop still ends the turn of the busy session.");
+  assert.ok(report.antigravityBusyCheck.checks >= 1, "OpenBot checks the silent Antigravity session.");
+  assert.equal(busyCheckEndedBeforeStop, false, "A session process that still writes output is kept.");
+  assert.equal(busyCheckStop.status, "interrupted", "A stop still ends the turn of the busy session.");
 
-  report.antigravityHungList = [];
+  report.antigravityHungCheck = [];
   for (const mode of ["hang", "noisy"] as const) {
-    const hungList = await open(
+    const hungCheck = await open(
       "antigravity",
       ANTIGRAVITY_ACP_FLAVOR,
-      join(root, `antigravity-${mode}-list.jsonl`),
-      { FAKE_LIST: mode },
+      join(root, `antigravity-${mode}-check.jsonl`),
+      { FAKE_CHECK: mode },
       undefined,
       undefined,
       STALL_MS,
       ["acp"],
       STALL_MS,
     );
-    const hungListThread = await startThread(hungList, { cwd: workspace });
-    const hungListTurn = await timed(() =>
-      runTurn(hungList, hungListThread, { text: "hang", timeoutMs: STALL_MS * 20 }),
+    const hungCheckThread = await startThread(hungCheck, { cwd: workspace });
+    const hungCheckTurn = await timed(() =>
+      runTurn(hungCheck, hungCheckThread, { text: "hang", timeoutMs: STALL_MS * 20 }),
     );
-    report.antigravityHungList.push({
+    report.antigravityHungCheck.push({
       mode,
-      status: hungListTurn.value.status,
-      error: hungListTurn.value.error,
-      elapsedMs: hungListTurn.elapsedMs,
+      status: hungCheckTurn.value.status,
+      error: hungCheckTurn.value.error,
+      elapsedMs: hungCheckTurn.elapsedMs,
     });
     assert.equal(
-      hungListTurn.value.status,
+      hungCheckTurn.value.status,
       "failed",
       `A session process that does not answer and sends no ACP message is ended (${mode}).`,
     );
     assert.equal(
-      hungListTurn.value.error,
+      hungCheckTurn.value.error,
       sourceText("error.provider.acpUnresponsive", { provider: "Gemini" }),
       "The failure says that Gemini did not answer.",
     );

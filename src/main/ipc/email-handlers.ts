@@ -10,6 +10,7 @@ import {
   EMAIL_LINK_ROUTES,
   EMAIL_LINKS_CAPABILITY,
   EMAIL_ROUTES,
+  EMAIL_SENT_FROM_ROUTE,
   EMAIL_SIGNATURE_CARD_ROUTES,
   EMAIL_SIGNATURE_CARDS_CAPABILITY,
   EMAIL_SUGGEST_CAPABILITY,
@@ -32,6 +33,7 @@ import {
   decodeRemoteEmailPictureResult,
   decodeRemoteEmailSaveResult,
   decodeRemoteEmailSendResult,
+  decodeRemoteEmailSentFromResult,
   decodeRemoteEmailSettings,
   decodeRemoteEmailSignatureCardList,
   decodeRemoteEmailSignatureResult,
@@ -292,6 +294,10 @@ export function emailIpcHandlers({
           requireEmail(serverId, EMAIL_LINKS_CAPABILITY);
           return remote(serverId, EMAIL_LINK_ROUTES.locate, decodeRemoteEmailLocateResult, input);
         },
+      }),
+      sentFrom: scopedHandler(parseEmailLocate, {
+        local: (input) => Effect.runPromise(email.sentFrom(input)),
+        remote: (input, serverId) => remote(serverId, EMAIL_SENT_FROM_ROUTE, decodeRemoteEmailSentFromResult, input),
       }),
       saveAttachment: scopedHandler(parseEmailAttachment, {
         local: async (input) => saveFile(await Effect.runPromise(email.attachment(input))),
